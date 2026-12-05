@@ -43,6 +43,22 @@ export async function POST(req: NextRequest) {
       try {
         const { data: u, error: uErr } = await db.auth.getUser(accessToken);
         if (!uErr && u?.user?.id) {
+          // Signing up again when you already have an account is almost always
+          // a mistake — people reach for "get started" out of habit. Rather
+          // than make a duplicate business, adopt whatever this verified person
+          // already owns and send them to sign in. claim_memberships is how the
+          // Google login adopts businesses too, so the two paths agree.
+          const { data: claim } = await db.rpc("claim_memberships", {
+            p_user: u.user.id,
+            p_email: u.user.email ?? "",
+          });
+          const existing = ((claim as any)?.businesses as any[]) ?? [];
+          if (existing.length > 0) {
+            // The browser still holds the Google session, so /auth/callback
+            // will sign them straight in (one business) or let them choose
+            // (several). Nothing is created.
+            return NextResponse.json({ ok: false, reason: "already_registered", next: "/auth/callback" });
+          }
           payload.user_id = u.user.id;
           if (u.user.email) payload.email = u.user.email;
         }

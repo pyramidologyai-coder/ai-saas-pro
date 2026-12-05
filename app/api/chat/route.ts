@@ -24,6 +24,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { slug, session, message } = body;
     const agentSlug = typeof body?.agent === "string" && body.agent ? body.agent : null;
+    // Where the message came from. The website chat doesn't send this, so it
+    // stays "webchat"; the WhatsApp webhook sends "whatsapp" so the conversation
+    // is labelled by its real channel for the inbox and analytics.
+    const channel = typeof body?.channel === "string" && body.channel ? body.channel : "webchat";
 
     if (!slug || !session || typeof message !== "string") {
       return NextResponse.json({ error: "bad_request" }, { status: 400 });
@@ -149,7 +153,7 @@ export async function POST(req: NextRequest) {
           tenant_id: tenant.id,
           ai_employee_id: employee.id,
           customer_id: customer.id,
-          channel: "webchat",
+          channel,
         })
         .select("id, ai_cost_usd, status, ai_employee_id")
         .single();

@@ -153,6 +153,10 @@ export default function Start() {
       });
       const r = await res.json();
       if (r.ok) setDone(r);
+      // Already signed in with Google and already have a business — this signup
+      // was a mistake, so sign them in instead of making a duplicate. The Google
+      // session is still in the browser, so /auth/callback logs them straight in.
+      else if (r.reason === "already_registered") { window.location.href = r.next ?? "/auth/callback"; return; }
       else if (r.reason === "name_required") setErr("Please give your business a name.");
       else if (r.reason === "too_many") setErr("That's a few businesses from one place today. Try again tomorrow.");
       else setErr(r.detail ?? r.reason ?? "Something went wrong. Try again in a moment.");
