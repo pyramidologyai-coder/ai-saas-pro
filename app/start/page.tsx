@@ -12,6 +12,15 @@
 
 import { useState, useEffect } from "react";
 import { Logo } from "@/components/Logo";
+import { supabaseBrowser } from "@/lib/supabase";
+import { AgentFace } from "@/components/AgentFace";
+import { LookPicker } from "@/components/LookPicker";
+import { DEFAULT_LOOK, type Look } from "@/lib/looks";
+
+// The consent policy version. Bump this whenever the wording of what the owner
+// agrees to changes, so an old opt-in is never silently treated as agreement to
+// new terms. Stored with the consent on the tenant.
+const CONSENT_VERSION = "v1";
 
 type Sector = { sector_id: string; label: string; agent_default: string };
 type Service = { name: string; price: string; minutes: string; description: string };
@@ -26,6 +35,22 @@ const DAYS: [string, string][] = [
 // and it has to hold up as a header, a button and a chat bubble.
 const COLORS = ["#3A2EFF", "#0B0B14", "#0E7C66", "#C2410C", "#BE185D", "#7C3AED", "#0F5FA8", "#A16207"];
 
+// The Google mark, in its brand colours. Defined here rather than imported: the
+// landing page carries its own copy, and a shared icon component is more
+// coupling than one small SVG is worth.
+function GoogleG() {
+  return (
+    <span className="g" aria-hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18">
+        <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z" />
+        <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
+        <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8z" />
+        <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
+      </svg>
+    </span>
+  );
+}
+
 export default function Start() {
   const [step, setStep] = useState(0);
   const [sectors, setSectors] = useState<Sector[]>([]);
@@ -37,10 +62,23 @@ export default function Start() {
   const [sector, setSector] = useState("clinic");
   const [agent, setAgent] = useState("");
   const [color, setColor] = useState(COLORS[0]);
+  const [look, setLook] = useState<Look>(DEFAULT_LOOK);
   const [tagline, setTagline] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [email, setEmail] = useState("");
+  // When the owner arrives already signed in with Google, we link the business
+  // to that account directly. The token proves who they are; the server
+  // verifies it and never trusts the browser's word. The email then comes from
+  // Google and is locked, so the business can always be found by the account it
+  // was created with.
+  const [googleToken, setGoogleToken] = useState<string | null>(null);
+  const [emailLocked, setEmailLocked] = useState(false);
+  // Opt-in for non-essential email (tips, product news). Essentials — the
+  // dashboard key, booking alerts — are transactional and always sent, so they
+  // are not gated by this. British law and Malaysia's PDPA both want a positive
+  // act for marketing, so this is a real choice, shown and unchecked-able.
+  const [marketing, setMarketing] = useState(true);
   const [services, setServices] = useState<Service[]>([
     { name: "", price: "", minutes: "", description: "" },
   ]);
@@ -52,6 +90,34 @@ export default function Start() {
   useEffect(() => {
     fetch("/api/signup").then(r => r.json()).then(d => setSectors(d.sectors ?? [])).catch(() => {});
   }, []);
+
+  // If the owner is already signed in with Google (they came here from the
+  // landing "Continue with Google", or chose it below), pick up the session so
+  // we can link the business and prefill their email. A missing session is the
+  // normal case — an ordinary key-based signup — so it fails quietly.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { data } = await supabaseBrowser().auth.getSession();
+        const s = data.session;
+        if (active && s?.access_token) {
+          setGoogleToken(s.access_token);
+          if (s.user?.email) { setEmail(s.user.email); setEmailLocked(true); }
+        }
+      } catch { /* no session — ordinary signup */ }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  function continueWithGoogle() {
+    // Comes back to /auth/callback; a brand-new account with no business is
+    // routed back here, now with a session, so the flow continues seamlessly.
+    supabaseBrowser().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    }).catch(() => {});
+  }
 
   const chosen = sectors.find(s => s.sector_id === sector);
   const agentName = agent.trim() || chosen?.agent_default || "your assistant";
@@ -72,6 +138,13 @@ export default function Start() {
           address: address.trim() || null, email: email.trim() || null,
           hours: JSON.stringify(hours),
           services: services.filter(s => s.name.trim()),
+          // Verified server-side; a null/invalid token just makes an unlinked
+          // signup. Consent is recorded with its policy version.
+          access_token: googleToken,
+          consent: marketing,
+          consent_version: CONSENT_VERSION,
+          // Saved onto the new primary agent after the business is created.
+          look,
         }),
       });
       const r = await res.json();
@@ -152,6 +225,20 @@ export default function Start() {
               <h1>Tell us about your business.</h1>
               <p className="st-lede">This is what your customers will see.</p>
 
+              {emailLocked ? (
+                <div className="st-signed" role="status">
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>
+                  <span>Signed in as <b>{email}</b>. Your business will be linked to this account.</span>
+                </div>
+              ) : (
+                <div className="st-google-wrap">
+                  <button type="button" className="st-google" onClick={continueWithGoogle}>
+                    <GoogleG /> Continue with Google
+                  </button>
+                  <div className="st-or"><span>or fill it in yourself</span></div>
+                </div>
+              )}
+
               <label>Business name
                 <input value={name} onChange={e => setName(e.target.value)}
                        placeholder="Damai Family Clinic" autoFocus />
@@ -173,8 +260,11 @@ export default function Start() {
                 <label>Phone <span>optional</span>
                   <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+60 3 1234 5678" />
                 </label>
-                <label>Your email <span>optional</span>
-                  <input value={email} onChange={e => setEmail(e.target.value)} placeholder="you@business.com" />
+                <label>Your email <span>{emailLocked ? "from Google" : "optional"}</span>
+                  <input value={email} onChange={e => setEmail(e.target.value)}
+                         placeholder="you@business.com"
+                         readOnly={emailLocked}
+                         className={emailLocked ? "locked" : ""} />
                 </label>
               </div>
 
@@ -197,6 +287,13 @@ export default function Start() {
                 <input value={agent} onChange={e => setAgent(e.target.value)}
                        placeholder={chosen?.agent_default ?? "Nadia"} autoFocus />
               </label>
+
+              {/* A div, not a label: a label forwards clicks on its text to the
+                  first button inside, which here would pick a look by accident. */}
+              <div className="st-field">
+                <span className="st-flabel">How should {agentName} look?</span>
+                <LookPicker value={look} onChange={setLook} name={agentName} color={color} />
+              </div>
 
               <label>Your brand colour
                 <div className="st-colors">
@@ -282,6 +379,21 @@ export default function Start() {
                   </div>
                 );
               })}
+
+              <label className="st-consent">
+                <input type="checkbox" checked={marketing}
+                       onChange={e => setMarketing(e.target.checked)} />
+                <span>
+                  Email me occasional tips and product updates. We&apos;ll always
+                  send essentials — your dashboard key and booking alerts —
+                  whether or not this is ticked.
+                </span>
+              </label>
+              <p className="st-legal">
+                By creating your receptionist you agree to our{" "}
+                <a href="/terms" target="_blank" rel="noopener">Terms</a> and{" "}
+                <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
+              </p>
             </>
           )}
 
@@ -312,7 +424,7 @@ export default function Start() {
           <div className="st-pv-label"><i />Live preview</div>
           <div className="st-pv">
             <div className="st-pv-top">
-              <span className="st-pv-mark">{(name || "?").charAt(0).toUpperCase()}</span>
+              <AgentFace look={look} name={agentName} color={color} size={44} radius={13} />
               <div>
                 <div className="st-pv-name">{name || "Your business"}</div>
                 <div className="st-pv-sub"><i /> {agentName} · answering now</div>
@@ -463,6 +575,38 @@ const CSS = `
 .st-closed { font-size: 14px; color: var(--fade); }
 
 .st-err { color: #D93A2B; background: #FDECEA; font-size: 14px; margin-top: 18px; padding: 10px 14px; border-radius: 12px; }
+
+/* Google sign-in option on step 1, and the signed-in banner it becomes */
+.st-google-wrap { margin-bottom: 26px; }
+.st-google {
+  width: 100%; height: 50px; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+  font: 600 15px inherit; font-family: inherit; color: var(--ink); letter-spacing: -.01em;
+  transition: transform .45s var(--spring), border-color .2s, box-shadow .2s;
+}
+.st-google:hover { transform: translateY(-1px); border-color: #CFCFDB; box-shadow: 0 8px 20px -12px rgba(11,11,20,.4); }
+.st-google .g svg { display: block; }
+.st-or { position: relative; text-align: center; margin: 20px 0 2px; }
+.st-or::before { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: var(--line); }
+.st-or span { position: relative; background: #fff; padding: 0 12px; font-size: 13px; color: var(--fade); }
+.st-signed {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 26px; padding: 12px 14px;
+  background: var(--tint); border: 1px solid color-mix(in oklab, var(--b) 25%, #fff); border-radius: 12px;
+  font-size: 14px; color: var(--ink); line-height: 1.45;
+}
+.st-signed svg { color: var(--b); flex: none; }
+.st-signed b { font-weight: 650; }
+.st-form input.locked { background: var(--wash); color: var(--mut); cursor: default; }
+
+/* consent + terms on the final step */
+.st-consent { display: flex !important; align-items: flex-start; gap: 11px; margin: 28px 0 14px !important; font-weight: 450 !important; cursor: pointer; }
+.st-consent input { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; flex: none; margin: 1px 0 0 !important; border: 1px solid #CFCFDB; border-radius: 6px; background: #fff; cursor: pointer; transition: background .2s, border-color .2s; }
+.st-consent input:checked { background: var(--b); border-color: var(--b); }
+.st-consent input:checked::after { content: "✓"; display: grid; place-items: center; color: #fff; font-size: 13px; height: 100%; }
+.st-consent span { font-size: 14px; color: var(--mut); line-height: 1.5; }
+.st-legal { font-size: 13px; color: var(--fade); line-height: 1.5; margin: 0 0 2px; }
+.st-legal a { color: var(--mut); text-decoration: underline; }
+.st-legal a:hover { color: var(--ink); }
 .st-nav { display: flex; gap: 10px; margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
 .st-btn {
   height: 50px; padding: 0 26px; border-radius: 12px; border: 1px solid transparent;
@@ -491,6 +635,9 @@ const CSS = `
   box-shadow: 0 0 0 1px rgba(11,11,20,.07), 0 40px 70px -30px rgba(11,11,20,.4), 0 14px 28px -14px rgba(11,11,20,.18);
 }
 .st-pv-top { display: flex; align-items: center; gap: 12px; padding: 16px 18px; background: var(--c); color: #fff; transition: background .4s var(--ease); }
+.st-field { margin-bottom: 26px; }
+.st-flabel { display: block; font-size: 14px; font-weight: 600; margin-bottom: 10px; letter-spacing: -.005em; }
+.st-pv-top .af-simple { box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
 .st-pv-mark { width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.2); display: grid; place-items: center; font-size: 18px; font-weight: 760; flex: none; }
 .st-pv-name { font-weight: 700; font-size: 16px; letter-spacing: -.02em; }
 .st-pv-sub { font-size: 12px; opacity: .85; display: flex; align-items: center; gap: 6px; margin-top: 2px; }

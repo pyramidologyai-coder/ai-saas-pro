@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { sendEmail, welcomeEmail } from "@/lib/email";
+import { cleanLook } from "@/lib/looks";
 
 export async function POST(req: NextRequest) {
   try {
@@ -18,6 +19,27 @@ export async function POST(req: NextRequest) {
     }
 
     const db = supabaseAdmin();
+
+    // If the form sent a Google access token, verify it here and link the
+    // business to that person directly. We never trust an id the browser
+    // claims — only one the token actually proves. A verified Google address
+    // also overrides whatever email was typed, so the owner can always be
+    // found by the account they signed in with. A bad or expired token is not
+    // fatal: we simply fall back to an ordinary (unlinked) signup.
+    const accessToken = typeof payload.access_token === "string" ? payload.access_token : null;
+    if (accessToken) {
+      try {
+        const { data: u, error: uErr } = await db.auth.getUser(accessToken);
+        if (!uErr && u?.user?.id) {
+          payload.user_id = u.user.id;
+          if (u.user.email) payload.email = u.user.email;
+        }
+      } catch {
+        console.warn("signup: google token verification unavailable — unlinked signup");
+      }
+    }
+    // The token never reaches the database function.
+    delete payload.access_token;
 
     // One IP shouldn't be able to create businesses forever. The address is
     // hashed, not stored — we only need to count, not to know who.
@@ -40,6 +62,12 @@ export async function POST(req: NextRequest) {
       console.warn("signup rate limit unavailable — allowing");
     }
 
+    // The look is applied after the business exists, not passed to
+    // create_tenant: it is a presentation setting, and a photo would bloat a
+    // payload the database function has no use for.
+    const look = cleanLook(payload.look);
+    delete payload.look;
+
     const { data, error } = await db.rpc("create_tenant", { p_payload: payload });
     if (error) {
       // Return the database's own words. Guessing at the cause and showing a
@@ -59,6 +87,21 @@ export async function POST(req: NextRequest) {
         reason: (data as any).reason ?? "create_failed",
         detail: JSON.stringify(data).slice(0, 300),
       }, { status: 400 });
+    }
+
+    if ((data as any)?.ok && (data as any).slug) {
+      try {
+        const { data: t } = await db.from("tenants").select("id").eq("slug", (data as any).slug).maybeSingle();
+        if (t) {
+          const { data: a } = await db.from("ai_employees").select("id, config")
+            .eq("tenant_id", (t as any).id).eq("is_primary", true).limit(1).maybeSingle();
+          if (a) await db.from("ai_employees")
+            .update({ config: { ...((a as any).config ?? {}), look } }).eq("id", (a as any).id);
+        }
+      } catch (e: any) {
+        // The business is made; a missing face falls back to the drawn figure.
+        console.warn("signup look not saved:", e?.message ?? e);
+      }
     }
 
     // Send them their key. Losing it is the worst first experience there is,
