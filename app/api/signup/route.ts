@@ -18,6 +18,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, reason: "name_required" }, { status: 400 });
     }
 
+    // Every business made here is an owner accepting the terms, so a signup
+    // without a terms version is refused rather than created with no record of
+    // what was agreed to (0046). create_tenant only stamps the acceptance when
+    // the version is present, because branches and agency clients go through
+    // it too and none of those is an owner agreeing to anything.
+    const terms = typeof payload.terms_version === "string"
+      ? payload.terms_version.trim().slice(0, 20) : "";
+    if (!terms) {
+      return NextResponse.json({ ok: false, reason: "terms_required" }, { status: 400 });
+    }
+    payload.terms_version = terms;
+
     const db = supabaseAdmin();
 
     // If the form sent a Google access token, verify it here and link the

@@ -144,6 +144,9 @@ export default function Start() {
           access_token: googleToken,
           consent: marketing,
           consent_version: CONSENT_VERSION,
+          // Pressing "Create my receptionist" is the acceptance; this records
+          // which wording of the terms and privacy policy it was.
+          terms_version: CONSENT_VERSION,
           // Saved onto the new primary agent after the business is created.
           look,
         }),
