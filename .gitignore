@@ -4,3 +4,7 @@ node_modules/
 .DS_Store
 *.log
 scripts/out/
+
+# A copy of this whole tree was extracted into itself. Not deleted here in
+# case something was edited inside it, but it must never be committed.
+ai-saas-pro-mvp-rebuild/
