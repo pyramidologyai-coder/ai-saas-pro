@@ -15,7 +15,7 @@
  */
 
 import { useState, useEffect, useRef } from "react";
-import { photoToDataUrl } from "@/lib/looks";
+import { photoToDataUrl, type Figure, type Trade } from "@/lib/looks";
 import { Guide, PerchButton, StepWalker, GUIDE_CSS, type GuidePose } from "@/components/Guide";
 import { supabaseBrowser } from "@/lib/supabase";
 
@@ -35,20 +35,23 @@ type Mood = "listen" | "think" | "pleased";
 // 312% rather than 300% so the white rules between panels fall outside the frame.
 const MOOD_X: Record<Mood, string> = { listen: "1%", think: "50%", pleased: "99%" };
 
-const CAST = [
-  { k: "nadia", name: "Nadia", role: "Receptionist", mkt: "Clinic", tint: "#0F5FA8",
+// figure and trade are how each one appears in the Simple look: dressed for
+// the business, the same as a customer's own receptionist would be.
+const CAST: { k: string; name: string; role: string; mkt: string; tint: string;
+  figure: Figure; trade: Trade; say: string; desc: string; chips: string[] }[] = [
+  { k: "nadia", name: "Nadia", role: "Receptionist", mkt: "Clinic", tint: "#0F5FA8", figure: "woman", trade: "clinic",
     say: "Your screening is Tuesday at 3pm. Please fast for 10 hours before.",
     desc: "Calm and exact. Quotes the price list, never gives medical advice, and sends chest pain straight to emergency services.",
     chips: ["Screenings", "Dental", "Physio"] },
-  { k: "layla", name: "Layla", role: "Stylist", mkt: "Salon", tint: "#BE185D",
+  { k: "layla", name: "Layla", role: "Stylist", mkt: "Salon", tint: "#BE185D", figure: "woman", trade: "salon",
     say: "Saturday at 11 is free with me. Add a treatment with the cut?",
     desc: "Warm and confident. Suggests a treatment with the cut, and knows which stylist has Saturday free.",
     chips: ["Hair", "Nails", "Brows"] },
-  { k: "marcus", name: "Marcus", role: "Coach", mkt: "Gym", tint: "#C2410C",
+  { k: "marcus", name: "Marcus", role: "Coach", mkt: "Gym", tint: "#C2410C", figure: "man", trade: "fitness",
     say: "Trial class is free. Tomorrow 7am or 6pm?",
     desc: "Upbeat and direct. Books trial sessions, explains memberships, and follows up with members who stopped coming.",
     chips: ["Trials", "Memberships", "PT"] },
-  { k: "luca", name: "Luca", role: "Host", mkt: "Restaurant", tint: "#0E7C66",
+  { k: "luca", name: "Luca", role: "Host", mkt: "Restaurant", tint: "#0E7C66", figure: "man", trade: "kitchen",
     say: "A table for four at 8 tonight? Inside or on the terrace?",
     desc: "Welcoming and quick. Takes table bookings, answers menu questions, and always finds you a table.",
     chips: ["Tables", "Menus", "Events"] },
@@ -213,15 +216,13 @@ function ThreeLooks() {
       </div>
       <div className="look-card">
         <div className="look-pic simple" style={{ "--tint": "#0F5FA8" } as React.CSSProperties}>
-          <svg viewBox="0 0 120 200" aria-label="Nadia as a simple drawn figure" role="img">
-            <circle className="head" cx="60" cy="40" r="17" />
-            <path className="body" d="M60 64v52M60 76L38 104M60 116L45 172M60 116l15 56" />
-            <path className="body arm" d="M60 76l22 -24" />
-          </svg>
+          <span role="img" aria-label="Nadia as a simple drawn figure, with a stethoscope">
+            <Guide pose="wave" color="#0F5FA8" figure="woman" trade="clinic" height={150} />
+          </span>
         </div>
         <span className="n">2</span>
         <h3>Simple</h3>
-        <p>A circle and five lines, drawn in your brand colour. It waves hello.</p>
+        <p>A circle and five lines in your brand colour, man or woman, dressed for your trade. It reacts as your customer talks.</p>
       </div>
       <div className="look-card">
         <button type="button" className={`look-pic mine ${mine ? "has" : ""}`} onClick={() => fileRef.current?.click()}
@@ -326,7 +327,7 @@ function FeatureDemos({ reduce }: { reduce: boolean }) {
  */
 const CAST_MOVES: GuidePose[] = ["wave", "hop", "point", "cheer"];
 
-function CastFigure({ tint, i, on }: { tint: string; i: number; on: boolean }) {
+function CastFigure({ tint, i, on, figure, trade }: { tint: string; i: number; on: boolean; figure: Figure; trade: Trade }) {
   const [pose, setPose] = useState<GuidePose>("idle");
   useEffect(() => {
     if (!on) { setPose("idle"); return; }
@@ -341,7 +342,7 @@ function CastFigure({ tint, i, on }: { tint: string; i: number; on: boolean }) {
     const id = window.setInterval(() => act(i * 2300), 9200);
     return () => { t.forEach(clearTimeout); clearInterval(id); };
   }, [on, i]);
-  return <Guide pose={pose} color={tint} className="fig" />;
+  return <Guide pose={pose} color={tint} figure={figure} trade={trade} className="fig" />;
 }
 
 export default function Landing() {
@@ -413,7 +414,7 @@ export default function Landing() {
                   <span className="tag">{c.mkt}</span>
                   <div className="say">{c.say}</div>
                   <img className="photo" src={`/agents/${c.k}-portrait.jpg`} alt={`${c.name}, ${c.role.toLowerCase()}`} loading="lazy" />
-                  <CastFigure tint={c.tint} i={CAST.indexOf(c)} on={look === "line"} />
+                  <CastFigure tint={c.tint} i={CAST.indexOf(c)} on={look === "line"} figure={c.figure} trade={c.trade} />
                   <div className="ownph" aria-hidden>
                     <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" /></svg>
                     <b>Your front-desk person</b>
@@ -677,10 +678,7 @@ html { scroll-behavior: smooth; }
 .look-pic { aspect-ratio: 1; max-width: 280px; width: 100%; border-radius: 20px; overflow: hidden; background: var(--wash); position: relative; margin-bottom: 10px; display: grid; place-items: center; }
 .look-pic img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
 .look-pic.simple { background: color-mix(in oklab, var(--tint) 12%, #fff); }
-.look-pic.simple svg { width: 44%; }
-.look-pic.simple .head { fill: var(--tint); }
-.look-pic.simple .body { stroke: var(--tint); stroke-width: 7; stroke-linecap: round; fill: none; }
-.look-pic.simple .arm { transform-origin: 60px 76px; animation: wave 1.8s var(--spring) 1s infinite; }
+.look-pic.simple svg { width: 34%; height: auto; }
 .look-pic.mine { width: 100%; border: 1.5px dashed #CFCFDB; cursor: pointer; font-family: inherit; color: var(--ink-2); padding: 0; transition: border-color .2s, background .2s; }
 .look-pic.mine:hover { border-color: var(--b); background: var(--tint); }
 .look-pic.mine.has { border: 0; }

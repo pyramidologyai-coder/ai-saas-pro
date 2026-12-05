@@ -18,32 +18,70 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import type { Figure, Trade } from "@/lib/looks";
 
 export type GuidePose = "idle" | "wave" | "walk" | "crouch" | "cheer" | "hop" | "point" | "look" | "think";
 
-export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, className, style }: {
+export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = "man", trade, className, style }: {
   pose?: GuidePose; color?: string; height?: number;
+  /** Long hair for the woman; the man is the original five lines. */
+  figure?: Figure;
+  /** What it carries for the business's line of work. None on Automology's own pages. */
+  trade?: Trade;
   className?: string; style?: React.CSSProperties;
 }) {
   // The viewBox is cropped to the feet, so the figure stands exactly on
-  // whatever edge it is placed on rather than hovering above it.
+  // whatever edge it is placed on rather than hovering above it. A hat reaches
+  // above it, which overflow: visible allows.
+  //
+  // Each prop sits in the group that moves with it: hair and hats turn with
+  // the head, scissors stay in the right hand when it waves, a stethoscope or
+  // lanyard rides on the body. That way every pose works with every trade
+  // without a single extra rule.
   return (
     <svg className={`gd ${className ?? ""}`} data-pose={pose} viewBox="0 6 120 172"
          width={Math.round(height * 120 / 172)} height={height}
          style={{ color, overflow: "visible", ...style }} aria-hidden focusable="false">
       <g className="gd-all">
-        <g className="gd-head"><circle cx="60" cy="28" r="17" fill="currentColor" /></g>
+        <g className="gd-head">
+          {figure === "woman" && <path fill="currentColor" d={HAIR} />}
+          <circle cx="60" cy="28" r="17" fill="currentColor" />
+          {trade === "kitchen" && <g fill="currentColor"><rect x="46" y="3" width="28" height="7" rx="2" />
+            <circle cx="49" cy="-2" r="7.5" /><circle cx="60" cy="-6" r="9" /><circle cx="71" cy="-2" r="7.5" /></g>}
+          {trade === "support" && <g>
+            <path d={figure === "woman" ? "M35 30A25 25 0 0 1 85 30" : "M38 30A22 22 0 0 1 82 30"}
+                  fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
+            <rect x={figure === "woman" ? 31 : 34} y="24" width="8" height="14" rx="3" fill="currentColor" />
+            <rect x={figure === "woman" ? 81 : 78} y="24" width="8" height="14" rx="3" fill="currentColor" />
+            <path d="M40 38C40 46 46 49 53 49" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></g>}
+          {trade === "fitness" && <path d="M43.6 22.5Q60 17 76.4 22.5" fill="none" stroke="#fff" strokeWidth="5" />}
+        </g>
         <g stroke="currentColor" strokeWidth="11" strokeLinecap="round" fill="none">
           <path d="M60 50V110" />
           <path className="gd-al" d="M60 64V102" />
-          <path className="gd-ar" d="M60 64V102" />
+          <g className="gd-ar">
+            <path d="M60 64V102" />
+            {trade === "salon" && <g transform="translate(60 104) rotate(24) scale(1.5)" strokeWidth="2.6">
+              <circle cx="-4.5" cy="3" r="3.6" /><circle cx="4.5" cy="3" r="3.6" /><path d="M-2.4 0L5-14M2.4 0L-5-14" /></g>}
+          </g>
           <path className="gd-ll" d="M60 110V170" />
           <path className="gd-lr" d="M60 110V170" />
         </g>
+        {trade === "clinic" && <g>
+          <path d="M45 42C44 58 50 66 60 66C70 66 76 58 75 42" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
+          <circle cx="45" cy="41" r="3.2" fill="currentColor" /><circle cx="75" cy="41" r="3.2" fill="currentColor" />
+          <path d="M60 66V80" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="60" cy="84" r="7" fill="#fff" stroke="currentColor" strokeWidth="3" /></g>}
+        {trade === "desk" && <g>
+          <path d="M53 50L60 70L67 50" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="54" y="69" width="12" height="15" rx="2.5" fill="#fff" stroke="currentColor" strokeWidth="2.5" /></g>}
       </g>
     </svg>
   );
 }
+
+/** Shoulder-length hair, drawn behind the head so the face stays a clean circle. */
+const HAIR = "M42 30C41 13 49 7 60 7C71 7 79 13 78 30C78 40 82 50 84 58C80 60 74 58 71 52L60 46L49 52C46 58 40 60 36 58C38 50 42 40 42 30Z";
 
 function useReducedMotion() {
   const [reduce, setReduce] = useState(false);
@@ -223,8 +261,9 @@ export type Mood = "idle" | "listening" | "thinking" | "replied" | "booked";
  * photo, but a receptionist that is visibly paying attention. The page owns
  * the mood; this only turns it into poses.
  */
-export function LiveFigure({ mood, name, color, width, height, radius, className }: {
-  mood: Mood; name: string; color: string; width: number; height: number; radius: number; className?: string;
+export function LiveFigure({ mood, name, color, width, height, radius, figure, trade, className }: {
+  mood: Mood; name: string; color: string; width: number; height: number; radius: number;
+  figure?: Figure; trade?: Trade; className?: string;
 }) {
   const reduce = useReducedMotion();
   const [pose, setPose] = useState<GuidePose>("idle");
@@ -275,7 +314,8 @@ export function LiveFigure({ mood, name, color, width, height, radius, className
           style={{ width, height, borderRadius: radius, paddingBottom: floor, background: `color-mix(in oklab, ${color} 13%, #fff)` }}>
       <span className="gd-live-floor" style={{ bottom: floor - Math.max(2, Math.round(height * 0.025)),
             height: Math.max(4, Math.round(height * 0.05)), background: `color-mix(in oklab, ${color} 22%, transparent)` }} />
-      <Guide pose={pose} color={color} height={Math.round(Math.min(height, width * 1.4) * (small ? 0.82 : 0.64))} />
+      <Guide pose={pose} color={color} figure={figure} trade={trade}
+             height={Math.round(Math.min(height, width * 1.4) * (small ? (trade === "kitchen" ? 0.72 : 0.82) : 0.64))} />
     </span>
   );
 }

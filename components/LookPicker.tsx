@@ -10,7 +10,7 @@
  */
 import { useRef, useState } from "react";
 import { AgentFace } from "@/components/AgentFace";
-import { PORTRAITS, photoToDataUrl, type Look, type LookStyle } from "@/lib/looks";
+import { PORTRAITS, photoToDataUrl, type Figure, type Look, type LookStyle, type Trade } from "@/lib/looks";
 
 const TABS: { id: LookStyle; label: string; note: string }[] = [
   { id: "simple", label: "Simple", note: "A drawn figure in your colour" },
@@ -18,10 +18,22 @@ const TABS: { id: LookStyle; label: string; note: string }[] = [
   { id: "photo", label: "Your photo", note: "Your real front-desk person" },
 ];
 
-export function LookPicker({ value, onChange, name, color }: {
+/** What the simple figure carries, in words, for the note under the picker. */
+const CARRIES: Record<Trade, string> = {
+  clinic: "a stethoscope", salon: "scissors", kitchen: "a chef's hat",
+  fitness: "a headband", support: "a headset", desk: "a name badge",
+};
+
+export function LookPicker({ value, onChange, name, color, trade = "desk" }: {
   value: Look; onChange: (l: Look) => void; name: string; color: string;
+  /** The business's line of work, so the preview is dressed as it will be. */
+  trade?: Trade;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  // Remembered across tabs, so trying a portrait and coming back to Simple
+  // does not quietly swap the woman for the man.
+  const [figure, setFigure] = useState<Figure>(value.figure ?? "man");
+  const simple = (f: Figure): Look => (f === "woman" ? { style: "simple", figure: "woman" } : { style: "simple" });
   const [err, setErr] = useState("");
   const [photo, setPhoto] = useState<string | null>(value.style === "photo" ? value.src ?? null : null);
 
@@ -44,27 +56,40 @@ export function LookPicker({ value, onChange, name, color }: {
         {TABS.map(t => {
           const on = value.style === t.id;
           const sample: Look =
-            t.id === "simple" ? { style: "simple" } :
+            t.id === "simple" ? simple(figure) :
             t.id === "portrait" ? (value.style === "portrait" ? value : { style: "portrait", src: PORTRAITS[0].key }) :
             photo ? { style: "photo", src: photo } : { style: "simple" };
           return (
             <button key={t.id} type="button" role="radio" aria-checked={on}
               className={`lp-tab ${on ? "on" : ""}`}
               onClick={() => {
-                if (t.id === "simple") onChange({ style: "simple" });
+                if (t.id === "simple") onChange(simple(figure));
                 else if (t.id === "portrait") onChange(value.style === "portrait" ? value : { style: "portrait", src: PORTRAITS[0].key });
                 else if (photo) onChange({ style: "photo", src: photo });
                 else fileRef.current?.click();
               }}>
               {t.id === "photo" && !photo
                 ? <span className="lp-up" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14" /></svg></span>
-                : <AgentFace look={sample} name={name} color={color} size={64} radius={18} />}
+                : <AgentFace look={sample} name={name} color={color} size={64} radius={18} trade={trade} />}
               <b>{t.label}</b>
               <small>{t.note}</small>
             </button>
           );
         })}
       </div>
+
+      {value.style === "simple" && (
+        <div className="lp-who" role="radiogroup" aria-label="Figure">
+          {(["man", "woman"] as Figure[]).map(f => (
+            <button key={f} type="button" role="radio" aria-checked={figure === f}
+              className={figure === f ? "on" : ""}
+              onClick={() => { setFigure(f); onChange(simple(f)); }}>
+              <AgentFace look={simple(f)} name={name} color={color} size={44} radius={13} trade={trade} />
+              <span>Simple {f}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {value.style === "portrait" && (
         <div className="lp-cast">
@@ -93,7 +118,7 @@ export function LookPicker({ value, onChange, name, color }: {
           ? "Use a photo of someone who agreed to it. It is shown to your customers as the receptionist."
           : value.style === "portrait"
             ? "The name stays yours. The portrait is only the face."
-            : "Drawn in your brand colour. It waves when someone opens the chat."}
+            : `Drawn in your brand colour, carrying ${CARRIES[trade]} for your line of work. It waves hello, listens while your customer types, and celebrates a booking.`}
       </p>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>
@@ -114,6 +139,14 @@ const CSS = `
 .lp-tab small { font-size: 12px; color: #55556A; line-height: 1.3; }
 .lp-up { width: 64px; height: 64px; border-radius: 18px; border: 1.5px dashed #CFCFDB; display: grid; place-items: center; color: #55556A; }
 .lp-up svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lp-who { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lp-who button {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 14px; cursor: pointer;
+  background: #fff; border: 1px solid #E6E6EE; font-family: inherit; font-size: 14px; font-weight: 650; color: #0B0B14;
+  transition: border-color .2s, box-shadow .2s;
+}
+.lp-who button:hover { border-color: #0B0B14; }
+.lp-who button.on { border-color: #3A2EFF; box-shadow: 0 0 0 1px #3A2EFF; }
 .lp-cast { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .lp-cast button {
   position: relative; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer; aspect-ratio: 4/5; background: #F5F5F9;

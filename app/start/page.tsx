@@ -15,7 +15,7 @@ import { Logo } from "@/components/Logo";
 import { supabaseBrowser } from "@/lib/supabase";
 import { AgentFace } from "@/components/AgentFace";
 import { LookPicker } from "@/components/LookPicker";
-import { DEFAULT_LOOK, type Look } from "@/lib/looks";
+import { DEFAULT_LOOK, tradeFor, type Look } from "@/lib/looks";
 
 // The consent policy version. Bump this whenever the wording of what the owner
 // agrees to changes, so an old opt-in is never silently treated as agreement to
@@ -319,7 +319,7 @@ export default function Start() {
                   first button inside, which here would pick a look by accident. */}
               <div className="st-field">
                 <span className="st-flabel">How should {agentName} look?</span>
-                <LookPicker value={look} onChange={setLook} name={agentName} color={color} />
+                <LookPicker value={look} onChange={setLook} name={agentName} color={color} trade={tradeFor(sector)} />
               </div>
 
               <label>Your brand colour
@@ -451,7 +451,7 @@ export default function Start() {
           <div className="st-pv-label"><i />Live preview</div>
           <div className="st-pv">
             <div className="st-pv-top">
-              <AgentFace look={look} name={agentName} color={color} size={44} radius={13} />
+              <AgentFace look={look} name={agentName} color={color} size={44} radius={13} trade={tradeFor(sector)} />
               <div>
                 <div className="st-pv-name">{name || "Your business"}</div>
                 <div className="st-pv-sub"><i /> {agentName} · answering now</div>

@@ -22,7 +22,7 @@ import {
 } from "@/lib/i18n";
 import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
-import { lookImage, type Look } from "@/lib/looks";
+import { lookImage, tradeFor, type Look } from "@/lib/looks";
 
 type Service = {
   name: string; description: string | null;
@@ -221,7 +221,8 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
           {/* The receptionist herself, beside the conversation she is having. */}
           <figure className="rx-face">
             {simple
-              ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={150} height={188} radius={20} />
+              ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={150} height={188} radius={20}
+                            figure={cfg.look?.figure} trade={tradeFor(cfg.vertical)} />
               : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={150} tall radius={20} />}
             <figcaption>
               <i className={busy ? "busy" : ""} />{busy ? "Typing…" : cfg.agent_name}
@@ -230,7 +231,8 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
           <div className="rx-chat">
             <div className="rx-chat-top">
               {simple
-                ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12} />
+                ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12}
+                              figure={cfg.look?.figure} trade={tradeFor(cfg.vertical)} />
                 : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} />}
               <div>
                 <div className="rx-who">{cfg.agent_name}</div>

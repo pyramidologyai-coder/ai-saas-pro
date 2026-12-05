@@ -20,7 +20,7 @@ import { Assistant } from "@/components/Assistant";
 import { brand } from "@/lib/brand";
 import { AgentFace } from "@/components/AgentFace";
 import { LookPicker } from "@/components/LookPicker";
-import type { Look } from "@/lib/looks";
+import { tradeFor, type Look } from "@/lib/looks";
 
 type Agent = { slug: string; name: string; department: string | null;
                audience: string; sector_id: string; is_primary: boolean; conversations: number };
@@ -196,7 +196,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
             <span className="pf-mark" style={{ background: own }}>{b.name.charAt(0)}</span>
             <div>
               <div className="pf-bizname">{b.branch_label ?? b.name}</div>
-              <div className="pf-plan">
+              <div className="pf-biz-plan">
               {b.plan} plan · signed in as {role}
             </div>
             </div>
@@ -314,7 +314,7 @@ function Home({ d, C, go, looks, own }:
       <div className="pf-list">
         {(d.agents ?? []).map(a => (
           <div key={a.slug} className="pf-row">
-            <AgentFace look={looks[a.slug]} name={a.name} color={own} size={40} radius={12} />
+            <AgentFace look={looks[a.slug]} name={a.name} color={own} size={40} radius={12} trade={tradeFor(a.sector_id)} />
             <div className="pf-row-main">
               <div className="pf-row-title">
                 {a.name}
@@ -438,7 +438,7 @@ function Agents({ d, C, slug, act, busy, looks, setLooks, own, role }:
       <div className="pf-list">
         {(d.agents ?? []).map(a => (
           <div key={a.slug} className="pf-row">
-            <AgentFace look={looks[a.slug]} name={a.name} color={own} size={52} radius={15} />
+            <AgentFace look={looks[a.slug]} name={a.name} color={own} size={52} radius={15} trade={tradeFor(a.sector_id)} />
             <div className="pf-row-main">
               <div className="pf-row-title">
                 {a.name}
@@ -466,7 +466,7 @@ function Agents({ d, C, slug, act, busy, looks, setLooks, own, role }:
             </div>
             {editing === a.slug && (
               <div className="pf-lookedit">
-                <LookPicker value={draft} onChange={setDraft} name={a.name} color={own} />
+                <LookPicker value={draft} onChange={setDraft} name={a.name} color={own} trade={tradeFor(a.sector_id)} />
                 {lookMsg && <p className="pf-sub" style={{ color: "#D93A2B" }}>{lookMsg}</p>}
                 <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
                   <button className="pf-btn" style={{ background: C }} disabled={saving}
@@ -1747,7 +1747,10 @@ html, body { margin: 0; background: #fff; }
 .pf-biz { display: flex; align-items: center; gap: 11px; padding: 6px 8px 14px; border-bottom: 1px solid var(--line); }
 .pf-mark { width: 38px; height: 38px; border-radius: 11px; color: #fff; display: grid; place-items: center; font-size: 17px; font-weight: 760; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
 .pf-bizname { font-weight: 720; font-size: 15px; letter-spacing: -.025em; line-height: 1.15; }
-.pf-plan { font-size: 12px; color: var(--mut); text-transform: capitalize; margin-top: 2px; }
+/* Not .pf-plan: that is the Billing plan card, defined later, and it won. */
+.pf-biz-plan { font-size: 12px; color: var(--mut); margin-top: 2px; }
+/* Only the first letter: capitalize made it "Trial Plan · Signed In As Owner". */
+.pf-biz-plan::first-letter { text-transform: uppercase; }
 .pf-nav { display: flex; flex-direction: column; gap: 1px; }
 @media (max-width: 859px) { .pf-nav { flex-direction: row; overflow-x: auto; padding-bottom: 4px; } }
 .pf-nav button {

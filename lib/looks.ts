@@ -14,7 +14,35 @@
  */
 
 export type LookStyle = "simple" | "portrait" | "photo";
-export type Look = { style: LookStyle; src?: string };
+/** Only the simple look has one. Absent means "man", the original figure. */
+export type Figure = "man" | "woman";
+export type Look = { style: LookStyle; src?: string; figure?: Figure };
+
+/**
+ * What the simple figure carries for the trade it works in: a stethoscope at a
+ * clinic, scissors at a salon, a chef's hat at a restaurant, a headband at a
+ * gym, a headset on a support desk, and a lanyard anywhere else.
+ *
+ * Derived from the business's sector, never stored, so a business that changes
+ * sector is dressed correctly without anyone remembering to change the look,
+ * and so the man or woman choice is the only thing an owner has to make.
+ *
+ * At a clinic it is a stethoscope rather than a doctor's coat on purpose. The
+ * receptionist refuses medical advice by design; a figure that looked like the
+ * doctor would promise the opposite. A stethoscope says "clinic staff".
+ */
+export type Trade = "clinic" | "salon" | "kitchen" | "fitness" | "support" | "desk";
+
+export function tradeFor(sector: string | null | undefined): Trade {
+  switch (sector) {
+    case "clinic": case "dental": case "medical": return "clinic";
+    case "salon": case "spa": case "barber": return "salon";
+    case "restaurant": case "cafe": return "kitchen";
+    case "fitness": case "gym": return "fitness";
+    case "support": return "support";
+    default: return "desk";
+  }
+}
 
 /** The realistic cast. Files live in /public/agents as <key>-portrait.jpg. */
 export const PORTRAITS: { key: string; name: string; note: string }[] = [
@@ -36,7 +64,7 @@ export const MAX_PHOTO_CHARS = 300_000;
 
 /** Accept only shapes we know how to draw. Anything else becomes the default. */
 export function cleanLook(x: unknown): Look {
-  const l = (x ?? {}) as { style?: unknown; src?: unknown };
+  const l = (x ?? {}) as { style?: unknown; src?: unknown; figure?: unknown };
   if (l.style === "portrait" && PORTRAITS.some(p => p.key === l.src)) {
     return { style: "portrait", src: String(l.src) };
   }
@@ -45,7 +73,7 @@ export function cleanLook(x: unknown): Look {
       && l.src.length <= MAX_PHOTO_CHARS) {
     return { style: "photo", src: l.src };
   }
-  return { ...DEFAULT_LOOK };
+  return l.figure === "woman" ? { style: "simple", figure: "woman" } : { ...DEFAULT_LOOK };
 }
 
 /** Where to load the picture from, or null for the drawn figure. */

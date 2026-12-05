@@ -1,14 +1,18 @@
 /**
  * An AI employee's face, in whichever of the three looks the business chose.
  *
- * The simple figure is drawn here rather than loaded as an image so it can take
- * the business's colour and move: it waves on first appearance and breathes
- * after that, which is most of what makes it feel present rather than a logo.
+ * The simple look is the same moving figure the public page uses (LiveFigure),
+ * not a second drawing of it. There used to be a separate static one here, and
+ * the signup preview, the dashboard and the customer's page each showed a
+ * slightly different character. One figure, dressed for the trade, everywhere.
  */
-import { lookImage, type Look } from "@/lib/looks";
+import { lookImage, type Look, type Trade } from "@/lib/looks";
+import { LiveFigure, GUIDE_CSS } from "@/components/Guide";
 
-export function AgentFace({ look, name, color, size = 40, tall = false, radius, live = false, className }: {
+export function AgentFace({ look, name, color, size = 40, tall = false, radius, live = false, trade, className }: {
   look?: Look | null; name: string; color: string; size?: number;
+  /** The business's line of work, which decides what the simple figure carries. */
+  trade?: Trade;
   /** 4:5 rather than square, for the large portrait beside a conversation. */
   tall?: boolean;
   radius?: number; live?: boolean; className?: string;
@@ -32,17 +36,11 @@ export function AgentFace({ look, name, color, size = 40, tall = false, radius, 
   }
 
   return (
-    <span className={`af-simple ${className ?? ""}`} role="img" aria-label={name}
-          style={{ ...box, background: `color-mix(in oklab, ${color} 14%, #fff)` }}>
-      <svg viewBox="0 0 120 120" width={size * (tall ? 0.8 : 1)} height={size * (tall ? 0.8 : 1)} aria-hidden>
-        <g className="af-body" stroke={color} strokeWidth="8" strokeLinecap="round" fill="none">
-          <circle cx="60" cy="34" r="15" fill={color} stroke="none" />
-          <path d="M60 56v32M60 88l-14 22M60 88l14 22M60 64l-18 14" />
-          <path className="af-wave" d="M60 64l18 -16" />
-        </g>
-      </svg>
+    <span className={className} style={{ position: "relative", flex: "none", display: "inline-grid" }}>
+      <LiveFigure mood="idle" name={name} color={color} width={size} height={h} radius={r}
+                  figure={look?.figure} trade={trade} />
       {live && <LiveDot size={size} />}
-      <style dangerouslySetInnerHTML={{ __html: FACE_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: GUIDE_CSS }} />
     </span>
   );
 }
@@ -56,11 +54,3 @@ function LiveDot({ size }: { size: number }) {
     }} />
   );
 }
-
-const FACE_CSS = `
-.af-simple .af-body { transform-origin: 60px 110px; animation: afBreathe 3.2s ease-in-out infinite; }
-.af-simple .af-wave { transform-origin: 60px 64px; animation: afWave 1.6s cubic-bezier(.34,1.35,.64,1) .3s 2 both; }
-@keyframes afBreathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
-@keyframes afWave { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-22deg); } 60% { transform: rotate(8deg); } }
-@media (prefers-reduced-motion: reduce) { .af-simple .af-body, .af-simple .af-wave { animation: none; } }
-`;
