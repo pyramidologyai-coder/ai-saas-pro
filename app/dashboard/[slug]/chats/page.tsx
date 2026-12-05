@@ -136,7 +136,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
     return <Shell><div style={S.quiet}>No business found for &ldquo;{slug}&rdquo;.</div></Shell>;
   }
 
-  const C = data.business.color || "#1D6A8C";
+  const C = data.business.color || "#3A2EFF";
   const st = data.stats!;
   const TABS: { id: Tab; label: string; n?: number }[] = [
     { id: "services", label: "Services & prices" },
@@ -180,7 +180,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
           const on = tab === t.id;
           return (
             <button key={t.id} role="tab" aria-selected={on} onClick={() => setTab(t.id)}
-              style={{ ...S.tab, color: on ? "#14171A" : "#6E7573",
+              style={{ ...S.tab, color: on ? "#0B0B14" : "#55556A",
                        borderBottomColor: on ? C : "transparent" }}>
               {t.label}
               {t.n ? <span style={S.count}>{t.n}</span> : null}
@@ -217,8 +217,8 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
                       onKeyDown={e => { if (e.key === "Enter" && dirty) savePrice(item); }}
                       style={{
                         ...S.price,
-                        borderBottomColor: dirty ? C : "#DAD9D3",
-                        color: dirty ? C : "#14171A",
+                        borderBottomColor: dirty ? C : "#E6E6EE",
+                        color: dirty ? C : "#0B0B14",
                       }}
                     />
                     <button onClick={() => savePrice(item)}
@@ -228,7 +228,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
                         background: dirty ? C : "transparent",
                         color: dirty ? "#fff" : "#B4B3AC",
                         cursor: dirty ? "pointer" : "default",
-                        borderColor: dirty ? C : "#E4E4DF",
+                        borderColor: dirty ? C : "#E6E6EE",
                       }}>
                       {saving === item.id ? "Saving" : "Save"}
                     </button>
@@ -367,7 +367,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
       <Assistant slug={slug} color={C} agent={data.business?.agent} />
 
       {toast && (
-        <div role="status" style={{ ...S.toast, borderLeftColor: toast.bad ? "#B3452F" : C }}>
+        <div role="status" style={{ ...S.toast, borderLeftColor: toast.bad ? "#D93A2B" : C }}>
           {toast.text}
         </div>
       )}
@@ -398,7 +398,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 function Fig({ n, l, alert }: { n: number | string; l: string; alert?: boolean }) {
   return (
     <div>
-      <div style={{ ...S.figN, color: alert ? "#B3452F" : "#14171A" }}>{n}</div>
+      <div style={{ ...S.figN, color: alert ? "#D93A2B" : "#0B0B14" }}>{n}</div>
       <div style={S.figL}>{l}</div>
     </div>
   );
@@ -408,61 +408,61 @@ function Empty({ text }: { text: string }) {
   return <div style={S.empty}>{text}</div>;
 }
 
-const MONO = "ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace";
-const SANS = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const MONO = "\"Geist Mono\", ui-monospace, Menlo, monospace";
+const SANS = "\"Bricolage Grotesque\", system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 const S: Record<string, React.CSSProperties> = {
-  page: { minHeight: "100vh", background: "#EFEFEC", fontFamily: SANS, color: "#14171A", paddingBottom: 60 },
-  sheet: { maxWidth: 860, margin: "0 auto", background: "#FCFCFA", minHeight: "100vh", boxShadow: "0 0 0 1px #E4E4DF" },
-  accent: { height: 3 },
-  quiet: { padding: "80px 28px", textAlign: "center", color: "#8B8F8C", fontSize: 14 },
+  page: { minHeight: "100vh", background: "#F5F5F9", fontFamily: SANS, color: "#0B0B14", paddingBottom: 60 },
+  sheet: { maxWidth: 960, margin: "0 auto", background: "#FFFFFF", minHeight: "100vh", boxShadow: "0 0 0 1px #E6E6EE" },
+  accent: { display: "none" },
+  quiet: { padding: "80px 28px", textAlign: "center", color: "#9C9CB0", fontSize: 14 },
 
-  head: { padding: "26px 28px 20px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" },
-  biz: { fontSize: 25, fontWeight: 600, letterSpacing: "-0.02em", margin: 0 },
-  sub: { fontSize: 13, color: "#6E7573", marginTop: 7, display: "flex", alignItems: "center", gap: 7 },
+  head: { padding: "40px 32px 28px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" },
+  biz: { fontSize: 44, fontWeight: 780, letterSpacing: "-0.05em", lineHeight: 0.95, margin: 0 },
+  sub: { fontSize: 15, color: "#55556A", marginTop: 12, display: "flex", alignItems: "center", gap: 7 },
   live: { width: 6, height: 6, borderRadius: "50%", display: "inline-block" },
-  link: { fontSize: 13, textDecoration: "none", border: "1px solid", borderRadius: 3, padding: "7px 13px", fontWeight: 500 },
+  link: { fontSize: 13, textDecoration: "none", border: "1px solid", borderRadius: 10, padding: "7px 13px", fontWeight: 500 },
 
-  figures: { display: "flex", gap: 26, padding: "0 28px 22px", flexWrap: "wrap", borderBottom: "1px solid #E4E4DF" },
-  figN: { fontFamily: MONO, fontSize: 21, fontWeight: 500, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" },
-  figL: { fontSize: 10.5, color: "#8B8F8C", textTransform: "uppercase", letterSpacing: ".09em", marginTop: 3 },
+  figures: { display: "flex", gap: 40, padding: "0 32px 28px", flexWrap: "wrap", borderBottom: "1px solid #E6E6EE" },
+  figN: { fontSize: 34, fontWeight: 760, letterSpacing: "-0.05em", lineHeight: 1, fontVariantNumeric: "tabular-nums" },
+  figL: { fontFamily: MONO, fontSize: 11, color: "#55556A", textTransform: "uppercase", letterSpacing: ".08em", marginTop: 8 },
 
-  tabs: { display: "flex", padding: "0 22px", borderBottom: "1px solid #E4E4DF", overflowX: "auto" },
-  tab: { background: "none", border: 0, borderBottom: "2px solid transparent", padding: "13px 8px", margin: "0 6px -1px", fontSize: 13.5, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" },
-  count: { marginLeft: 7, fontFamily: MONO, fontSize: 11.5, color: "#8B8F8C" },
+  tabs: { display: "flex", padding: "0 26px", borderBottom: "1px solid #E6E6EE", overflowX: "auto" },
+  tab: { background: "none", border: 0, borderBottom: "2px solid transparent", padding: "15px 8px", margin: "0 6px -1px", fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" },
+  count: { marginLeft: 7, fontFamily: MONO, fontSize: 11.5, color: "#9C9CB0" },
 
-  main: { padding: "8px 28px 0" },
-  lead: { fontSize: 13.5, color: "#6E7573", lineHeight: 1.55, margin: "16px 0 6px", maxWidth: "60ch" },
+  main: { padding: "8px 32px 0" },
+  lead: { fontSize: 15, color: "#55556A", lineHeight: 1.55, margin: "16px 0 6px", maxWidth: "60ch" },
 
-  row: { display: "flex", alignItems: "center", gap: 16, padding: "15px 0", borderBottom: "1px solid #EDEDE8", flexWrap: "wrap" },
+  row: { display: "flex", alignItems: "center", gap: 16, padding: "15px 0", borderBottom: "1px solid #EEEEF4", flexWrap: "wrap" },
   rowMain: { flex: 1, minWidth: 180 },
-  name: { fontSize: 14.5, fontWeight: 500, letterSpacing: "-0.005em" },
-  desc: { fontSize: 12.5, color: "#8B8F8C", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "52ch" },
+  name: { fontSize: 15.5, fontWeight: 650, letterSpacing: "-0.015em" },
+  desc: { fontSize: 13.5, color: "#55556A", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "52ch" },
   mono: { fontFamily: MONO, fontSize: 12.5, fontVariantNumeric: "tabular-nums" },
-  faint: { color: "#A3A6A2", fontSize: 11.5, marginTop: 3 },
-  dur: { color: "#A3A6A2", width: 40, textAlign: "right" },
+  faint: { color: "#9C9CB0", fontSize: 11.5, marginTop: 3 },
+  dur: { color: "#9C9CB0", width: 40, textAlign: "right" },
   time: { width: 108, fontSize: 13, fontWeight: 500 },
   rightCol: { textAlign: "right", minWidth: 76 },
-  flag: { marginLeft: 8, fontFamily: MONO, fontSize: 10, color: "#B3452F", border: "1px solid #E8CFC9", padding: "1px 5px", borderRadius: 2, textTransform: "uppercase", letterSpacing: ".05em" },
+  flag: { marginLeft: 8, fontFamily: MONO, fontSize: 10, color: "#D93A2B", border: "1px solid #F3C4BE", padding: "1px 5px", borderRadius: 10, textTransform: "uppercase", letterSpacing: ".05em" },
 
   priceGroup: { display: "flex", alignItems: "baseline", gap: 8 },
-  cur: { fontFamily: MONO, fontSize: 11, color: "#A3A6A2" },
+  cur: { fontFamily: MONO, fontSize: 11, color: "#9C9CB0" },
   price: { width: 84, border: 0, borderBottom: "2px solid", background: "transparent", padding: "3px 0", fontSize: 17, fontFamily: MONO, fontVariantNumeric: "tabular-nums", textAlign: "right", fontWeight: 500 },
-  save: { border: "1px solid", borderRadius: 3, padding: "6px 14px", fontSize: 12.5, fontWeight: 500, fontFamily: "inherit", transition: "background .15s" },
+  save: { border: "1px solid", borderRadius: 10, padding: "6px 14px", fontSize: 12.5, fontWeight: 500, fontFamily: "inherit", transition: "background .15s" },
 
-  empty: { padding: "44px 0", textAlign: "center", color: "#A3A6A2", fontSize: 13.5 },
-  rowBtn: { background: "none", border: 0, borderBottom: "1px solid #EDEDE8", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit", color: "inherit" },
-  linkQuiet: { fontSize: 13, textDecoration: "none", border: "1px solid #E4E4DF", color: "#6E7573", borderRadius: 3, padding: "7px 13px" },
+  empty: { padding: "44px 0", textAlign: "center", color: "#9C9CB0", fontSize: 13.5 },
+  rowBtn: { background: "none", border: 0, borderBottom: "1px solid #EEEEF4", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit", color: "inherit" },
+  linkQuiet: { fontSize: 13, textDecoration: "none", border: "1px solid #E6E6EE", color: "#55556A", borderRadius: 10, padding: "7px 13px" },
   actions: { display: "flex", gap: 6, justifyContent: "flex-end", marginTop: 5 },
-  act: { background: "none", border: "1px solid", borderRadius: 3, padding: "4px 10px", fontSize: 11.5, cursor: "pointer", fontFamily: "inherit" },
-  actQuiet: { background: "none", border: "1px solid #E4E4DF", color: "#A3A6A2", borderRadius: 3, padding: "4px 10px", fontSize: 11.5, cursor: "pointer", fontFamily: "inherit" },
-  overlay: { position: "fixed", inset: 0, background: "rgba(20,23,26,.28)", display: "flex", justifyContent: "flex-end", zIndex: 40 },
-  panel: { width: "min(460px, 100vw)", background: "#FCFCFA", height: "100vh", display: "flex", flexDirection: "column", boxShadow: "-8px 0 40px rgba(20,23,26,.16)" },
-  panelHead: { padding: "20px 22px", borderBottom: "1px solid #E4E4DF", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
-  close: { background: "none", border: 0, fontSize: 22, lineHeight: 1, color: "#8B8F8C", cursor: "pointer", padding: 0 },
+  act: { background: "none", border: "1px solid", borderRadius: 10, padding: "4px 10px", fontSize: 11.5, cursor: "pointer", fontFamily: "inherit" },
+  actQuiet: { background: "none", border: "1px solid #E6E6EE", color: "#9C9CB0", borderRadius: 10, padding: "4px 10px", fontSize: 11.5, cursor: "pointer", fontFamily: "inherit" },
+  overlay: { position: "fixed", inset: 0, background: "rgba(11,11,20,.32)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "flex-end", zIndex: 40 },
+  panel: { width: "min(460px, 100vw)", background: "#FFFFFF", height: "100vh", display: "flex", flexDirection: "column", boxShadow: "-8px 0 40px rgba(20,23,26,.16)" },
+  panelHead: { padding: "20px 22px", borderBottom: "1px solid #E6E6EE", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
+  close: { background: "none", border: 0, fontSize: 22, lineHeight: 1, color: "#9C9CB0", cursor: "pointer", padding: 0 },
   panelBody: { flex: 1, overflowY: "auto", padding: "18px 22px" },
   msgIn: { marginBottom: 16 },
   msgOut: { marginBottom: 16, paddingLeft: 20 },
-  msgBody: { fontSize: 13.5, lineHeight: 1.55, whiteSpace: "pre-wrap" },
-  toast: { position: "fixed", left: "50%", bottom: 26, transform: "translateX(-50%)", background: "#FCFCFA", color: "#14171A", borderLeft: "3px solid", padding: "13px 18px", fontSize: 13, boxShadow: "0 6px 28px rgba(20,23,26,.14)", maxWidth: "min(92vw, 460px)", lineHeight: 1.5 },
+  msgBody: { fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-wrap" },
+  toast: { position: "fixed", left: "50%", bottom: 26, transform: "translateX(-50%)", background: "#0B0B14", color: "#FFFFFF", borderLeft: "4px solid", borderRadius: 14, padding: "13px 18px", fontSize: 14.5, fontWeight: 550, boxShadow: "0 20px 40px -16px rgba(11,11,20,.6)", maxWidth: "min(92vw, 460px)", lineHeight: 1.5 },
 };

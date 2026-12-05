@@ -110,11 +110,8 @@ export default function Group({ params }: { params: { org: string } }) {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="gp">
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-      <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
       <div className="gp-wrap">{children}</div>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>
   );
 }
@@ -122,16 +119,16 @@ function Shell({ children }: { children: React.ReactNode }) {
 const CSS = `
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-.gp { --ink:#12100E; --mut:#66625B; --fade:#A5A099; --line:#E7E3DC;
-  min-height: 100vh; background: #F4F2ED; color: var(--ink);
-  font-family: "Instrument Sans", system-ui, sans-serif; }
+.gp { --ink:#0B0B14; --mut:#55556A; --fade:#9C9CB0; --line:#E6E6EE;
+  min-height: 100vh; background: #F5F5F9; color: var(--ink);
+  font-family: "Bricolage Grotesque", system-ui, sans-serif; }
 .gp-wrap { max-width: 1080px; margin: 0 auto; padding: clamp(24px,4vw,48px) clamp(18px,4vw,32px) 80px; }
 .gp-quiet { padding: 100px 0; text-align: center; color: var(--fade); }
 
 .gp-head { display: flex; justify-content: space-between; align-items: flex-start;
   gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
-.gp-head h1 { font-family: "Fraunces", serif; font-weight: 560;
-  font-size: clamp(27px,4.5vw,38px); letter-spacing: -0.025em; margin: 0; }
+.gp-head h1 { font-weight: 760;
+  font-size: clamp(27px,4.5vw,38px); letter-spacing: -.045em; margin: 0; }
 .gp-head p { font-size: 13.5px; color: var(--mut); margin: 7px 0 0; }
 .gp-out { background: none; border: 1px solid var(--line); border-radius: 8px;
   padding: 9px 14px; font-size: 12.5px; color: var(--mut); cursor: pointer; font-family: inherit; }
@@ -139,10 +136,10 @@ html, body { margin: 0; }
 .gp-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr));
   gap: 1px; background: var(--line); border: 1px solid var(--line);
   border-radius: 14px; overflow: hidden; margin-bottom: 26px; }
-.gp-totals > div { background: #FBFAF7; padding: 18px; }
-.gp-totals b { display: block; font-family: "Fraunces", serif; font-weight: 560;
-  font-size: 26px; letter-spacing: -0.02em; }
-.gp-totals b.alert { color: #B3452F; }
+.gp-totals > div { background: #FFFFFF; padding: 18px; }
+.gp-totals b { display: block; font-weight: 760;
+  font-size: 26px; letter-spacing: -.045em; }
+.gp-totals b.alert { color: #D93A2B; }
 .gp-totals span { font-size: 10.5px; color: var(--fade); text-transform: uppercase;
   letter-spacing: .09em; margin-top: 3px; display: block; }
 
@@ -164,10 +161,10 @@ html, body { margin: 0; }
 .gp-card-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .gp-card-name { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .gp-card-sub { font-size: 11.5px; color: var(--fade); margin-top: 3px; line-height: 1.45; }
-.gp-alert { background: #FBEAE7; color: #B3452F; font-size: 11px; font-weight: 700;
+.gp-alert { background: #FDECEA; color: #D93A2B; font-size: 11px; font-weight: 700;
   border-radius: 999px; padding: 3px 9px; flex: none; }
 .gp-card-figs { display: flex; gap: 20px; margin-top: 16px; padding-top: 14px;
-  border-top: 1px solid #F2F0EB; }
+  border-top: 1px solid #EEEEF4; }
 .gp-card-figs b { display: block; font-size: 15px; font-weight: 600;
   font-variant-numeric: tabular-nums; }
 .gp-card-figs span { font-size: 10px; color: var(--fade); text-transform: uppercase;

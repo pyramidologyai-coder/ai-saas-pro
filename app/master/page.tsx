@@ -279,11 +279,8 @@ function rank(state: string) {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="ms">
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-      <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
       <div className="ms-wrap">{children}</div>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>
   );
 }
@@ -291,9 +288,9 @@ function Shell({ children }: { children: React.ReactNode }) {
 const CSS = `
 *{box-sizing:border-box}
 html,body{margin:0}
-.ms{--ink:#0E0D0C;--mut:#6B6862;--fade:#9C9891;--line:#26241F;--sig:#4ADE9B;
-  min-height:100vh;background:#12100E;color:#F2F0EC;
-  font-family:"Instrument Sans",system-ui,sans-serif}
+.ms{--ink:#07070D;--mut:#7A7A92;--fade:#A0A0B8;--line:#24243A;--sig:#4ADE9B;
+  min-height:100vh;background:#0B0B14;color:#FFFFFF;
+  font-family:"Bricolage Grotesque",system-ui,sans-serif}
 .ms-wrap{max-width:1180px;margin:0 auto;padding:clamp(22px,4vw,44px) clamp(16px,4vw,36px) 90px}
 .ms-quiet{padding:110px 0;text-align:center;color:var(--fade)}
 
@@ -304,7 +301,7 @@ html,body{margin:0}
 .ms-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .ms-tabs button{background:none;border:1px solid var(--line);color:var(--fade);
   border-radius:999px;padding:8px 16px;font-size:13px;cursor:pointer;font-family:inherit}
-.ms-tabs button.on{background:#F2F0EC;color:#12100E;border-color:#F2F0EC;font-weight:600}
+.ms-tabs button.on{background:#FFFFFF;color:#0B0B14;border-color:#FFFFFF;font-weight:600}
 .ms-out{opacity:.6}
 
 .ms-alert{background:#2A1614;border:1px solid #5A2A22;border-radius:12px;
@@ -316,19 +313,19 @@ html,body{margin:0}
 .ms-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
   gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;
   overflow:hidden;margin-bottom:30px}
-.ms-fig{background:#16140F;padding:18px}
-.ms-fig.big{background:#1A1813}
+.ms-fig{background:#13131E;padding:18px}
+.ms-fig.big{background:#191927}
 .ms-fig-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--fade);
   font-weight:600}
-.ms-fig-v{font-family:"Fraunces",serif;font-weight:560;font-size:27px;
-  letter-spacing:-0.02em;margin-top:6px}
+.ms-fig-v{font-weight: 760;font-size:27px;
+  letter-spacing: -.045em;margin-top:6px}
 .ms-fig.big .ms-fig-v{font-size:33px;color:var(--sig)}
 .ms-fig-s{font-size:11.5px;color:var(--fade);margin-top:4px}
 
 .ms-h2{font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:var(--fade);
   font-weight:600;margin:0 0 14px}
 .ms-chart{display:flex;gap:4px;align-items:flex-end;height:110px;
-  background:#16140F;border:1px solid var(--line);border-radius:12px;padding:14px;
+  background:#13131E;border:1px solid var(--line);border-radius:12px;padding:14px;
   margin-bottom:28px}
 .ms-chart.tall{height:140px}
 .ms-bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;
@@ -344,10 +341,10 @@ html,body{margin:0}
 .ms-sort{display:flex;gap:5px}
 .ms-sort button{background:none;border:1px solid var(--line);color:var(--fade);
   border-radius:999px;padding:5px 12px;font-size:11.5px;cursor:pointer;font-family:inherit}
-.ms-sort button.on{background:#F2F0EC;color:#12100E;border-color:#F2F0EC}
+.ms-sort button.on{background:#FFFFFF;color:#0B0B14;border-color:#FFFFFF}
 
 .ms-list{display:flex;flex-direction:column;gap:6px}
-.ms-row{display:flex;align-items:center;gap:13px;background:#16140F;
+.ms-row{display:flex;align-items:center;gap:13px;background:#13131E;
   border:1px solid var(--line);border-radius:12px;padding:14px 16px;flex-wrap:wrap}
 .ms-dot{width:9px;height:9px;border-radius:50%;flex:none}
 .ms-main{flex:1;min-width:180px}
@@ -368,14 +365,14 @@ html,body{margin:0}
 .ms-links{display:flex;flex-direction:column;gap:3px}
 .ms-links a{font-size:11.5px;color:var(--sig);text-decoration:none}
 .ms-links a:hover{text-decoration:underline}
-.ms-empty{background:#16140F;border:1px solid var(--line);border-radius:12px;
+.ms-empty{background:#13131E;border:1px solid var(--line);border-radius:12px;
   padding:40px;text-align:center;color:var(--fade);font-size:13.5px}
 
 .ms-share-head{margin-bottom:26px}
-.ms-share-head h1{font-family:"Fraunces",serif;font-weight:560;
-  font-size:clamp(26px,4vw,38px);letter-spacing:-0.025em;margin:0}
+.ms-share-head h1{font-weight: 760;
+  font-size:clamp(26px,4vw,38px);letter-spacing: -.045em;margin:0}
 .ms-share-head p{font-size:13.5px;color:var(--fade);margin:8px 0 0}
-.ms-caveats{background:#16140F;border:1px solid var(--line);border-radius:12px;
+.ms-caveats{background:#13131E;border:1px solid var(--line);border-radius:12px;
   padding:16px 18px;margin-top:26px}
 .ms-caveats b{font-size:11px;text-transform:uppercase;letter-spacing:.11em;
   color:var(--fade);font-weight:600}

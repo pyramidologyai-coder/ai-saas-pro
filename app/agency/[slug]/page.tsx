@@ -96,7 +96,7 @@ export default function Agency({ params }: { params: { slug: string } }) {
   if (!d.ok || !d.agency) return <Shell><p className="ag-quiet">No agency found.</p></Shell>;
 
   const a = d.agency, t = d.totals!, bill = d.billing!;
-  const C = a.color || "#1D6A8C";
+  const C = a.color || "#3A2EFF";
   const role = d.role ?? "viewer";
   const canAdd = ["principal", "manager", "agent"].includes(role);
   const canBrand = ["principal", "manager"].includes(role);
@@ -264,7 +264,7 @@ export default function Agency({ params }: { params: { slug: string } }) {
             <div className="ag-colorrow">
               <input type="color" value={brand.color || C} disabled={!canBrand}
                      onChange={e => setBrand(x => ({ ...x, color: e.target.value }))} />
-              <input value={brand.color} disabled={!canBrand} placeholder="#1D6A8C"
+              <input value={brand.color} disabled={!canBrand} placeholder="#3A2EFF"
                      onChange={e => setBrand(x => ({ ...x, color: e.target.value }))} />
             </div>
           </label>
@@ -335,7 +335,7 @@ export default function Agency({ params }: { params: { slug: string } }) {
       )}
 
       {toast && (
-        <div className="ag-toast" style={{ borderInlineStartColor: toast.bad ? "#B3452F" : C }}>
+        <div className="ag-toast" style={{ borderInlineStartColor: toast.bad ? "#D93A2B" : C }}>
           {toast.t}
         </div>
       )}
@@ -348,7 +348,7 @@ function Fig({ label, value, sub, alert, accent }:
   return (
     <div className="ag-fig">
       <div className="ag-fig-l">{label}</div>
-      <div className="ag-fig-v" style={{ color: alert ? "#B3452F" : accent ?? undefined }}>
+      <div className="ag-fig-v" style={{ color: alert ? "#D93A2B" : accent ?? undefined }}>
         {value}
       </div>
       {sub && <div className="ag-fig-s">{sub}</div>}
@@ -358,9 +358,9 @@ function Fig({ label, value, sub, alert, accent }:
 
 function Shell({ children, color }: { children: React.ReactNode; color?: string }) {
   return (
-    <div className="ag" style={{ "--c": color ?? "#1D6A8C" } as React.CSSProperties}>
+    <div className="ag" style={{ "--c": color ?? "#3A2EFF" } as React.CSSProperties}>
       <div className="ag-wrap">{children}</div>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>
   );
 }
@@ -368,9 +368,9 @@ function Shell({ children, color }: { children: React.ReactNode; color?: string 
 const CSS = `
 *{box-sizing:border-box}
 html,body{margin:0}
-.ag{--ink:#12100E;--mut:#66625B;--fade:#A5A099;--line:#E7E3DC;
-  min-height:100vh;background:#F4F2ED;color:var(--ink);
-  font-family:"Instrument Sans",system-ui,sans-serif}
+.ag{--ink:#0B0B14;--mut:#55556A;--fade:#9C9CB0;--line:#E6E6EE;
+  min-height:100vh;background:#F5F5F9;color:var(--ink);
+  font-family:"Bricolage Grotesque",system-ui,sans-serif}
 .ag-wrap{max-width:1080px;margin:0 auto;padding:clamp(22px,4vw,44px) clamp(16px,4vw,32px) 90px}
 .ag-quiet{padding:100px 0;text-align:center;color:var(--fade)}
 
@@ -379,10 +379,10 @@ html,body{margin:0}
 .ag-brand{display:flex;align-items:center;gap:13px}
 .ag-logo{width:46px;height:46px;border-radius:11px;object-fit:cover}
 .ag-mark{width:46px;height:46px;border-radius:11px;color:#fff;display:grid;
-  place-items:center;font-family:"Fraunces",serif;font-size:20px;font-weight:560}
+  place-items:center;font-size:20px;font-weight: 760}
 .ag-mark.sm{width:34px;height:34px;font-size:15px;border-radius:50%}
-.ag-head h1{font-family:"Fraunces",serif;font-weight:560;
-  font-size:clamp(23px,4vw,32px);letter-spacing:-0.025em;margin:0}
+.ag-head h1{font-weight: 760;
+  font-size:clamp(23px,4vw,32px);letter-spacing: -.045em;margin:0}
 .ag-head p{font-size:12.5px;color:var(--fade);margin:4px 0 0}
 .ag-out{background:none;border:1px solid var(--line);border-radius:8px;
   padding:9px 14px;font-size:12.5px;color:var(--mut);cursor:pointer;font-family:inherit}
@@ -390,11 +390,11 @@ html,body{margin:0}
 .ag-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
   gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;
   overflow:hidden;margin-bottom:22px}
-.ag-fig{background:#FBFAF7;padding:17px}
+.ag-fig{background:#FFFFFF;padding:17px}
 .ag-fig-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;
   color:var(--fade);font-weight:600}
-.ag-fig-v{font-family:"Fraunces",serif;font-weight:560;font-size:25px;
-  letter-spacing:-0.02em;margin-top:5px}
+.ag-fig-v{font-weight: 760;font-size:25px;
+  letter-spacing: -.045em;margin-top:5px}
 .ag-fig-s{font-size:11.5px;color:var(--fade);margin-top:3px}
 
 .ag-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
@@ -409,39 +409,39 @@ html,body{margin:0}
 .ag-main{flex:1;min-width:170px}
 .ag-name{font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .ag-sub{font-size:11.5px;color:var(--fade);margin-top:3px}
-.ag-sub code{font-family:ui-monospace,Menlo,monospace;background:#F4F2ED;
+.ag-sub code{font-family:ui-monospace,Menlo,monospace;background:#F5F5F9;
   padding:2px 6px;border-radius:4px}
-.ag-action{font-size:11.5px;color:#8A5A2A;margin-top:5px}
+.ag-action{font-size:11.5px;color:#8A5A00;margin-top:5px}
 .ag-tag{font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;
   padding:3px 8px;border-radius:999px}
-.ag-tag.good{background:#E8F3EE;color:#1E6F5C}
-.ag-tag.warn{background:#FFF3D6;color:#8A6A1F}
-.ag-tag.bad{background:#FBEAE7;color:#B3452F}
-.ag-tag.role{background:#EEF1F6;color:#3B5A7A}
+.ag-tag.good{background:#E6F7EC;color:#137A3D}
+.ag-tag.warn{background:#FFF4DC;color:#8A5A00}
+.ag-tag.bad{background:#FDECEA;color:#D93A2B}
+.ag-tag.role{background:#ECEBFF;color:#3A2EFF}
 .ag-nums{display:flex;gap:16px}
 .ag-nums b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
 .ag-nums span{font-size:9.5px;color:var(--fade);text-transform:uppercase;letter-spacing:.07em}
 .ag-links{display:flex;flex-direction:column;gap:3px}
 .ag-links a{font-size:11.5px;color:var(--c);text-decoration:none}
 .ag-links a:hover{text-decoration:underline}
-.ag-key{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;background:#F4F2ED;
+.ag-key{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;background:#F5F5F9;
   padding:4px 9px;border-radius:5px}
 .ag-empty{background:#fff;border:1px solid var(--line);border-radius:12px;
   padding:40px;text-align:center;color:var(--fade);font-size:13.5px}
 
 .ag-panel{background:#fff;border:1px solid var(--line);border-radius:16px;
   padding:clamp(20px,4vw,28px)}
-.ag-panel h2{font-family:"Fraunces",serif;font-weight:560;font-size:21px;
-  letter-spacing:-0.02em;margin:0 0 8px}
+.ag-panel h2{font-weight: 760;font-size:21px;
+  letter-spacing: -.045em;margin:0 0 8px}
 .ag-panel h3{font-size:11px;text-transform:uppercase;letter-spacing:.12em;
   color:var(--fade);font-weight:600;margin:26px 0 12px}
 .ag-lede{font-size:13.5px;color:var(--mut);line-height:1.6;margin:0 0 22px;max-width:54ch}
-.ag-note{font-size:12.5px;color:var(--mut);background:#FFF9EC;border:1px solid #F0E4C8;
+.ag-note{font-size:12.5px;color:var(--mut);background:#FFF4DC;border:1px solid #F5DFA8;
   border-radius:10px;padding:12px 14px;margin:0 0 18px}
 .ag-panel label{display:block;font-size:12.5px;font-weight:500;margin-bottom:18px}
 .ag-panel label span{color:var(--fade);font-weight:400;margin-inline-start:5px}
 .ag-panel input,.ag-panel select{width:100%;margin-top:7px;border:1px solid var(--line);
-  border-radius:10px;padding:11px 13px;font-size:14.5px;font-family:inherit;background:#FDFCFA}
+  border-radius:10px;padding:11px 13px;font-size:14.5px;font-family:inherit;background:#FFFFFF}
 .ag-panel input:focus,.ag-panel select:focus{outline:2px solid var(--c);border-color:transparent}
 .ag-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:560px){.ag-two{grid-template-columns:1fr}}
@@ -463,14 +463,14 @@ html,body{margin:0}
 .ag-acts{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px}
 .ag-tick{width:52px;height:52px;border-radius:50%;color:#fff;display:grid;
   place-items:center;font-size:24px;margin-bottom:18px}
-.ag-keys{background:#F4F2ED;border-radius:11px;padding:16px}
+.ag-keys{background:#F5F5F9;border-radius:11px;padding:16px}
 .ag-keys div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;flex-wrap:wrap}
 .ag-keys span{font-size:11px;text-transform:uppercase;letter-spacing:.09em;
   color:var(--fade);font-weight:600}
 .ag-keys code{font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:600}
 .ag-commercial{border-top:1px solid var(--line);margin-top:8px}
 .ag-rows div{display:flex;justify-content:space-between;padding:9px 0;
-  border-bottom:1px solid #F2F0EB;font-size:13.5px}
+  border-bottom:1px solid #EEEEF4;font-size:13.5px}
 .ag-rows span{color:var(--mut)}
 .ag-rows b{font-variant-numeric:tabular-nums}
 

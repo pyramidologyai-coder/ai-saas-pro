@@ -146,7 +146,7 @@ export function Assistant({ slug, color, agent }:
         </div>
       )}
 
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </>
   );
 }
@@ -155,7 +155,7 @@ const CSS = `
 .as-open{position:fixed;bottom:22px;inset-inline-end:22px;z-index:70;
   display:flex;align-items:center;gap:9px;color:#fff;border:0;border-radius:999px;
   padding:13px 20px;font-size:14px;font-weight:600;cursor:pointer;
-  font-family:"Instrument Sans",system-ui,sans-serif;
+  font-family:"Bricolage Grotesque",system-ui,sans-serif;
   box-shadow:0 10px 32px rgba(18,16,14,.24);
   transition:transform .16s ease,box-shadow .16s ease}
 .as-open:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(18,16,14,.3)}
@@ -168,9 +168,9 @@ const CSS = `
 
 .as-panel{position:fixed;bottom:22px;inset-inline-end:22px;z-index:75;
   width:min(400px,calc(100vw - 32px));height:min(560px,calc(100vh - 44px));
-  background:#FDFCFA;border-radius:18px;overflow:hidden;display:flex;
-  flex-direction:column;font-family:"Instrument Sans",system-ui,sans-serif;
-  box-shadow:0 0 0 1px #E7E3DC,0 26px 70px rgba(18,16,14,.26);
+  background:#FFFFFF;border-radius:18px;overflow:hidden;display:flex;
+  flex-direction:column;font-family:"Bricolage Grotesque",system-ui,sans-serif;
+  box-shadow:0 0 0 1px #E6E6EE,0 26px 70px rgba(18,16,14,.26);
   animation:as-in .26s cubic-bezier(.2,.9,.3,1.05) both}
 @keyframes as-in{from{opacity:0;transform:translateY(14px) scale(.97)}}
 @media(max-width:520px){.as-panel{inset:0;width:100%;height:100%;border-radius:0}}
@@ -191,11 +191,11 @@ const CSS = `
 .as-bub{max-width:85%;padding:10px 13px;font-size:13.5px;line-height:1.55;
   white-space:pre-wrap;animation:as-bub .2s ease both}
 @keyframes as-bub{from{opacity:0;transform:translateY(4px)}}
-.as-bub.user{background:#12100E;color:#fff;border-radius:14px 14px 3px 14px}
-.as-bub.assistant{background:#fff;border:1px solid #E7E3DC;
+.as-bub.user{background:#0B0B14;color:#fff;border-radius:14px 14px 3px 14px}
+.as-bub.assistant{background:#fff;border:1px solid #E6E6EE;
   border-radius:14px 14px 14px 3px}
 .as-dots{display:flex;gap:4px;align-items:center;padding:13px 15px}
-.as-dots i{width:5px;height:5px;border-radius:50%;background:#A5A099;
+.as-dots i{width:5px;height:5px;border-radius:50%;background:#9C9CB0;
   animation:as-blink 1.2s infinite}
 .as-dots i:nth-child(2){animation-delay:.15s}
 .as-dots i:nth-child(3){animation-delay:.3s}
@@ -204,11 +204,11 @@ const CSS = `
 .as-chips button{background:#fff;border:1px solid;border-radius:999px;
   padding:7px 13px;font-size:12px;cursor:pointer;font-family:inherit}
 
-.as-in{display:flex;gap:8px;padding:11px;border-top:1px solid #E7E3DC;
+.as-in{display:flex;gap:8px;padding:11px;border-top:1px solid #E6E6EE;
   background:#fff;flex:none}
-.as-in input{flex:1;min-width:0;border:1px solid #E7E3DC;border-radius:10px;
-  padding:10px 13px;font-size:14px;font-family:inherit;background:#FDFCFA;color:#12100E}
-.as-in input:focus{outline:2px solid #12100E;outline-offset:-1px;border-color:transparent}
+.as-in input{flex:1;min-width:0;border:1px solid #E6E6EE;border-radius:10px;
+  padding:10px 13px;font-size:14px;font-family:inherit;background:#FFFFFF;color:#0B0B14}
+.as-in input:focus{outline:2px solid #0B0B14;outline-offset:-1px;border-color:transparent}
 .as-in button{color:#fff;border:0;border-radius:10px;width:42px;flex:none;
   font-size:17px;cursor:pointer;font-family:inherit}
 .as-in button:disabled{opacity:.35;cursor:default}
