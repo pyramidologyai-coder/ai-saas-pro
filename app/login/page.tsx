@@ -15,6 +15,36 @@ function LoginForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Lost-key recovery. Kept inline rather than on its own page: it belongs
+  // right where the key is asked for. The server answers the same whether or
+  // not the email matches, so this UI deliberately shows one confirmation for
+  // every outcome — it must never hint at whether an account was found.
+  const [recoverOpen, setRecoverOpen] = useState(false);
+  const [recoverEmail, setRecoverEmail] = useState("");
+  const [recoverBusy, setRecoverBusy] = useState(false);
+  const [recoverDone, setRecoverDone] = useState("");
+
+  async function recoverKey() {
+    const addr = recoverEmail.trim();
+    if (!addr || recoverBusy) return;
+    setRecoverBusy(true);
+    try {
+      const res = await fetch("/api/recover-key", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: addr }),
+      });
+      const r = await res.json();
+      setRecoverDone(r.message ?? "If that email is on an account, we've sent the key to it.");
+    } catch {
+      // Even a network error gives the same reassuring line — the point is not
+      // to confirm anything about the address.
+      setRecoverDone("If that email is on an account, we've sent the key to it.");
+    } finally {
+      setRecoverBusy(false);
+    }
+  }
+
   async function signInWithGoogle() {
     setError("");
     try {
@@ -112,6 +142,41 @@ function LoginForm() {
 
       {error && <p className="lg-err" role="alert">{error}</p>}
 
+      {!recoverOpen && !recoverDone && (
+        <button type="button" className="lg-link" onClick={() => setRecoverOpen(true)}>
+          Lost your key?
+        </button>
+      )}
+
+      {recoverOpen && !recoverDone && (
+        <div className="lg-recover">
+          <label htmlFor="recover-email">Email it to me</label>
+          <p className="lg-recover-note">
+            Enter the email your business is registered with and we&apos;ll send
+            your key there.
+          </p>
+          <div className="lg-row">
+            <input
+              id="recover-email"
+              type="email"
+              value={recoverEmail}
+              onChange={e => setRecoverEmail(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") recoverKey(); }}
+              placeholder="you@business.com"
+              className="lg-input"
+              autoFocus
+            />
+            <button onClick={recoverKey} disabled={recoverBusy || !recoverEmail.trim()} className="lg-btn">
+              {recoverBusy ? "Sending…" : "Send"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {recoverDone && (
+        <p className="lg-recover-ok" role="status">{recoverDone}</p>
+      )}
+
       <p className="lg-foot">
         New here? <a href="/start">Set up your receptionist</a>. It takes about two minutes.
       </p>
@@ -192,6 +257,17 @@ const CSS = `
 .lg-btn:hover:not(:disabled) { border-color: var(--ink); transform: translateY(-1px); }
 .lg-btn:disabled { opacity: .4; cursor: default; }
 .lg-err { font-size: 14px; color: #D93A2B; background: #FDECEA; padding: 10px 14px; border-radius: 12px; margin: 12px 0 0; }
+.lg-link {
+  background: none; border: 0; padding: 0; margin: 16px 0 0; cursor: pointer;
+  font: 550 14px inherit; font-family: inherit; color: var(--mut);
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line);
+  transition: color .2s, text-decoration-color .2s;
+}
+.lg-link:hover { color: var(--ink); text-decoration-color: var(--b); }
+.lg-recover { margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--wash); animation: lgIn .4s var(--ease) both; }
+.lg-recover label { display: block; font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+.lg-recover-note { font-size: 13px; color: var(--mut); line-height: 1.5; margin: 0 0 12px; }
+.lg-recover-ok { font-size: 14px; color: #0E7C66; background: #E7F6F0; padding: 12px 14px; border-radius: 12px; margin: 18px 0 0; line-height: 1.5; }
 .lg-foot { font-size: 14px; color: var(--mut); margin-top: 28px; line-height: 1.5; }
 .lg-foot a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--b); text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .lg-legal { font-size: 12.5px; color: var(--fade); margin: 0; }

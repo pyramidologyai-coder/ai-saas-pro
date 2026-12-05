@@ -106,6 +106,39 @@ export function welcomeEmail(o: {
   };
 }
 
+export function recoverKeyEmail(o: {
+  keys: { kind: string; name: string; code: string }[]; origin: string; color?: string;
+}) {
+  const color = o.color ?? "#3A2EFF";
+  const rows = o.keys.map(k => `
+    <div style="background:#F4F2ED;border-radius:10px;padding:14px 16px;margin:0 0 10px">
+      <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#A5A099;font-weight:600">
+        ${escapeHtml(k.name)}</div>
+      <div style="font-family:ui-monospace,Menlo,monospace;font-size:19px;font-weight:600;margin-top:6px">
+        ${escapeHtml(k.code)}</div>
+    </div>`).join("");
+  return {
+    subject: o.keys.length > 1 ? "Your Automology dashboard keys" : "Your Automology dashboard key",
+    html: shell(color, `
+      <h1 style="font-size:22px;margin:0 0 14px">Here's your key.</h1>
+      <p style="margin:0 0 20px;color:#66625B">
+        You asked to recover the key for this email. ${o.keys.length > 1
+          ? "These are every login registered to it."
+          : "Use it to sign in."}
+      </p>
+      ${rows}
+      <p style="margin:18px 0 24px;color:#66625B;font-size:13px">
+        Keep this private — anyone with a key can change that business's prices.
+      </p>
+      ${btn(color, `${o.origin}/login`, "Sign in")}
+      <p style="margin:24px 0 0;color:#A5A099;font-size:12px">
+        If you didn't ask for this, you can ignore this email — nothing has
+        changed, and your key still works as before.
+      </p>
+    `),
+  };
+}
+
 export function bookingEmail(o: {
   business: string; service: string; when: string; name: string;
   color: string; phone?: string | null; manageUrl?: string | null;
