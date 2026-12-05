@@ -122,9 +122,13 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
     return { open: false, text: t.closedNow };
   }, [cfg, t]);
 
+  // Held in a ref because busy only changes on the next render: a tap on
+  // Send and Enter in the same instant both saw busy as false and sent twice.
+  const sending = useRef(false);
   const send = useCallback(async (text: string) => {
     const clean = text.trim();
-    if (!clean || busy || !session) return;
+    if (!clean || busy || sending.current || !session) return;
+    sending.current = true;
     setChatOpen(true);
     setMessages(m => [...m, { role: "user", text: clean }]);
     setInput(""); setHeroInput("");
@@ -142,7 +146,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
       flashTimer.current = window.setTimeout(() => setFlash(null), d.booked ? 3400 : 1600);
     } catch {
       setMessages(m => [...m, { role: "agent", text: fallbackText() }]);
-    } finally { setBusy(false); }
+    } finally { setBusy(false); sending.current = false; }
   }, [busy, session, slug]);
 
   if (!cfg) return (

@@ -13,6 +13,8 @@ import { useEffect, useState } from "react";
 
 type Data = {
   ok: boolean; already?: number | null; reason?: string;
+  /** With reason not_yet: the day of the visit, so the page can name it. */
+  when?: string;
   business?: { name: string; color: string; logo_url: string | null };
   visit?: { service: string | null; with: string | null;
             customer: string | null; when: string };
@@ -48,6 +50,18 @@ export default function Review({ params }: { params: { token: string } }) {
   }
 
   if (!d) return <Shell><p className="rv-quiet">…</p></Shell>;
+  // A visit that hasn't happened, or was cancelled, can't be rated (0048).
+  // Said plainly, in the business's colours, rather than as a broken link.
+  if (!d.ok && d.business && (d.reason === "not_yet" || d.reason === "cancelled")) {
+    return <Shell color={d.business.color}><div className="rv-card">
+      <h1>{d.reason === "not_yet" ? "Not yet" : "This visit was cancelled"}</h1>
+      <p className="rv-lede">
+        {d.reason === "not_yet"
+          ? `You can rate your visit to ${d.business.name} once it has happened.${d.when ? ` It is booked for ${d.when}.` : ""}`
+          : `There's nothing to rate for a cancelled visit to ${d.business.name}.`}
+      </p>
+    </div></Shell>;
+  }
   if (!d.ok || !d.business) {
     return <Shell><div className="rv-card">
       <h1>We couldn&apos;t find that visit</h1>

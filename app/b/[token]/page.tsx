@@ -95,12 +95,21 @@ export default function ManageBooking({ params }: { params: { token: string } })
   const C = biz.color;
   const cancelled = b.status === "cancelled";
 
+  // The next fourteen days at the business, not on the customer's device. The
+  // date sent to the server and the label on the button come from the same
+  // calendar date. They used to come from one local Date via toISOString(),
+  // which is UTC: in Malaysia between midnight and 8am every button was a day
+  // ahead of its slots, so picking Tuesday booked Monday. Found 6 Dec 2026.
+  const todayAtBusiness = new Intl.DateTimeFormat("en-CA", {
+    timeZone: biz.timezone || "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());                                  // "YYYY-MM-DD"
+  const [ty, tm, td] = todayAtBusiness.split("-").map(Number);
   const days = Array.from({ length: 14 }, (_, i) => {
-    const dt = new Date();
-    dt.setDate(dt.getDate() + i + 1);
+    // Calendar arithmetic in UTC, where there are no clock changes to trip on.
+    const dt = new Date(Date.UTC(ty, tm - 1, td + i + 1));
     return {
       iso: dt.toISOString().slice(0, 10),
-      label: dt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }),
+      label: dt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }),
     };
   });
 
@@ -130,7 +139,10 @@ export default function ManageBooking({ params }: { params: { token: string } })
         ) : (
           <>
             <div className={`mb-status ${cancelled ? "off" : ""}`}>
-              {cancelled ? "Cancelled" : b.past ? "Past appointment" : "Confirmed"}
+              {/* "Confirmed" only once the business has confirmed it. A pending
+                  booking said Confirmed here while the same page, after a move,
+                  said "We'll confirm shortly". */}
+              {cancelled ? "Cancelled" : b.past ? "Past appointment" : b.status === "confirmed" ? "Confirmed" : "Booked"}
             </div>
 
             <h1 className="mb-when">{b.when}</h1>

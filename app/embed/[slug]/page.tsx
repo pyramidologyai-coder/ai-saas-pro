@@ -62,9 +62,13 @@ export default function Embed({ params }: { params: { slug: string } }) {
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); },
             [messages, busy]);
 
+  // Held in a ref because busy only changes on the next render: a tap on
+  // Send and Enter in the same instant both saw busy as false and sent twice.
+  const sending = useRef(false);
   const send = useCallback(async (text: string) => {
     const clean = text.trim();
-    if (!clean || busy || !session) return;
+    if (!clean || busy || sending.current || !session) return;
+    sending.current = true;
     setMessages(m => [...m, { role: "user", text: clean }]);
     setInput("");
     setBusy(true);
@@ -81,7 +85,7 @@ export default function Embed({ params }: { params: { slug: string } }) {
       flashTimer.current = window.setTimeout(() => setFlash(null), d.booked ? 3400 : 1600);
     } catch {
       setMessages(m => [...m, { role: "agent", text: fallback() }]);
-    } finally { setBusy(false); }
+    } finally { setBusy(false); sending.current = false; }
   }, [busy, session, slug]);
 
   if (!cfg) return (
