@@ -99,7 +99,11 @@ export default function Embed({ params }: { params: { slug: string } }) {
   const first = messages.length === 1;
 
   return (
-    <div className="em" dir={rtl ? "rtl" : "ltr"} style={{ "--c": C } as React.CSSProperties}>
+    <div className="em" dir={rtl ? "rtl" : "ltr"} data-look={simple ? "simple" : "face"}
+         style={{ "--c": C } as React.CSSProperties}>
+      {/* Same two atmospheres as the hosted page; see the note above CALM_FONT
+          in app/demo/[slug]/page.tsx. */}
+      {!simple && <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap" />}
       <header className="em-head">
         {simple
           ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12}
@@ -192,6 +196,13 @@ html,body{margin:0;height:100%;background:#fff}
 .em-in button:hover:not(:disabled){background:var(--c)}
 .em-in button:active:not(:disabled){transform:scale(.95)}
 .em-in button:disabled{opacity:.3;cursor:default}
+.em[data-look="face"] .em-name{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:19px;letter-spacing:0}
+.em[data-look="face"] .em-chips button{border-radius:99px}
+.em[data-look="face"] .em-chips button:hover{transform:none}
+.em[data-look="face"] .em-in button{border-radius:99px;font-weight:550}
+.em[data-look="face"] .em-in input{border-radius:99px}
+.em[data-look="face"] .em-bub{animation-name:emFade}
+@keyframes emFade{from{opacity:0}to{opacity:1}}
 @keyframes emPop{from{opacity:0;transform:translateY(8px) scale(.95)}to{opacity:1;transform:none}}
 @keyframes emBob{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
 `;

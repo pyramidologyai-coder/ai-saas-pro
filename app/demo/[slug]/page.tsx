@@ -165,7 +165,11 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   void heroInput;
 
   return (
-    <div dir={rtl ? "rtl" : "ltr"} className="rx" style={{ "--c": C } as React.CSSProperties}>
+    <div dir={rtl ? "rtl" : "ltr"} className="rx" data-look={simple ? "simple" : "face"}
+         style={{ "--c": C } as React.CSSProperties}>
+      {/* The calm theme's serif is loaded here, only when it is used, rather
+          than in the root layout where every page would pay for it. */}
+      {!simple && <link rel="stylesheet" href={CALM_FONT} />}
       <div className="rx-shell">
         {/* ── header ─────────────────────────────────────────── */}
         <header className="rx-head">
@@ -223,7 +227,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
             {simple
               ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={150} height={188} radius={20}
                             figure={cfg.look?.figure} trade={tradeFor(cfg.vertical)} />
-              : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={150} tall radius={20} />}
+              : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={176} tall radius={22} />}
             <figcaption>
               <i className={busy ? "busy" : ""} />{busy ? "Typing…" : cfg.agent_name}
             </figcaption>
@@ -324,6 +328,22 @@ function fallbackText(error?: string) {
   if (error === "origin_not_allowed") return "This chat isn't enabled for this site yet.";
   return "Give me a moment — I'll have someone get back to you.";
 }
+
+/**
+ * Two atmospheres, chosen by the look rather than by a separate setting.
+ *
+ * Simple is the drawn figure, and its page is bold and lively to match: heavy
+ * grotesque headings, springy motion, a dotted stage. A real face, whether one
+ * of the portraits or the business's own photo, sits badly in that; it reads
+ * like a person standing in a cartoon. So a face gets the calm theme: a light
+ * serif for the headings, softer shapes, a wash of the business's colour
+ * instead of the dot grid, quieter motion, and the face a little larger,
+ * because it is the point of the page.
+ *
+ * Only presentation changes. Same layout, same words, same behaviour, so a
+ * business switching looks never finds anything missing.
+ */
+const CALM_FONT = "https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap";
 
 const CSS = `
 .rx {
@@ -481,6 +501,24 @@ const CSS = `
 .rx-addr a { color: var(--ink); font-weight: 650; text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
 .rx :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+
+/* calm theme, for a realistic or uploaded face */
+.rx[data-look="face"] { --serif: "Instrument Serif", Georgia, "Times New Roman", serif; }
+.rx[data-look="face"] .rx-word { font-family: var(--serif); font-weight: 400; font-size: 23px; letter-spacing: -.01em; }
+.rx[data-look="face"] .rx-h1 { font-family: var(--serif); font-weight: 400; letter-spacing: -.025em; line-height: 1; font-size: clamp(50px, 6.6vw, 92px); }
+.rx[data-look="face"] .rx-lede { font-weight: 400; }
+.rx[data-look="face"] .rx-eyebrow, .rx[data-look="face"] .rx-hpill { font-weight: 450; }
+.rx[data-look="face"] .rx-btn { border-radius: 99px; font-weight: 550; box-shadow: 0 10px 24px -14px color-mix(in oklab, var(--c) 70%, transparent); }
+.rx[data-look="face"] .rx-btn:hover { transform: none; filter: brightness(1.06); }
+.rx[data-look="face"] .rx-chip { border-radius: 99px; font-weight: 450; }
+.rx[data-look="face"] .rx-chip:hover { transform: none; }
+.rx[data-look="face"] .rx-stage { background: linear-gradient(170deg, color-mix(in oklab, var(--c) 9%, #fff), color-mix(in oklab, var(--c) 3%, #fff) 70%); }
+.rx[data-look="face"] .rx-face { border-radius: 22px; box-shadow: 0 30px 50px -28px rgba(11,11,20,.5); }
+.rx[data-look="face"] .rx-who { font-family: var(--serif); font-weight: 400; font-size: 19px; letter-spacing: 0; }
+.rx[data-look="face"] .rx-b { animation-name: rxFade; }
+.rx[data-look="face"] .rx-item-n { font-weight: 550; }
+.rx[data-look="face"] .rx-item-p { font-weight: 550; }
+@keyframes rxFade { from { opacity: 0; } to { opacity: 1; } }
 
 @keyframes rxIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes rxPop { from { opacity: 0; transform: translateY(8px) scale(.95); } to { opacity: 1; transform: none; } }
