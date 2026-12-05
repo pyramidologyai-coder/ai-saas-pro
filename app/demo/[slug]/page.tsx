@@ -21,7 +21,8 @@ import {
   LANGUAGES, COPY, isRtl, fill, detectLang, type LangCode,
 } from "@/lib/i18n";
 import { AgentFace } from "@/components/AgentFace";
-import type { Look } from "@/lib/looks";
+import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
+import { lookImage, type Look } from "@/lib/looks";
 
 type Service = {
   name: string; description: string | null;
@@ -51,6 +52,9 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   const [input, setInput] = useState("");
   const [heroInput, setHeroInput] = useState("");
   const [busy, setBusy] = useState(false);
+  // A moment after a reply lands, for the Simple figure to react to it.
+  const [flash, setFlash] = useState<null | "replied" | "booked">(null);
+  const flashTimer = useRef<number>();
   const [session, setSession] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -133,6 +137,9 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
       });
       const d = await res.json();
       setMessages(m => [...m, { role: "agent", text: d.reply ?? fallbackText(d.error) }]);
+      window.clearTimeout(flashTimer.current);
+      setFlash(d.booked ? "booked" : "replied");
+      flashTimer.current = window.setTimeout(() => setFlash(null), d.booked ? 3400 : 1600);
     } catch {
       setMessages(m => [...m, { role: "agent", text: fallbackText() }]);
     } finally { setBusy(false); }
@@ -141,11 +148,16 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   if (!cfg) return (
     <div className="rx-loading" role="status" aria-label="Loading">
       <i /><i /><i />
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS }} />
     </div>
   );
 
   const C = cfg.color || "#3A2EFF";
+  // A business that chose the Simple look gets the figure that reacts to the
+  // conversation; a portrait or photo stays a still image for now.
+  const simple = !lookImage(cfg.look);
+  const mood: Mood = busy ? "thinking"
+    : flash ?? ((input.trim() || heroInput.trim()) ? "listening" : "idle");
   void heroInput;
 
   return (
@@ -204,14 +216,18 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
           <div className="rx-stage">
           {/* The receptionist herself, beside the conversation she is having. */}
           <figure className="rx-face">
-            <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={150} tall radius={20} />
+            {simple
+              ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={150} height={188} radius={20} />
+              : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={150} tall radius={20} />}
             <figcaption>
               <i className={busy ? "busy" : ""} />{busy ? "Typing…" : cfg.agent_name}
             </figcaption>
           </figure>
           <div className="rx-chat">
             <div className="rx-chat-top">
-              <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} />
+              {simple
+                ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12} />
+                : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} />}
               <div>
                 <div className="rx-who">{cfg.agent_name}</div>
                 <div className="rx-csub"><span className="rx-dot on" /> {t.poweredNote}</div>
@@ -293,7 +309,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
         )}
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS }} />
     </div>
   );
 }

@@ -12,7 +12,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { COPY, isRtl, detectLang, type LangCode } from "@/lib/i18n";
 import { AgentFace } from "@/components/AgentFace";
-import type { Look } from "@/lib/looks";
+import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
+import { lookImage, type Look } from "@/lib/looks";
 
 type Config = {
   business_name: string; agent_name: string; color: string;
@@ -27,6 +28,9 @@ export default function Embed({ params }: { params: { slug: string } }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  // As on the full page: a moment after a reply for the Simple figure to react.
+  const [flash, setFlash] = useState<null | "replied" | "booked">(null);
+  const flashTimer = useRef<number>();
   const [session, setSession] = useState("");
   const [lang, setLang] = useState<LangCode>("en");
   const endRef = useRef<HTMLDivElement>(null);
@@ -72,6 +76,9 @@ export default function Embed({ params }: { params: { slug: string } }) {
       });
       const d = await res.json();
       setMessages(m => [...m, { role: "agent", text: d.reply ?? fallback(d.error) }]);
+      window.clearTimeout(flashTimer.current);
+      setFlash(d.booked ? "booked" : "replied");
+      flashTimer.current = window.setTimeout(() => setFlash(null), d.booked ? 3400 : 1600);
     } catch {
       setMessages(m => [...m, { role: "agent", text: fallback() }]);
     } finally { setBusy(false); }
@@ -79,16 +86,20 @@ export default function Embed({ params }: { params: { slug: string } }) {
 
   if (!cfg) return (
     <div className="em-load" role="status" aria-label="Loading"><i /><i /><i />
-      <style dangerouslySetInnerHTML={{ __html: CSS }} /></div>
+      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS }} /></div>
   );
 
   const C = cfg.color || "#3A2EFF";
+  const simple = !lookImage(cfg.look);
+  const mood: Mood = busy ? "thinking" : flash ?? (input.trim() ? "listening" : "idle");
   const first = messages.length === 1;
 
   return (
     <div className="em" dir={rtl ? "rtl" : "ltr"} style={{ "--c": C } as React.CSSProperties}>
       <header className="em-head">
-        <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} live />
+        {simple
+          ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12} />
+          : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} live />}
         <div>
           <div className="em-name">{cfg.agent_name}</div>
           <div className="em-sub"><i />{cfg.business_name}</div>
@@ -125,7 +136,7 @@ export default function Embed({ params }: { params: { slug: string } }) {
           aria-label={t.send}>{t.send}</button>
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS }} />
     </div>
   );
 }

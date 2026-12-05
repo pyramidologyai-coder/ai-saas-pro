@@ -19,7 +19,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export type GuidePose = "idle" | "wave" | "walk" | "crouch" | "cheer" | "hop" | "point" | "look";
+export type GuidePose = "idle" | "wave" | "walk" | "crouch" | "cheer" | "hop" | "point" | "look" | "think";
 
 export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, className, style }: {
   pose?: GuidePose; color?: string; height?: number;
@@ -211,6 +211,75 @@ export function StepWalker({ stops, color }: { stops: number; color?: string }) 
   );
 }
 
+export type Mood = "idle" | "listening" | "thinking" | "replied" | "booked";
+
+/**
+ * The Simple look on a business's own page: the figure on a tile in the
+ * business's colour, reacting to the conversation. It looks up while the
+ * customer types, puts a hand to its head while the reply is being written,
+ * gestures at the reply when it lands, and jumps when a booking is saved.
+ *
+ * This is what choosing Simple buys a business: not a drawing in place of a
+ * photo, but a receptionist that is visibly paying attention. The page owns
+ * the mood; this only turns it into poses.
+ */
+export function LiveFigure({ mood, name, color, width, height, radius, className }: {
+  mood: Mood; name: string; color: string; width: number; height: number; radius: number; className?: string;
+}) {
+  const reduce = useReducedMotion();
+  const [pose, setPose] = useState<GuidePose>("idle");
+  const timers = useRef<number[]>([]);
+  const later = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); };
+  const clear = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+  useEffect(() => clear, []);
+
+  // A wave hello when the page opens.
+  useEffect(() => {
+    if (reduce) return;
+    setPose("wave");
+    later(1900, () => setPose(p => (p === "wave" ? "idle" : p)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduce]);
+
+  useEffect(() => {
+    if (reduce) { setPose("idle"); return; }
+    clear();
+    if (mood === "listening") setPose("look");
+    else if (mood === "thinking") setPose("think");
+    else if (mood === "replied") setPose("point");
+    else if (mood === "booked") { setPose("hop"); later(1600, () => setPose("cheer")); }
+    else setPose("idle");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mood, reduce]);
+
+  // Left alone, it glances about now and then instead of standing frozen.
+  useEffect(() => {
+    if (reduce || mood !== "idle") return;
+    const id = window.setInterval(() => {
+      setPose("look");
+      later(1300, () => setPose(p => (p === "look" ? "idle" : p)));
+    }, 8000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mood, reduce]);
+
+  // In pixels from the tile's own size: a percentage padding would be taken
+  // from the parent's width, which on a wide page pushed the figure off its
+  // floor and stretched a 40px tile to over 100px tall.
+  // A small tile (a chat header, which is all a phone shows) needs the figure
+  // to fill more of it, or the lines are too thin to read.
+  const small = height < 64;
+  const floor = Math.round(height * (small ? 0.07 : 0.12));
+  return (
+    <span className={`gd-live ${className ?? ""}`} role="img" aria-label={name}
+          style={{ width, height, borderRadius: radius, paddingBottom: floor, background: `color-mix(in oklab, ${color} 13%, #fff)` }}>
+      <span className="gd-live-floor" style={{ bottom: floor - Math.max(2, Math.round(height * 0.025)),
+            height: Math.max(4, Math.round(height * 0.05)), background: `color-mix(in oklab, ${color} 22%, transparent)` }} />
+      <Guide pose={pose} color={color} height={Math.round(Math.min(height, width * 1.4) * (small ? 0.82 : 0.64))} />
+    </span>
+  );
+}
+
 /** Include once per page that uses any of the above. */
 export const GUIDE_CSS = `
 .gd { display: block; }
@@ -237,6 +306,9 @@ export const GUIDE_CSS = `
 .gd[data-pose="point"] .gd-ar { transform: rotate(-98deg); }
 .gd[data-pose="point"] .gd-head { transform: translateX(3px) rotate(8deg); }
 .gd[data-pose="look"] .gd-head { transform: translate(-3px, 2px) rotate(-12deg); }
+.gd[data-pose="think"] .gd-ar { transform: rotate(158deg); }
+.gd[data-pose="think"] .gd-head { transform: rotate(9deg); }
+.gd[data-pose="think"] .gd-all { animation: gdPonder 2.4s ease-in-out infinite; }
 .gd[data-pose="hop"] .gd-all { animation: gdHop .8s cubic-bezier(.34,1.35,.64,1) infinite; }
 .gd[data-pose="hop"] .gd-al { transform: rotate(128deg); }
 .gd[data-pose="hop"] .gd-ar { transform: rotate(-128deg); }
@@ -249,10 +321,15 @@ export const GUIDE_CSS = `
 @keyframes gdWave { 0%, 100% { transform: rotate(-132deg); } 50% { transform: rotate(-104deg); } }
 @keyframes gdStep { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
 @keyframes gdSwing { from { transform: rotate(32deg); } to { transform: rotate(-32deg); } }
+@keyframes gdPonder { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-2.5deg); } }
 @keyframes gdBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes gdHop { 0%, 100% { transform: translateY(0) scaleY(1); } 15% { transform: translateY(0) scaleY(.86); } 45% { transform: translateY(-22px) scaleY(1.04); } 75% { transform: translateY(0) scaleY(.92); } }
 
 .gd-perch { position: relative; display: inline-flex; isolation: isolate; }
+/* Room above the row for the figure to stand in. Without it the figure and its
+   bubble sat over the last line of text above, which on a phone is a full-width
+   line rather than a short one. */
+:has(> .gd-perch) { padding-top: 46px; }
 .gd-perch > a { position: relative; z-index: 1; }
 .gd-spot { position: absolute; right: 16px; bottom: 100%; z-index: 0; pointer-events: none; }
 .gd-spot.front { z-index: 2; }
@@ -264,6 +341,11 @@ export const GUIDE_CSS = `
   transition: opacity .2s, transform .35s cubic-bezier(.34,1.35,.64,1);
 }
 .gd-say.on { opacity: 1; transform: none; }
+
+.gd-live { position: relative; flex: none; display: grid; place-items: end center; overflow: hidden; }
+.gd-live .gd { position: relative; z-index: 1; }
+.gd-live-floor { position: absolute; left: 50%; width: 46%; transform: translateX(-50%); border-radius: 50%; }
+[dir="rtl"] .gd-live .gd { transform: scaleX(-1); }
 
 .gd-track { position: absolute; left: 32px; right: 32px; bottom: 100%; height: 0; pointer-events: none; }
 .gd-walker { position: absolute; left: 0; bottom: 0; }

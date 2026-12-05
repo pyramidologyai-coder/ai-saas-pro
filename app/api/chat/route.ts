@@ -322,6 +322,9 @@ export async function POST(req: NextRequest) {
     // Booking: the agent emits a [[BOOK ...]] tag when it has all four details.
     // We strip the tag from what the customer sees, then try to save it.
     const booking = parseBookingTag(reply);
+    // Told to the page so it can react to the booking itself (the Simple
+    // figure celebrates), rather than guessing from the wording of the reply.
+    let booked = false;
     if (booking) {
       reply = reply.replace(BOOK_TAG, "").trim();
 
@@ -338,6 +341,7 @@ export async function POST(req: NextRequest) {
 
       const r = result as any;
       if (r?.ok) {
+        booked = true;
         // Confirm by email if we know where to send it. Never blocks the reply.
         // The agent asked for this directly, so it beats scraping the text.
         const email = booking.email || extractEmail(message) || extractEmail(reply);
@@ -422,7 +426,7 @@ export async function POST(req: NextRequest) {
     // debit_wallet is defined in db/0003_functions.sql
 
     // ── 9 · Reply ───────────────────────────────────────────────────────────
-    return NextResponse.json({ reply, conversation_id: conversation.id });
+    return NextResponse.json({ reply, conversation_id: conversation.id, booked });
 
   } catch (err) {
     console.error("chat route failed:", err);
