@@ -77,8 +77,9 @@ export default function Start() {
   // Opt-in for non-essential email (tips, product news). Essentials — the
   // dashboard key, booking alerts — are transactional and always sent, so they
   // are not gated by this. British law and Malaysia's PDPA both want a positive
-  // act for marketing, so this is a real choice, shown and unchecked-able.
-  const [marketing, setMarketing] = useState(true);
+  // act for marketing, so this is a real choice and starts unticked. A box that
+  // arrives ticked is not a positive act; it shipped that way once.
+  const [marketing, setMarketing] = useState(false);
   const [services, setServices] = useState<Service[]>([
     { name: "", price: "", minutes: "", description: "" },
   ]);
@@ -157,6 +158,25 @@ export default function Start() {
     } finally { setBusy(false); }
   }
 
+  // The owner has just been shown their key, so asking them to type it into
+  // /login a second later is friction at the one moment they are keenest. Sign
+  // them in with it instead. If that fails for any reason, fall back to /login,
+  // which is where the link pointed before.
+  async function openDashboard(e: React.MouseEvent) {
+    if (!done) return;
+    e.preventDefault();
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: done.access_code }),
+      });
+      const r = await res.json().catch(() => ({}));
+      window.location.href = r.ok && r.next ? r.next : "/login";
+    } catch {
+      window.location.href = "/login";
+    }
+  }
+
   // ── success ──────────────────────────────────────────────────────────────
   if (done) {
     const url = typeof window !== "undefined"
@@ -187,7 +207,7 @@ export default function Start() {
 
           <div className="st-doneacts">
             <a className="st-btn" href={`/demo/${done.slug}`}>Open your page →</a>
-            <a className="st-btn ghost" href="/login">Go to your dashboard</a>
+            <a className="st-btn ghost" href="/login" onClick={openDashboard}>Go to your dashboard</a>
           </div>
         </div>
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
