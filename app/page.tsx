@@ -15,6 +15,7 @@
  */
 
 import { useState, useEffect, useRef } from "react";
+import { photoToDataUrl } from "@/lib/looks";
 import { supabaseBrowser } from "@/lib/supabase";
 
 type Line = { role: "c" | "a" | "bk"; text: string };
@@ -34,19 +35,19 @@ type Mood = "listen" | "think" | "pleased";
 const MOOD_X: Record<Mood, string> = { listen: "1%", think: "50%", pleased: "99%" };
 
 const CAST = [
-  { k: "nadia", name: "Nadia", role: "Receptionist", mkt: "Clinic",
+  { k: "nadia", name: "Nadia", role: "Receptionist", mkt: "Clinic", tint: "#0F5FA8",
     say: "Your screening is Tuesday at 3pm. Please fast for 10 hours before.",
     desc: "Calm and exact. Quotes the price list, never gives medical advice, and sends chest pain straight to emergency services.",
     chips: ["Screenings", "Dental", "Physio"] },
-  { k: "layla", name: "Layla", role: "Stylist", mkt: "Salon",
+  { k: "layla", name: "Layla", role: "Stylist", mkt: "Salon", tint: "#BE185D",
     say: "Saturday at 11 is free with me. Add a treatment with the cut?",
     desc: "Warm and confident. Suggests a treatment with the cut, and knows which stylist has Saturday free.",
     chips: ["Hair", "Nails", "Brows"] },
-  { k: "marcus", name: "Marcus", role: "Coach", mkt: "Gym",
+  { k: "marcus", name: "Marcus", role: "Coach", mkt: "Gym", tint: "#C2410C",
     say: "Trial class is free. Tomorrow 7am or 6pm?",
     desc: "Upbeat and direct. Books trial sessions, explains memberships, and follows up with members who stopped coming.",
     chips: ["Trials", "Memberships", "PT"] },
-  { k: "luca", name: "Luca", role: "Host", mkt: "Restaurant",
+  { k: "luca", name: "Luca", role: "Host", mkt: "Restaurant", tint: "#0E7C66",
     say: "A table for four at 8 tonight? Inside or on the terrace?",
     desc: "Welcoming and quick. Takes table bookings, answers menu questions, and always finds you a table.",
     chips: ["Tables", "Menus", "Events"] },
@@ -193,6 +194,59 @@ function HeroDemo({ reduce }: { reduce: boolean }) {
   );
 }
 
+/**
+ * The three looks side by side, for one receptionist, so nobody has to find a
+ * switch to learn the choice exists. The third card lets a visitor try their
+ * own photo: it is resized and shown in the browser only, never uploaded.
+ */
+function ThreeLooks() {
+  const [mine, setMine] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  return (
+    <div className="looks">
+      <div className="look-card">
+        <div className="look-pic"><img src="/agents/nadia-portrait.jpg" alt="Nadia, a realistic portrait" loading="lazy" /></div>
+        <span className="n">1</span>
+        <h3>Realistic</h3>
+        <p>A professional portrait from our cast. Calm, friendly, never uncanny.</p>
+      </div>
+      <div className="look-card">
+        <div className="look-pic simple" style={{ "--tint": "#0F5FA8" } as React.CSSProperties}>
+          <svg viewBox="0 0 120 200" aria-label="Nadia as a simple drawn figure" role="img">
+            <circle className="head" cx="60" cy="40" r="17" />
+            <path className="body" d="M60 64v52M60 76L38 104M60 116L45 172M60 116l15 56" />
+            <path className="body arm" d="M60 76l22 -24" />
+          </svg>
+        </div>
+        <span className="n">2</span>
+        <h3>Simple</h3>
+        <p>A circle and five lines, drawn in your brand colour. It waves hello.</p>
+      </div>
+      <div className="look-card">
+        <button type="button" className={`look-pic mine ${mine ? "has" : ""}`} onClick={() => fileRef.current?.click()}
+                aria-label="Try it with your own photo">
+          {mine
+            ? <img src={mine} alt="Your photo as the receptionist" />
+            : <span className="try">
+                <svg viewBox="0 0 24 24" aria-hidden><path d="M12 16V5M7 10l5-5 5 5M5 19h14" /></svg>
+                <b>Try it with your photo</b>
+                <small>Stays on this screen. Nothing is uploaded.</small>
+              </span>}
+          {mine && <span className="bubble">Hi! I&apos;m on the front desk today. How can I help?</span>}
+        </button>
+        <input ref={fileRef} type="file" accept="image/*" hidden
+               onChange={async e => {
+                 const f = e.target.files?.[0]; e.target.value = "";
+                 if (f) { try { setMine(await photoToDataUrl(f, 480)); } catch { /* not an image */ } }
+               }} />
+        <span className="n">3</span>
+        <h3>Your own photo</h3>
+        <p>Your real front-desk person, so the face online is the face at the counter.</p>
+      </div>
+    </div>
+  );
+}
+
 /** Four small loops that show the product doing its job. */
 function FeatureDemos({ reduce }: { reduce: boolean }) {
   const [price, setPrice] = useState(0);
@@ -265,7 +319,7 @@ function FeatureDemos({ reduce }: { reduce: boolean }) {
 
 export default function Landing() {
   const reduce = usePrefersReducedMotion();
-  const [look, setLook] = useState<"real" | "line">("real");
+  const [look, setLook] = useState<"real" | "line" | "own">("real");
 
   return (
     <div className="al">
@@ -316,24 +370,32 @@ export default function Landing() {
             <h2>One receptionist, <span>dressed for your business.</span></h2>
             <p>Every business gets its own receptionist with a name, a face and a manner that fits. You choose the look: a realistic portrait, a simple figure in your colours, or a photo of your own front-desk person.</p>
           </div>
+          <ThreeLooks />
           <div className="cast-bar">
-            <span className="lbl">Try the looks</span>
+            <span className="lbl">The whole cast, in each look</span>
             <div className="seg" role="group" aria-label="Receptionist look">
               <button type="button" aria-pressed={look === "real"} onClick={() => setLook("real")}>Realistic</button>
               <button type="button" aria-pressed={look === "line"} onClick={() => setLook("line")}>Simple</button>
+              <button type="button" aria-pressed={look === "own"} onClick={() => setLook("own")}>Your photo</button>
             </div>
           </div>
           <div className={`cast ${look}`}>
             {CAST.map(c => (
               <article key={c.k} className="who-card" tabIndex={0}>
-                <div className="frame">
+                <div className="frame" style={{ "--tint": c.tint } as React.CSSProperties}>
                   <span className="tag">{c.mkt}</span>
                   <div className="say">{c.say}</div>
                   <img className="photo" src={`/agents/${c.k}-portrait.jpg`} alt={`${c.name}, ${c.role.toLowerCase()}`} loading="lazy" />
                   <svg className="fig" viewBox="0 0 120 200" aria-hidden>
                     <circle className="head" cx="60" cy="28" r="17" />
-                    <path className="body" d="M60 52v58M60 64L38 94M60 110L45 170M60 110l15 60M60 64l22 30" />
+                    <path className="body" d="M60 52v58M60 64L38 94M60 110L45 170M60 110l15 60" />
+                    <path className="body arm" d="M60 64l22 -24" />
                   </svg>
+                  <div className="ownph" aria-hidden>
+                    <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" /></svg>
+                    <b>Your front-desk person</b>
+                    <span>Upload a photo of someone who works there</span>
+                  </div>
                 </div>
                 <h3>{c.name} <span>{c.role}</span></h3>
                 <p>{c.desc}</p>
@@ -568,8 +630,42 @@ html { scroll-behavior: smooth; }
 .frame .fig { position: absolute; left: 50%; bottom: 8%; width: 46%; transform: translateX(-50%); display: none; }
 .frame .fig .head { fill: var(--ink); }
 .frame .fig .body { stroke: var(--ink); stroke-width: 7; stroke-linecap: round; fill: none; }
-.cast.line .photo { display: none; }
+.cast.line .photo, .cast.own .photo { display: none; }
 .cast.line .fig { display: block; }
+.cast.line .frame { background: color-mix(in oklab, var(--tint) 12%, #fff); }
+.frame .fig .head { fill: var(--tint, var(--ink)); }
+.frame .fig .body { stroke: var(--tint, var(--ink)); }
+.cast.line .fig .arm { transform-origin: 60px 64px; animation: wave 1.6s var(--spring) .2s 2 both; }
+.ownph { position: absolute; inset: 10px; border: 1.5px dashed #CFCFDB; border-radius: 14px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 16px; color: var(--ink-2); }
+.ownph svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; margin-bottom: 4px; }
+.ownph b { font-size: 15px; color: var(--ink); letter-spacing: -.02em; }
+.ownph span { font-size: 12.5px; line-height: 1.35; }
+.cast.own .ownph { display: flex; }
+.cast.own .say { display: none; }
+@keyframes wave { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-24deg); } 60% { transform: rotate(10deg); } }
+
+/* three looks */
+.looks { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
+.look-card { padding: 28px 24px 32px; display: grid; gap: 10px; align-content: start; position: relative; }
+.look-card + .look-card { border-left: 1px solid var(--line); }
+.look-pic { aspect-ratio: 1; max-width: 280px; width: 100%; border-radius: 20px; overflow: hidden; background: var(--wash); position: relative; margin-bottom: 10px; display: grid; place-items: center; }
+.look-pic img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
+.look-pic.simple { background: color-mix(in oklab, var(--tint) 12%, #fff); }
+.look-pic.simple svg { width: 44%; }
+.look-pic.simple .head { fill: var(--tint); }
+.look-pic.simple .body { stroke: var(--tint); stroke-width: 7; stroke-linecap: round; fill: none; }
+.look-pic.simple .arm { transform-origin: 60px 76px; animation: wave 1.8s var(--spring) 1s infinite; }
+.look-pic.mine { width: 100%; border: 1.5px dashed #CFCFDB; cursor: pointer; font-family: inherit; color: var(--ink-2); padding: 0; transition: border-color .2s, background .2s; }
+.look-pic.mine:hover { border-color: var(--b); background: var(--tint); }
+.look-pic.mine.has { border: 0; }
+.look-pic .try { display: grid; justify-items: center; gap: 6px; padding: 18px; text-align: center; }
+.look-pic .try svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 4px; }
+.look-pic .try b { font-size: 16px; color: var(--ink); letter-spacing: -.02em; }
+.look-pic .try small { font-size: 12.5px; }
+.look-pic .bubble { position: absolute; left: 10px; right: 10px; bottom: 10px; background: rgba(255,255,255,.94); backdrop-filter: blur(10px); border-radius: 14px; border-bottom-left-radius: 4px; padding: 10px 12px; font-size: 13px; line-height: 1.35; text-align: left; color: var(--ink); animation: pop .55s var(--spring) both; }
+.look-card .n { font: 500 12px var(--mono); color: var(--b); }
+.look-card h3 { margin: 0; font-size: 26px; font-weight: 760; letter-spacing: -.045em; line-height: 1; }
+.look-card p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
 .frame .tag { position: absolute; left: 12px; top: 12px; z-index: 2; background: rgba(255,255,255,.9); backdrop-filter: blur(8px); border-radius: 99px; padding: 5px 10px; font: 500 11px var(--mono); color: var(--ink); }
 .frame .say {
   position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2; background: rgba(255,255,255,.94); backdrop-filter: blur(10px);
@@ -669,6 +765,9 @@ html { scroll-behavior: smooth; }
   .who-card:nth-child(n+3) { border-top: 1px solid var(--line); }
 }
 @media (max-width: 900px) {
+  .looks { grid-template-columns: 1fr; }
+  .look-card + .look-card { border-left: 0; border-top: 1px solid var(--line); }
+  .look-pic { max-width: 300px; }
   .links { display: none; }
   .hero, .close { grid-template-columns: 1fr; }
   .hero-copy { border-right: 0; border-bottom: 1px solid var(--line); padding-block: 56px 44px; }

@@ -1,0 +1,131 @@
+"use client";
+
+/**
+ * Choose how an AI employee looks: the drawn figure, one of the realistic
+ * portraits, or a photo of your own. Used in the dashboard, and meant for the
+ * signup Brand step too, so both offer exactly the same three choices.
+ *
+ * It only edits a value. Saving is the caller's job, because signup saves with
+ * the new business and the dashboard saves one agent at a time.
+ */
+import { useRef, useState } from "react";
+import { AgentFace } from "@/components/AgentFace";
+import { PORTRAITS, photoToDataUrl, type Look, type LookStyle } from "@/lib/looks";
+
+const TABS: { id: LookStyle; label: string; note: string }[] = [
+  { id: "simple", label: "Simple", note: "A drawn figure in your colour" },
+  { id: "portrait", label: "Realistic", note: "A professional portrait" },
+  { id: "photo", label: "Your photo", note: "Your real front-desk person" },
+];
+
+export function LookPicker({ value, onChange, name, color }: {
+  value: Look; onChange: (l: Look) => void; name: string; color: string;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [err, setErr] = useState("");
+  const [photo, setPhoto] = useState<string | null>(value.style === "photo" ? value.src ?? null : null);
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setErr("");
+    if (!file.type.startsWith("image/")) { setErr("That isn't an image. Try a JPG or PNG."); return; }
+    try {
+      const src = await photoToDataUrl(file);
+      setPhoto(src);
+      onChange({ style: "photo", src });
+    } catch {
+      setErr("Couldn't read that image. Try another.");
+    }
+  }
+
+  return (
+    <div className="lp">
+      <div className="lp-tabs" role="radiogroup" aria-label="Look">
+        {TABS.map(t => {
+          const on = value.style === t.id;
+          const sample: Look =
+            t.id === "simple" ? { style: "simple" } :
+            t.id === "portrait" ? (value.style === "portrait" ? value : { style: "portrait", src: PORTRAITS[0].key }) :
+            photo ? { style: "photo", src: photo } : { style: "simple" };
+          return (
+            <button key={t.id} type="button" role="radio" aria-checked={on}
+              className={`lp-tab ${on ? "on" : ""}`}
+              onClick={() => {
+                if (t.id === "simple") onChange({ style: "simple" });
+                else if (t.id === "portrait") onChange(value.style === "portrait" ? value : { style: "portrait", src: PORTRAITS[0].key });
+                else if (photo) onChange({ style: "photo", src: photo });
+                else fileRef.current?.click();
+              }}>
+              {t.id === "photo" && !photo
+                ? <span className="lp-up" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14" /></svg></span>
+                : <AgentFace look={sample} name={name} color={color} size={64} radius={18} />}
+              <b>{t.label}</b>
+              <small>{t.note}</small>
+            </button>
+          );
+        })}
+      </div>
+
+      {value.style === "portrait" && (
+        <div className="lp-cast">
+          {PORTRAITS.map(p => (
+            <button key={p.key} type="button" aria-pressed={value.src === p.key}
+              className={value.src === p.key ? "on" : ""}
+              onClick={() => onChange({ style: "portrait", src: p.key })}>
+              <img src={`/agents/${p.key}-portrait.jpg`} alt="" />
+              <span>{p.note}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {value.style === "photo" && (
+        <button type="button" className="lp-change" onClick={() => fileRef.current?.click()}>
+          Choose a different photo
+        </button>
+      )}
+
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden
+             onChange={e => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+      {err && <p className="lp-err">{err}</p>}
+      <p className="lp-note">
+        {value.style === "photo"
+          ? "Use a photo of someone who agreed to it. It is shown to your customers as the receptionist."
+          : value.style === "portrait"
+            ? "The name stays yours. The portrait is only the face."
+            : "Drawn in your brand colour. It waves when someone opens the chat."}
+      </p>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+    </div>
+  );
+}
+
+const CSS = `
+.lp { display: grid; gap: 12px; }
+.lp-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lp-tab {
+  display: grid; justify-items: center; gap: 4px; padding: 14px 10px 12px; border-radius: 16px; cursor: pointer;
+  background: #fff; border: 1px solid #E6E6EE; font-family: inherit; color: #0B0B14; text-align: center;
+  transition: border-color .2s, box-shadow .2s, transform .45s cubic-bezier(.34,1.35,.64,1);
+}
+.lp-tab:hover { border-color: #0B0B14; transform: translateY(-2px); }
+.lp-tab.on { border-color: #3A2EFF; box-shadow: 0 0 0 1px #3A2EFF, 0 12px 24px -16px rgba(58,46,255,.6); }
+.lp-tab b { font-size: 14.5px; font-weight: 700; letter-spacing: -.015em; margin-top: 6px; }
+.lp-tab small { font-size: 12px; color: #55556A; line-height: 1.3; }
+.lp-up { width: 64px; height: 64px; border-radius: 18px; border: 1.5px dashed #CFCFDB; display: grid; place-items: center; color: #55556A; }
+.lp-up svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lp-cast { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.lp-cast button {
+  position: relative; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer; aspect-ratio: 4/5; background: #F5F5F9;
+  box-shadow: 0 0 0 1px #E6E6EE; transition: box-shadow .2s, transform .45s cubic-bezier(.34,1.35,.64,1);
+}
+.lp-cast button:hover { transform: translateY(-2px); }
+.lp-cast button.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #3A2EFF; }
+.lp-cast img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; display: block; }
+.lp-cast span { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 3px 6px; border-radius: 8px; background: rgba(255,255,255,.9); font-size: 11px; font-weight: 600; color: #0B0B14; }
+.lp-change { justify-self: start; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #E6E6EE; background: #fff; font: 600 13.5px inherit; font-family: inherit; cursor: pointer; }
+.lp-change:hover { border-color: #0B0B14; }
+.lp-err { margin: 0; font-size: 14px; color: #D93A2B; }
+.lp-note { margin: 0; font-size: 13px; color: #55556A; line-height: 1.45; }
+@media (max-width: 520px) { .lp-tabs { grid-template-columns: 1fr; } .lp-tab { grid-template-columns: auto 1fr; justify-items: start; text-align: start; column-gap: 12px; } .lp-tab > :first-child { grid-row: span 2; } .lp-tab small { grid-column: 2; } .lp-cast { grid-template-columns: repeat(2, 1fr); } }
+`;

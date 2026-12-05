@@ -11,10 +11,13 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { COPY, isRtl, detectLang, type LangCode } from "@/lib/i18n";
+import { AgentFace } from "@/components/AgentFace";
+import type { Look } from "@/lib/looks";
 
 type Config = {
   business_name: string; agent_name: string; color: string;
   subtitle: string; greeting: string; suggestions: string[];
+  look?: Look;
 };
 type Msg = { role: "user" | "agent"; text: string };
 
@@ -85,7 +88,7 @@ export default function Embed({ params }: { params: { slug: string } }) {
   return (
     <div className="em" dir={rtl ? "rtl" : "ltr"} style={{ "--c": C } as React.CSSProperties}>
       <header className="em-head">
-        <span className="em-mark">{cfg.agent_name.charAt(0)}</span>
+        <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} live />
         <div>
           <div className="em-name">{cfg.agent_name}</div>
           <div className="em-sub"><i />{cfg.business_name}</div>

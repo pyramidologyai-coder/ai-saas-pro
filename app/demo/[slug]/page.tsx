@@ -20,6 +20,8 @@ import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import {
   LANGUAGES, COPY, isRtl, fill, detectLang, type LangCode,
 } from "@/lib/i18n";
+import { AgentFace } from "@/components/AgentFace";
+import type { Look } from "@/lib/looks";
 
 type Service = {
   name: string; description: string | null;
@@ -32,6 +34,7 @@ type Config = {
   timezone: string; vertical: string;
   hours: Record<string, [string, string] | null> | null;
   greeting: string; suggestions: string[]; services: Service[];
+  look?: Look;
 };
 type Msg = { role: "user" | "agent"; text: string };
 
@@ -199,9 +202,16 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
           </div>
 
           <div className="rx-stage">
+          {/* The receptionist herself, beside the conversation she is having. */}
+          <figure className="rx-face">
+            <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={150} tall radius={20} />
+            <figcaption>
+              <i className={busy ? "busy" : ""} />{busy ? "Typing…" : cfg.agent_name}
+            </figcaption>
+          </figure>
           <div className="rx-chat">
             <div className="rx-chat-top">
-              <div className="rx-ava">{cfg.agent_name.charAt(0)}</div>
+              <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} />
               <div>
                 <div className="rx-who">{cfg.agent_name}</div>
                 <div className="rx-csub"><span className="rx-dot on" /> {t.poweredNote}</div>
@@ -377,6 +387,16 @@ const CSS = `
   background: radial-gradient(circle at 1px 1px, rgba(11,11,20,.12) 1px, transparent 1.5px) 0 0/20px 20px, var(--wash);
 }
 @media (max-width: 900px) { .rx-stage { border-inline-start: 0; border-top: 1px solid var(--line); } }
+.rx-stage { grid-template-columns: auto minmax(0, 480px); gap: 14px; align-items: end; justify-content: center; }
+.rx-face { position: relative; margin: 0 0 18px; border-radius: 20px; animation: rxIn .8s var(--ease) both;
+  box-shadow: 0 0 0 1px rgba(11,11,20,.07), 0 24px 40px -20px rgba(11,11,20,.45); }
+.rx-face figcaption {
+  position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border-radius: 99px; background: rgba(255,255,255,.9); backdrop-filter: blur(8px); font-size: 12px; font-weight: 650;
+}
+.rx-face figcaption i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); animation: rxPulse 2s infinite; }
+.rx-face figcaption i.busy { background: var(--c); }
+@media (max-width: 1100px) { .rx-stage { grid-template-columns: minmax(0, 480px); } .rx-face { display: none; } }
 .rx-chat {
   width: 100%; max-width: 480px; background: #fff; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column;
   height: clamp(420px, 62vh, 540px); animation: rxIn .8s var(--ease) .1s both;

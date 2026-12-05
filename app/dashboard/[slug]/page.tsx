@@ -18,6 +18,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Assistant } from "@/components/Assistant";
 import { brand } from "@/lib/brand";
+import { AgentFace } from "@/components/AgentFace";
+import { LookPicker } from "@/components/LookPicker";
+import type { Look } from "@/lib/looks";
 
 type Agent = { slug: string; name: string; department: string | null;
                audience: string; sector_id: string; is_primary: boolean; conversations: number };
@@ -110,6 +113,15 @@ export default function Platform({ params }: { params: { slug: string } }) {
   const [toast, setToast] = useState<{ t: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [role, setRole] = useState("owner");
+  const [looks, setLooks] = useState<Record<string, Look>>({});
+
+  // Faces come from their own route, not platform_data, so a presentation
+  // setting needed no change to the database function. A failure just leaves
+  // every agent on the drawn figure.
+  useEffect(() => {
+    fetch(`/api/agent-look?slug=${encodeURIComponent(slug)}`)
+      .then(r => r.json()).then(j => { if (j?.ok) setLooks(j.looks ?? {}); }).catch(() => {});
+  }, [slug]);
 
   const load = useCallback(async () => {
     try {
@@ -216,8 +228,9 @@ export default function Platform({ params }: { params: { slug: string } }) {
         </aside>
 
         <main className="pf-work">
-          {mod === "home" && <Home d={d} C={C} go={setMod} />}
-          {mod === "agents" && <Agents d={d} C={C} slug={slug} act={act} busy={busy} />}
+          {mod === "home" && <Home d={d} C={C} go={setMod} looks={looks} own={own} />}
+          {mod === "agents" && <Agents d={d} C={C} slug={slug} act={act} busy={busy}
+                                       looks={looks} setLooks={setLooks} own={own} role={role} />}
           {mod === "services" && <Services d={d} C={C} act={act} busy={busy} role={role} />}
           {mod === "knowledge" && <Knowledge d={d} C={C} act={act} busy={busy}
                                              role={role} slug={slug} reload={load} />}
@@ -246,7 +259,8 @@ export default function Platform({ params }: { params: { slug: string } }) {
 }
 
 /* ── Overview ──────────────────────────────────────────────────────────── */
-function Home({ d, C, go }: { d: Data; C: string; go: (m: Mod) => void }) {
+function Home({ d, C, go, looks, own }:
+  { d: Data; C: string; go: (m: Mod) => void; looks: Record<string, Look>; own: string }) {
   const f = d.finance!;
   const queued = (d.posts ?? []).filter(p => p.status === "queued").length;
   const connected = (d.social ?? []).filter(s => s.status === "connected").length;
@@ -300,7 +314,7 @@ function Home({ d, C, go }: { d: Data; C: string; go: (m: Mod) => void }) {
       <div className="pf-list">
         {(d.agents ?? []).map(a => (
           <div key={a.slug} className="pf-row">
-            <span className="pf-avatar" style={{ background: C }}>{a.name.charAt(0)}</span>
+            <AgentFace look={looks[a.slug]} name={a.name} color={own} size={40} radius={12} />
             <div className="pf-row-main">
               <div className="pf-row-title">
                 {a.name}
@@ -330,9 +344,32 @@ function Card({ label, value, sub, prefix, onClick, C }:
 }
 
 /* ── AI employees ──────────────────────────────────────────────────────── */
-function Agents({ d, C, slug, act, busy }:
-  { d: Data; C: string; slug: string; act: Function; busy: boolean }) {
+function Agents({ d, C, slug, act, busy, looks, setLooks, own, role }:
+  { d: Data; C: string; slug: string; act: Function; busy: boolean;
+    looks: Record<string, Look>; setLooks: (f: (l: Record<string, Look>) => Record<string, Look>) => void;
+    own: string; role: string }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Look>({ style: "simple" });
+  const [saving, setSaving] = useState(false);
+  const [lookMsg, setLookMsg] = useState("");
+  const canEdit = role === "owner" || role === "manager";
+
+  async function saveLook(agent: string) {
+    setSaving(true); setLookMsg("");
+    try {
+      const r = await fetch("/api/agent-look", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, agent, look: draft }),
+      });
+      const j = await r.json();
+      if (j.ok) { setLooks(l => ({ ...l, [agent]: j.look })); setEditing(null); }
+      else setLookMsg(j.reason === "not_allowed" ? "Only an owner or manager can change this."
+        : j.reason === "photo_not_accepted" ? "That photo is too large or not a JPG or PNG."
+        : "Didn't save. Try again.");
+    } catch { setLookMsg("Didn't save. Try again."); }
+    finally { setSaving(false); }
+  }
   const [sector, setSector] = useState("support");
   const [name, setName] = useState("");
   const [knows, setKnows] = useState("");
@@ -401,7 +438,7 @@ function Agents({ d, C, slug, act, busy }:
       <div className="pf-list">
         {(d.agents ?? []).map(a => (
           <div key={a.slug} className="pf-row">
-            <span className="pf-avatar" style={{ background: C }}>{a.name.charAt(0)}</span>
+            <AgentFace look={looks[a.slug]} name={a.name} color={own} size={52} radius={15} />
             <div className="pf-row-main">
               <div className="pf-row-title">
                 {a.name}
@@ -420,7 +457,26 @@ function Agents({ d, C, slug, act, busy }:
                   open ↗
                 </a>
               )}
+              {canEdit && editing !== a.slug && (
+                <button className="pf-mini" style={{ marginTop: 6 }}
+                  onClick={() => { setEditing(a.slug); setDraft(looks[a.slug] ?? { style: "simple" }); setLookMsg(""); }}>
+                  Change look
+                </button>
+              )}
             </div>
+            {editing === a.slug && (
+              <div className="pf-lookedit">
+                <LookPicker value={draft} onChange={setDraft} name={a.name} color={own} />
+                {lookMsg && <p className="pf-sub" style={{ color: "#D93A2B" }}>{lookMsg}</p>}
+                <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+                  <button className="pf-btn" style={{ background: C }} disabled={saving}
+                          onClick={() => saveLook(a.slug)}>
+                    {saving ? "Saving…" : `Save ${a.name}'s look`}
+                  </button>
+                  <button className="pf-btn ghost" onClick={() => setEditing(null)}>Cancel</button>
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -1746,6 +1802,7 @@ html, body { margin: 0; background: #fff; }
 .pf-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; flex-wrap: wrap; border-bottom: 1px solid var(--line); transition: background .2s; }
 .pf-row:last-child { border-bottom: 0; }
 .pf-row:hover { background: #FAFAFC; }
+.pf-lookedit { flex-basis: 100%; padding: 16px 0 6px; margin-top: 4px; border-top: 1px solid var(--line); animation: pfIn .4s var(--ease) both; }
 .pf-avatar { width: 36px; height: 36px; border-radius: 11px; color: #fff; display: grid; place-items: center; font-weight: 720; font-size: 15px; flex: none; background: var(--ink) !important; }
 .pf-row-main { flex: 1; min-width: 140px; }
 .pf-row-title { font-size: 15px; font-weight: 620; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
