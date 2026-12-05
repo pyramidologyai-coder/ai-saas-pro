@@ -3,9 +3,9 @@
  *
  * The mark is an SVG file; the word is HTML text. That split matters: an SVG
  * loaded through <img> is isolated and cannot fetch a web font, so a wordmark
- * baked into the file would silently fall back to Georgia. Composing it here
- * means Fraunces actually renders, and the text stays selectable and readable
- * to a screen reader.
+ * baked into the file would silently fall back to a system face. Composing it
+ * here means Bricolage actually renders, and the text stays selectable and
+ * readable to a screen reader.
  */
 
 import { brand } from "@/lib/brand";
@@ -16,18 +16,18 @@ export function Logo({ dark = false, size = 28, markOnly = false }:
 
   return (
     <span style={{
-      display: "inline-flex", alignItems: "center", gap: size * 0.42,
+      display: "inline-flex", alignItems: "center", gap: size * 0.45,
       textDecoration: "none", lineHeight: 1,
     }}>
-      <img src={mark} alt="" aria-hidden width={size * 1.35} height={size * 1.35}
-           style={{ display: "block", borderRadius: size * 0.34 }} />
+      <img src={mark} alt="" aria-hidden width={size * 1.3} height={size * 1.3}
+           style={{ display: "block" }} />
       {!markOnly && (
         <span style={{
           fontFamily: brand.font.display,
-          fontWeight: 600,
+          fontWeight: 760,
           fontSize: size,
-          letterSpacing: "-0.03em",
-          color: dark ? brand.color.paper : brand.color.ink,
+          letterSpacing: "-0.045em",
+          color: dark ? "#FFFFFF" : brand.color.ink,
         }}>
           Automology
         </span>

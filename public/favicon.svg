@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <rect width="48" height="48" rx="11" fill="#12100E"/>
-  <path d="M13 14h22a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H24l-6 5a1 1 0 0 1-1.6-.8V32h-3.4a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4Z" fill="#FBFAF7"/>
-  <circle cx="24" cy="23" r="4.2" fill="#1E6F5C"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Automology">
+  <!-- A figure drawn with a circle and five lines: the receptionist, standing
+       by. The same figure is the "Simple" look a business can choose. -->
+  <rect width="48" height="48" rx="13" fill="#0B0B14"/>
+  <circle cx="24" cy="13.5" r="5.2" fill="#FFFFFF"/>
+  <path d="M24 21v11M24 32l-5.5 7M24 32l5.5 7M24 23.5l-6.5 4.5M24 23.5l6.5 4.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" fill="none"/>
 </svg>

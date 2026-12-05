@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 48" width="340" height="48" role="img" aria-label="Automology">
-  <rect width="48" height="48" rx="12" fill="#12100E"/>
-  <path d="M14 15.5h20a3.5 3.5 0 0 1 3.5 3.5v9a3.5 3.5 0 0 1-3.5 3.5H24.6l-5.4 4.4a.9.9 0 0 1-1.5-.7V31.5H14a3.5 3.5 0 0 1-3.5-3.5v-9A3.5 3.5 0 0 1 14 15.5Z" fill="#FBFAF7"/>
-  <circle cx="24" cy="23.5" r="3.6" fill="#1E6F5C"/>
-  <text x="62" y="33" font-family="Fraunces, Georgia, serif" font-size="27" font-weight="600"
-        letter-spacing="-0.8" fill="#12100E">Automology</text>
+  <rect width="48" height="48" rx="13" fill="#0B0B14"/>
+  <circle cx="24" cy="13.5" r="5.2" fill="#FFFFFF"/>
+  <path d="M24 21v11M24 32l-5.5 7M24 32l5.5 7M24 23.5l-6.5 4.5M24 23.5l6.5 4.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+  <text x="62" y="34" font-family="'Bricolage Grotesque', system-ui, sans-serif" font-size="28" font-weight="760"
+        letter-spacing="-1.1" fill="#0B0B14">Automology</text>
 </svg>

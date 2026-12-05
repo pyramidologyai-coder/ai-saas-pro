@@ -1,4 +1,4 @@
-import { brand } from "@/lib/brand";
+import { brand, globalCss } from "@/lib/brand";
 
 export const metadata = {
   title: "Automology — an AI receptionist for small businesses",
@@ -21,6 +21,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link href={brand.font.href} rel="stylesheet" />
+        {/* Shared tokens and primitives. Raw rather than a text child, which
+            React escapes differently on server and client. */}
+        <style dangerouslySetInnerHTML={{ __html: globalCss }} />
       </head>
       <body style={{
         fontFamily: brand.font.body,
