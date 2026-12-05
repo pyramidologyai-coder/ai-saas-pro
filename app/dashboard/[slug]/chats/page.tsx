@@ -364,7 +364,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
         </div>
       )}
 
-      <Assistant slug={slug} color={C} agent={data.business?.agent} />
+      <Assistant slug={slug} color={C} />
 
       {toast && (
         <div role="status" style={{ ...S.toast, borderLeftColor: toast.bad ? "#D93A2B" : C }}>

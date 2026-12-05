@@ -246,8 +246,10 @@ export default function Platform({ params }: { params: { slug: string } }) {
         </main>
       </div>
 
-      <Assistant slug={slug} color={C}
-                 agent={(d.agents ?? []).find(a => a.sector_id === "owner")?.name} />
+      {["owner", "manager"].includes(role) && (
+        <Assistant slug={slug} color={C}
+                   agents={(d.agents ?? []).filter(a => a.audience === "internal")} />
+      )}
 
       {toast && (
         <div className={`pf-toast ${toast.bad ? "bad" : ""}`} role="status">

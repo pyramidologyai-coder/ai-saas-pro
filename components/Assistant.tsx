@@ -7,38 +7,77 @@
  * within reach while you're already looking at the day. A separate link is a
  * thing you have to remember, and nobody remembers a second link.
  *
- * It opens with today already loaded, so the first useful sentence arrives
- * before anyone types anything.
+ * It began as the owner's insights assistant alone. It now fronts every
+ * internal agent the business runs — owner insights, HR, payroll, finance — so
+ * a manager can ask each of them from the one place. A switcher at the top
+ * changes who you're talking to; each agent keeps its own thread for the life
+ * of the panel. Only the owner insights agent opens with the day already
+ * loaded, because only it has a diary to load — the others open quietly and
+ * wait, since greeting an HR agent with "what's happening today?" reads as a
+ * non-sequitur.
  */
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 
 type Msg = { role: "user" | "assistant"; content: string };
+type AgentLite = { slug: string; name: string; department: string | null; sector_id: string };
 
-const OPENERS = [
+const OWNER_OPENERS = [
   "What's left today?",
   "Anything unconfirmed?",
   "How was this week?",
 ];
 
-export function Assistant({ slug, color, agent }:
-  { slug: string; color: string; agent?: string | null }) {
+// A short label for an agent whose department wasn't set.
+function deptOf(a: AgentLite): string {
+  if (a.department) return a.department;
+  switch (a.sector_id) {
+    case "owner": return "Business insights";
+    case "hr": return "HR";
+    case "payroll": return "Payroll";
+    case "finance": return "Finance";
+    default: return "Staff assistant";
+  }
+}
+
+export function Assistant({ slug, color, agents }:
+  { slug: string; color: string; agents?: AgentLite[] }) {
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Msg[]>([]);
+  // Threads are kept per agent, so switching back and forth doesn't lose what
+  // was said. Keyed by agent slug; the owner-default (no agent) uses "".
+  const [threads, setThreads] = useState<Record<string, Msg[]>>({});
+  const [greeted, setGreeted] = useState<Record<string, boolean>>({});
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [greeted, setGreeted] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const name = agent || "your assistant";
+  // Owner insights first, then the rest by name. Only internal agents reach
+  // this console; the parent passes those.
+  const roster = useMemo(() => {
+    const list = agents ?? [];
+    return [...list].sort((a, b) =>
+      a.sector_id === "owner" ? -1
+      : b.sector_id === "owner" ? 1
+      : a.name.localeCompare(b.name));
+  }, [agents]);
+
+  const [currentSlug, setCurrentSlug] = useState<string | null>(null);
+  // Resolve the selection against the current roster each render, so it stays
+  // valid even if the roster loads after first paint.
+  const current = roster.find(a => a.slug === currentSlug) ?? roster[0] ?? null;
+  const key = current?.slug ?? "";
+  const isOwner = current?.sector_id === "owner" || (!current && roster.length === 0);
+  const messages = threads[key] ?? [];
+  const name = current?.name ?? "your assistant";
 
   const send = useCallback(async (text: string, history?: Msg[]) => {
     const clean = text.trim();
     if (!clean || busy) return;
 
-    const next: Msg[] = [...(history ?? messages), { role: "user", content: clean }];
-    setMessages(next);
+    const base = history ?? (threads[key] ?? []);
+    const next: Msg[] = [...base, { role: "user", content: clean }];
+    setThreads(t => ({ ...t, [key]: next }));
     setInput("");
     setBusy(true);
 
@@ -48,29 +87,32 @@ export function Assistant({ slug, color, agent }:
       const res = await fetch(`/api/assistant?slug=${encodeURIComponent(slug)}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, messages: next }),
+        // agent is the slug of whoever is selected; omitted for the owner
+        // default so an older install with no owner slug still resolves it.
+        body: JSON.stringify({ slug, messages: next, agent: current?.slug }),
       });
       const j = await res.json();
-      setMessages(m => [...m, {
+      setThreads(t => ({ ...t, [key]: [...(t[key] ?? next), {
         role: "assistant",
-        content: j.reply ?? "I couldn't reach the numbers just then.",
-      }]);
+        content: j.reply ?? "I couldn't reach the assistant just then.",
+      }] }));
     } catch {
-      setMessages(m => [...m, {
+      setThreads(t => ({ ...t, [key]: [...(t[key] ?? next), {
         role: "assistant",
         content: "Something went wrong. Try again in a moment.",
-      }]);
+      }] }));
     } finally { setBusy(false); }
-  }, [busy, messages, slug]);
+  }, [busy, threads, key, slug, current]);
 
-  // Open with the day already answered, rather than an empty box.
+  // Open — or switch to — an agent with its first useful line already there.
+  // Only the owner insights agent is greeted automatically, because only it has
+  // the day to report. The others show their suggestion chips and wait.
   useEffect(() => {
-    if (open && !greeted) {
-      setGreeted(true);
-      send("What's happening today?", []);
-      setTimeout(() => inputRef.current?.focus(), 120);
-    }
-  }, [open, greeted, send]);
+    if (!open || greeted[key]) return;
+    setGreeted(g => ({ ...g, [key]: true }));
+    if (isOwner) send("What's happening today?", []);
+    setTimeout(() => inputRef.current?.focus(), 120);
+  }, [open, greeted, key, isOwner, send]);
 
   useEffect(() => {
     if (open) endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -89,13 +131,22 @@ export function Assistant({ slug, color, agent }:
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
+  function pick(a: AgentLite) {
+    if (a.slug === key) return;
+    setCurrentSlug(a.slug);
+  }
+
+  const placeholder = isOwner
+    ? "Confirm 2 · move 1 to 4pm · how was this week?"
+    : `Ask ${name} anything`;
+
   return (
     <>
       {!open && (
         <button className="as-open" style={{ background: color }}
                 onClick={() => setOpen(true)}>
           <span className="as-pulse" />
-          Ask {name}
+          Ask {roster.length > 1 ? "your team" : name}
           <kbd>⌘K</kbd>
         </button>
       )}
@@ -107,11 +158,27 @@ export function Assistant({ slug, color, agent }:
               <span className="as-mark">{name.charAt(0).toUpperCase()}</span>
               <div>
                 <div className="as-name">{name}</div>
-                <div className="as-sub">Knows today&apos;s diary</div>
+                <div className="as-sub">
+                  {current ? deptOf(current) : "Knows today’s diary"}
+                </div>
               </div>
             </div>
             <button onClick={() => setOpen(false)} aria-label="Close">×</button>
           </header>
+
+          {roster.length > 1 && (
+            <div className="as-tabs" role="tablist" aria-label="Choose an assistant">
+              {roster.map(a => (
+                <button key={a.slug} role="tab"
+                        aria-selected={a.slug === key}
+                        className={`as-tab ${a.slug === key ? "on" : ""}`}
+                        style={a.slug === key ? { borderColor: color, color } : undefined}
+                        onClick={() => pick(a)}>
+                  {a.name}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="as-log">
             {messages.map((m, i) => (
@@ -124,12 +191,18 @@ export function Assistant({ slug, color, agent }:
                 <div className="as-bub assistant as-dots"><i /><i /><i /></div>
               </div>
             )}
-            {messages.length <= 2 && !busy && (
+            {isOwner && messages.length <= 2 && !busy && (
               <div className="as-chips">
-                {OPENERS.map(q => (
+                {OWNER_OPENERS.map(q => (
                   <button key={q} onClick={() => send(q)}
                           style={{ borderColor: color, color }}>{q}</button>
                 ))}
+              </div>
+            )}
+            {!isOwner && messages.length === 0 && !busy && (
+              <div className="as-empty">
+                Ask {name} about {deptOf(current!).toLowerCase()}. It answers from
+                the notes and documents it&apos;s been given, and nothing outside them.
               </div>
             )}
             <div ref={endRef} />
@@ -139,7 +212,7 @@ export function Assistant({ slug, color, agent }:
             <input ref={inputRef} value={input} disabled={busy}
               onChange={e => setInput(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter") send(input); }}
-              placeholder="Confirm 2 · move 1 to 4pm · how was this week?" />
+              placeholder={placeholder} />
             <button onClick={() => send(input)} disabled={busy || !input.trim()}
                     style={{ background: color }} aria-label="Send">→</button>
           </div>
@@ -185,6 +258,15 @@ const CSS = `
 .as-head button{background:none;border:0;color:#fff;font-size:23px;line-height:1;
   cursor:pointer;opacity:.85;padding:0 2px}
 
+/* The agent switcher. A quiet rail of tabs, scrollable if a business runs
+   several internal agents, so it never pushes the conversation off-screen. */
+.as-tabs{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid #E6E6EE;
+  overflow-x:auto;flex:none;background:#FBFBFD}
+.as-tab{white-space:nowrap;background:#fff;border:1px solid #E6E6EE;
+  border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;
+  cursor:pointer;font-family:inherit;color:#56566A}
+.as-tab.on{border-width:1.5px}
+
 .as-log{flex:1;overflow-y:auto;padding:16px}
 .as-row{display:flex;margin-bottom:10px}
 .as-row.user{justify-content:flex-end}
@@ -203,6 +285,7 @@ const CSS = `
 .as-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .as-chips button{background:#fff;border:1px solid;border-radius:999px;
   padding:7px 13px;font-size:12px;cursor:pointer;font-family:inherit}
+.as-empty{color:#56566A;font-size:13px;line-height:1.6;padding:8px 2px}
 
 .as-in{display:flex;gap:8px;padding:11px;border-top:1px solid #E6E6EE;
   background:#fff;flex:none}
