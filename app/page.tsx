@@ -16,6 +16,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { photoToDataUrl } from "@/lib/looks";
+import { Guide, PerchButton, StepWalker, GUIDE_CSS, type GuidePose } from "@/components/Guide";
 import { supabaseBrowser } from "@/lib/supabase";
 
 type Line = { role: "c" | "a" | "bk"; text: string };
@@ -317,6 +318,32 @@ function FeatureDemos({ reduce }: { reduce: boolean }) {
   );
 }
 
+/**
+ * One of the cast as a simple figure. Each has its own gesture rather than all
+ * four waving in unison, which read as a loop rather than four people. They
+ * greet when Simple is chosen, then stay mostly still, with one of them doing
+ * something small every few seconds so the row never looks frozen or busy.
+ */
+const CAST_MOVES: GuidePose[] = ["wave", "hop", "point", "cheer"];
+
+function CastFigure({ tint, i, on }: { tint: string; i: number; on: boolean }) {
+  const [pose, setPose] = useState<GuidePose>("idle");
+  useEffect(() => {
+    if (!on) { setPose("idle"); return; }
+    const t: number[] = [];
+    const move = CAST_MOVES[i % CAST_MOVES.length];
+    const act = (at: number) => {
+      t.push(window.setTimeout(() => setPose(move), at));
+      t.push(window.setTimeout(() => setPose("idle"), at + 1700));
+    };
+    act(150 + i * 260);
+    // Turns come round once every four ticks, so only one moves at a time.
+    const id = window.setInterval(() => act(i * 2300), 9200);
+    return () => { t.forEach(clearTimeout); clearInterval(id); };
+  }, [on, i]);
+  return <Guide pose={pose} color={tint} className="fig" />;
+}
+
 export default function Landing() {
   const reduce = usePrefersReducedMotion();
   const [look, setLook] = useState<"real" | "line" | "own">("real");
@@ -351,7 +378,7 @@ export default function Landing() {
             </h1>
             <p>Your receptionist answers every message on your website, Instagram and WhatsApp, quotes your real prices and books straight into your diary. At 2am, on Sundays, in four languages.</p>
             <div className="ctas">
-              <a className="btn pri" href="/login" onClick={e => { e.preventDefault(); continueWithGoogle(); }}><GoogleG />Continue with Google</a>
+              <PerchButton className="btn pri" href="/login" onGo={continueWithGoogle} say="Start here"><GoogleG />Continue with Google</PerchButton>
               <a className="btn sec" href="/demo/damai-clinic">Try a live one →</a>
             </div>
             <span className="fine">No card. Live in about two minutes.</span>
@@ -386,11 +413,7 @@ export default function Landing() {
                   <span className="tag">{c.mkt}</span>
                   <div className="say">{c.say}</div>
                   <img className="photo" src={`/agents/${c.k}-portrait.jpg`} alt={`${c.name}, ${c.role.toLowerCase()}`} loading="lazy" />
-                  <svg className="fig" viewBox="0 0 120 200" aria-hidden>
-                    <circle className="head" cx="60" cy="28" r="17" />
-                    <path className="body" d="M60 52v58M60 64L38 94M60 110L45 170M60 110l15 60" />
-                    <path className="body arm" d="M60 64l22 -24" />
-                  </svg>
+                  <CastFigure tint={c.tint} i={CAST.indexOf(c)} on={look === "line"} />
                   <div className="ownph" aria-hidden>
                     <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" /></svg>
                     <b>Your front-desk person</b>
@@ -418,6 +441,7 @@ export default function Landing() {
             ].map(([h, p], i) => (
               <div key={h} className="step"><span className="n">Step {i + 1}</span><h3>{h}</h3><p>{p}</p></div>
             ))}
+            <StepWalker stops={3} />
           </div>
         </section>
 
@@ -452,7 +476,7 @@ export default function Landing() {
           <div>
             <h2>Your receptionist could be answering <span>in two minutes.</span></h2>
             <div className="ctas">
-              <a className="btn pri" href="/login" onClick={e => { e.preventDefault(); continueWithGoogle(); }}><GoogleG />Continue with Google</a>
+              <PerchButton className="btn pri" href="/login" onGo={continueWithGoogle} color="#fff" say="Ready when you are"><GoogleG />Continue with Google</PerchButton>
               <a className="btn sec" href="/demo/damai-clinic">See one live</a>
             </div>
           </div>
@@ -470,7 +494,7 @@ export default function Landing() {
       {/* Injected raw rather than as a text child: React escapes the quotes and
           ">" in a text child on the server but not on the client, so the two
           disagree and hydration throws away the server HTML. */}
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS }} />
     </div>
   );
 }
@@ -635,7 +659,9 @@ html { scroll-behavior: smooth; }
 .cast.line .frame { background: color-mix(in oklab, var(--tint) 12%, #fff); }
 .frame .fig .head { fill: var(--tint, var(--ink)); }
 .frame .fig .body { stroke: var(--tint, var(--ink)); }
-.cast.line .fig .arm { transform-origin: 60px 64px; animation: wave 1.6s var(--spring) .2s 2 both; }
+.frame .fig.gd { height: auto; width: 44%; bottom: 13%; overflow: visible; z-index: 1; }
+/* Something to stand on, so a hop leaves the ground rather than the frame. */
+.cast.line .frame::after { content: ""; position: absolute; left: 50%; bottom: calc(13% - 5px); width: 34%; height: 10px; transform: translateX(-50%); border-radius: 50%; background: color-mix(in oklab, var(--tint) 20%, transparent); }
 .ownph { position: absolute; inset: 10px; border: 1.5px dashed #CFCFDB; border-radius: 14px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 16px; color: var(--ink-2); }
 .ownph svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; margin-bottom: 4px; }
 .ownph b { font-size: 15px; color: var(--ink); letter-spacing: -.02em; }
@@ -681,7 +707,7 @@ html { scroll-behavior: smooth; }
 .chips span { font-size: 12px; font-weight: 550; padding: 5px 10px; border-radius: 99px; background: var(--wash); border: 1px solid var(--line); color: var(--ink-2); }
 
 /* steps */
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); position: relative; }
 .step { padding: 30px 32px 38px; display: grid; gap: 12px; align-content: start; }
 .step + .step { border-left: 1px solid var(--line); }
 .step .n { font: 500 12px var(--mono); color: var(--b); }
@@ -772,6 +798,8 @@ html { scroll-behavior: smooth; }
   .hero, .close { grid-template-columns: 1fr; }
   .hero-copy { border-right: 0; border-bottom: 1px solid var(--line); padding-block: 56px 44px; }
   .steps, .plans { grid-template-columns: 1fr; }
+  /* Stacked steps have no row to walk along. */
+  .steps .gd-track { display: none; }
   .step + .step, .plan + .plan { border-left: 0; border-top: 1px solid var(--line); }
   .feats { grid-template-columns: 1fr; }
   .feat:nth-child(odd) { border-right: 0; }

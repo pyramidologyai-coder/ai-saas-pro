@@ -1,0 +1,274 @@
+"use client";
+
+/**
+ * The simple figure as a character that moves, for Automology's own pages.
+ *
+ * Same proportions as the mark and the Simple look (circle head, five lines),
+ * but with every limb on its own pivot so it can take a pose: wave, walk,
+ * crouch, jump, point, look. Poses are attributes, not animations baked into
+ * the drawing, so whatever places the figure decides what it does and when.
+ *
+ * Used sparingly on purpose. A figure on every button is a toy; one that
+ * climbs onto the button you are about to press, and jumps when you press it,
+ * is a reason to remember the page. The rule: only the primary action of a
+ * screen gets one.
+ *
+ * Everything is decorative (aria-hidden, no pointer events), and with reduced
+ * motion the figure simply stands where it would end up.
+ */
+
+import { useEffect, useRef, useState } from "react";
+
+export type GuidePose = "idle" | "wave" | "walk" | "crouch" | "cheer" | "hop" | "point" | "look";
+
+export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, className, style }: {
+  pose?: GuidePose; color?: string; height?: number;
+  className?: string; style?: React.CSSProperties;
+}) {
+  // The viewBox is cropped to the feet, so the figure stands exactly on
+  // whatever edge it is placed on rather than hovering above it.
+  return (
+    <svg className={`gd ${className ?? ""}`} data-pose={pose} viewBox="0 6 120 172"
+         width={Math.round(height * 120 / 172)} height={height}
+         style={{ color, overflow: "visible", ...style }} aria-hidden focusable="false">
+      <g className="gd-all">
+        <g className="gd-head"><circle cx="60" cy="28" r="17" fill="currentColor" /></g>
+        <g stroke="currentColor" strokeWidth="11" strokeLinecap="round" fill="none">
+          <path d="M60 50V110" />
+          <path className="gd-al" d="M60 64V102" />
+          <path className="gd-ar" d="M60 64V102" />
+          <path className="gd-ll" d="M60 110V170" />
+          <path className="gd-lr" d="M60 110V170" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+function useReducedMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduce(m.matches);
+    const on = () => setReduce(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return reduce;
+}
+
+/** Runs once, the first time the element is properly on screen. */
+function useFirstSight<T extends Element>(ref: React.RefObject<T>, cb: () => void) {
+  const done = useRef(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !done.current) { done.current = true; cb(); io.disconnect(); }
+    }, { threshold: 0.6 });
+    io.observe(el);
+    return () => io.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
+/**
+ * A primary button with the figure living on it.
+ *
+ * When the button first comes into view the figure peeks over it from behind,
+ * then hops up and stands on top. Hovering makes it crouch, ready. Pressing
+ * makes it jump, and the action runs a beat later so the jump is seen; the
+ * delay is under half a second and is skipped entirely with reduced motion.
+ */
+export function PerchButton({ href, className, onGo, color, say, children }: {
+  href: string; className: string; color?: string;
+  /** A few words it says while it waves, and when the button is hovered. */
+  say?: string;
+  /** What pressing does. Without it, the link is followed. */
+  onGo?: () => void;
+  children: React.ReactNode;
+}) {
+  const reduce = useReducedMotion();
+  const wrap = useRef<HTMLSpanElement>(null);
+  // y is how far below the button's top edge the figure's feet are: 40 is
+  // hidden behind the button, 0 is standing on it.
+  const [y, setY] = useState(40);
+  // Hidden until its entrance, because a figure taller than the button would
+  // otherwise show its head above it while it waits.
+  const [shown, setShown] = useState(false);
+  const [talk, setTalk] = useState(false);
+  const [pose, setPose] = useState<GuidePose>("idle");
+  const [front, setFront] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [speed, setSpeed] = useState(".5s cubic-bezier(.22,1,.36,1)");
+  const timers = useRef<number[]>([]);
+
+  const later = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); };
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  useFirstSight(wrap, () => {
+    setShown(true);
+    if (reduce) { setY(0); setFront(true); setSettled(true); return; }
+    later(150, () => { setSpeed(".6s cubic-bezier(.22,1,.36,1)"); setY(20); setPose("look"); });
+    later(1250, () => { setSpeed(".14s ease-out"); setY(24); setPose("crouch"); });
+    later(1420, () => { setSpeed(".24s cubic-bezier(.2,.8,.3,1)"); setY(-24); setFront(true); setPose("cheer"); });
+    later(1660, () => { setSpeed(".2s cubic-bezier(.5,0,.75,0)"); setY(0); setPose("crouch"); });
+    later(1860, () => { setSpeed(".3s cubic-bezier(.34,1.35,.64,1)"); setPose("idle"); });
+    later(2300, () => { setPose("wave"); setTalk(true); });
+    later(4200, () => { setPose("idle"); setTalk(false); setSettled(true); });
+  });
+
+  // Now and then, while it is just standing there, it does something small.
+  useEffect(() => {
+    if (!settled || reduce) return;
+    const moves: GuidePose[] = ["look", "wave", "point"];
+    let i = 0;
+    const id = window.setInterval(() => {
+      setPose(p => (p === "idle" ? moves[i++ % moves.length] : p));
+      later(1500, () => setPose(p => (p === "crouch" || p === "cheer" ? p : "idle")));
+    }, 7000);
+    return () => clearInterval(id);
+  }, [settled, reduce]);
+
+  function press(e: React.MouseEvent) {
+    if (!onGo && reduce) return;
+    e.preventDefault();
+    const go = onGo ?? (() => { window.location.href = href; });
+    if (reduce) { go(); return; }
+    setFront(true); setSettled(false); setTalk(false);
+    setSpeed(".1s ease-out"); setY(4); setPose("crouch");
+    later(100, () => { setSpeed(".26s cubic-bezier(.2,.8,.3,1)"); setY(-44); setPose("cheer"); });
+    later(360, () => { setSpeed(".22s cubic-bezier(.5,0,.75,0)"); setY(0); setPose("crouch"); go(); });
+    later(600, () => { setSpeed(".3s cubic-bezier(.34,1.35,.64,1)"); setPose("idle"); setSettled(true); });
+  }
+
+  const ready = (on: boolean) => {
+    if (!settled) return;
+    setSpeed(".3s cubic-bezier(.34,1.35,.64,1)");
+    setPose(on ? "crouch" : "idle");
+    setTalk(on);
+  };
+
+  return (
+    <span className="gd-perch" ref={wrap}>
+      <a className={className} href={href} onClick={press}
+         onMouseEnter={() => ready(true)} onMouseLeave={() => ready(false)}
+         onFocus={() => ready(true)} onBlur={() => ready(false)}>
+        {children}
+      </a>
+      <span className={`gd-spot ${front ? "front" : ""}`}
+            style={{ transform: `translateY(${y}px)`, transition: `transform ${speed}, opacity .2s`, opacity: shown ? 1 : 0 }}>
+        <Guide pose={pose} color={color} height={52} />
+        {say && <span className={`gd-say ${talk ? "on" : ""}`}>{say}</span>}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The figure walks along a row of steps when it comes into view, stopping at
+ * each one, and waves from the last. Wants a positioned parent; sits on that
+ * parent's top edge.
+ */
+export function StepWalker({ stops, color }: { stops: number; color?: string }) {
+  const reduce = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const [x, setX] = useState(0);
+  const [pose, setPose] = useState<GuidePose>("idle");
+  const [shown, setShown] = useState(false);
+  const [dur, setDur] = useState(0);
+  const timers = useRef<number[]>([]);
+  const later = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); };
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  useFirstSight(ref, () => {
+    // Measured on the parent, because the steps divide the parent's width and
+    // the track is inset by the same padding as each step's label.
+    const w = ref.current?.parentElement?.offsetWidth ?? 0;
+    const at = (i: number) => Math.round((w / stops) * i);
+    if (reduce) { setX(at(stops - 1)); setShown(true); return; }
+    setShown(true);
+    let t = 300;
+    for (let i = 1; i < stops; i++) {
+      const walk = 1100;
+      later(t, () => { setDur(walk); setPose("walk"); setX(at(i)); });
+      t += walk;
+      later(t, () => setPose(i === stops - 1 ? "wave" : "look"));
+      t += i === stops - 1 ? 0 : 700;
+    }
+    later(t + 1600, () => setPose("idle"));
+  });
+
+  return (
+    <div className="gd-track" ref={ref} aria-hidden>
+      <span className="gd-walker" style={{
+        transform: `translateX(${x}px)`, opacity: shown ? 1 : 0,
+        transition: `transform ${dur}ms linear, opacity .4s`,
+      }}>
+        <Guide pose={pose} color={color} />
+      </span>
+    </div>
+  );
+}
+
+/** Include once per page that uses any of the above. */
+export const GUIDE_CSS = `
+.gd { display: block; }
+.gd .gd-all { transform-origin: 60px 176px; transition: transform .3s cubic-bezier(.34,1.35,.64,1); }
+.gd .gd-head { transform-origin: 60px 46px; transition: transform .35s cubic-bezier(.34,1.35,.64,1); }
+.gd .gd-al, .gd .gd-ar { transform-origin: 60px 64px; transition: transform .35s cubic-bezier(.34,1.35,.64,1); }
+.gd .gd-ll, .gd .gd-lr { transform-origin: 60px 110px; transition: transform .3s cubic-bezier(.34,1.35,.64,1); }
+.gd .gd-al { transform: rotate(24deg); } .gd .gd-ar { transform: rotate(-24deg); }
+.gd .gd-ll { transform: rotate(11deg); } .gd .gd-lr { transform: rotate(-11deg); }
+
+.gd[data-pose="wave"] .gd-ar { animation: gdWave 1.1s ease-in-out infinite; }
+.gd[data-pose="wave"] .gd-head { transform: rotate(6deg); }
+.gd[data-pose="cheer"] .gd-al { transform: rotate(136deg); }
+.gd[data-pose="cheer"] .gd-ar { transform: rotate(-136deg); }
+.gd[data-pose="cheer"] .gd-ll { transform: rotate(5deg); }
+.gd[data-pose="cheer"] .gd-lr { transform: rotate(-5deg); }
+.gd[data-pose="crouch"] .gd-all { transform: scaleY(.84); }
+/* Undo the squash on the head, so it stays round and the body does the bending. */
+.gd[data-pose="crouch"] .gd-head { transform: scaleY(1.19); }
+.gd[data-pose="crouch"] .gd-al { transform: rotate(50deg); }
+.gd[data-pose="crouch"] .gd-ar { transform: rotate(-50deg); }
+.gd[data-pose="crouch"] .gd-ll { transform: rotate(26deg); }
+.gd[data-pose="crouch"] .gd-lr { transform: rotate(-26deg); }
+.gd[data-pose="point"] .gd-ar { transform: rotate(-98deg); }
+.gd[data-pose="point"] .gd-head { transform: translateX(3px) rotate(8deg); }
+.gd[data-pose="look"] .gd-head { transform: translate(-3px, 2px) rotate(-12deg); }
+.gd[data-pose="hop"] .gd-all { animation: gdHop .8s cubic-bezier(.34,1.35,.64,1) infinite; }
+.gd[data-pose="hop"] .gd-al { transform: rotate(128deg); }
+.gd[data-pose="hop"] .gd-ar { transform: rotate(-128deg); }
+.gd[data-pose="walk"] .gd-all { animation: gdBob .55s ease-in-out infinite; }
+.gd[data-pose="walk"] .gd-ll { animation: gdStep .55s ease-in-out infinite alternate; }
+.gd[data-pose="walk"] .gd-lr { animation: gdStep .55s ease-in-out infinite alternate-reverse; }
+.gd[data-pose="walk"] .gd-al { animation: gdSwing .55s ease-in-out infinite alternate-reverse; }
+.gd[data-pose="walk"] .gd-ar { animation: gdSwing .55s ease-in-out infinite alternate; }
+
+@keyframes gdWave { 0%, 100% { transform: rotate(-132deg); } 50% { transform: rotate(-104deg); } }
+@keyframes gdStep { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
+@keyframes gdSwing { from { transform: rotate(32deg); } to { transform: rotate(-32deg); } }
+@keyframes gdBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes gdHop { 0%, 100% { transform: translateY(0) scaleY(1); } 15% { transform: translateY(0) scaleY(.86); } 45% { transform: translateY(-22px) scaleY(1.04); } 75% { transform: translateY(0) scaleY(.92); } }
+
+.gd-perch { position: relative; display: inline-flex; isolation: isolate; }
+.gd-perch > a { position: relative; z-index: 1; }
+.gd-spot { position: absolute; right: 16px; bottom: 100%; z-index: 0; pointer-events: none; }
+.gd-spot.front { z-index: 2; }
+.gd-say {
+  position: absolute; left: calc(100% + 6px); top: -4px; white-space: nowrap;
+  background: #fff; color: #0B0B14; font-weight: 600; font-size: 12px; line-height: 1; letter-spacing: -.01em;
+  padding: 7px 10px; border-radius: 10px 10px 10px 3px; box-shadow: 0 0 0 1px #E6E6EE, 0 8px 18px -10px rgba(11,11,20,.35);
+  opacity: 0; transform: translateY(4px) scale(.92); transform-origin: bottom left;
+  transition: opacity .2s, transform .35s cubic-bezier(.34,1.35,.64,1);
+}
+.gd-say.on { opacity: 1; transform: none; }
+
+.gd-track { position: absolute; left: 32px; right: 32px; bottom: 100%; height: 0; pointer-events: none; }
+.gd-walker { position: absolute; left: 0; bottom: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gd *, .gd-spot, .gd-walker { animation: none !important; transition: none !important; }
+}
+`;
