@@ -15,6 +15,7 @@
  */
 
 import { useState, useEffect, useRef } from "react";
+import { supabaseBrowser } from "@/lib/supabase";
 
 type Line = { role: "c" | "a" | "bk"; text: string };
 
@@ -90,6 +91,23 @@ function GoogleG() {
       </svg>
     </span>
   );
+}
+
+async function continueWithGoogle() {
+  // The single Google entry point for the whole product. It is sign-up and
+  // sign-in at once: /api/auth/google routes a brand-new account to /start and
+  // an existing one straight to its dashboard. Starting it here means the
+  // landing-page button no longer dumps a new visitor on the key-login screen.
+  // The href="/login" stays as a no-JS fallback.
+  try {
+    const sb = supabaseBrowser();
+    await sb.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+  } catch {
+    window.location.href = "/login";
+  }
 }
 
 function Mark() {
@@ -279,7 +297,7 @@ export default function Landing() {
             </h1>
             <p>Your receptionist answers every message on your website, Instagram and WhatsApp, quotes your real prices and books straight into your diary. At 2am, on Sundays, in four languages.</p>
             <div className="ctas">
-              <a className="btn pri" href="/login"><GoogleG />Continue with Google</a>
+              <a className="btn pri" href="/login" onClick={e => { e.preventDefault(); continueWithGoogle(); }}><GoogleG />Continue with Google</a>
               <a className="btn sec" href="/demo/damai-clinic">Try a live one →</a>
             </div>
             <span className="fine">No card. Live in about two minutes.</span>
@@ -372,7 +390,7 @@ export default function Landing() {
           <div>
             <h2>Your receptionist could be answering <span>in two minutes.</span></h2>
             <div className="ctas">
-              <a className="btn pri" href="/login"><GoogleG />Continue with Google</a>
+              <a className="btn pri" href="/login" onClick={e => { e.preventDefault(); continueWithGoogle(); }}><GoogleG />Continue with Google</a>
               <a className="btn sec" href="/demo/damai-clinic">See one live</a>
             </div>
           </div>
