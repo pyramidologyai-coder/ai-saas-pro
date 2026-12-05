@@ -73,7 +73,14 @@ async function askGemini(opts: {
       body: JSON.stringify({
         contents,
         systemInstruction: { parts: [{ text: opts.system }] },
-        generationConfig: { maxOutputTokens: 600, temperature: 0.7 },
+        // 600 was too tight for a reasoning-style flash model: its hidden
+        // thinking is drawn from the same output budget, so on a complex turn
+        // (a full price list, or a booking confirmation that ends in a [[BOOK]]
+        // tag) the budget ran out mid-sentence and the visible answer — and the
+        // tag with it — was cut off. The customer saw "you're all set" and no
+        // booking was ever saved. More headroom lets the answer and the tag
+        // both land. Simple turns still cost little; this is an upper bound.
+        generationConfig: { maxOutputTokens: 2048, temperature: 0.7 },
         // Don't let the safety filter silently eat ordinary salon chat.
         safetySettings: [
           "HARM_CATEGORY_HARASSMENT",
@@ -138,7 +145,10 @@ async function askAnthropic(opts: {
     },
     body: JSON.stringify({
       model,
-      max_tokens: 600,
+      // Matches the Gemini path: 600 truncated complex replies (and any
+      // trailing [[BOOK]] tag) mid-sentence. Kept in step so switching
+      // provider doesn't reintroduce the bug.
+      max_tokens: 2048,
       // Prompt caching: the system prompt is identical for every message from
       // this tenant. Highest-ROI cost saving available to us.
       system: [{ type: "text", text: opts.system, cache_control: { type: "ephemeral" } }],
