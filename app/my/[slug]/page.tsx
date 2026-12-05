@@ -221,86 +221,78 @@ export default function Portal({ params }: { params: { slug: string } }) {
 
 function Shell({ children, color }: { children: React.ReactNode; color?: string }) {
   return (
-    <div className="po" style={{ "--c": color ?? "#1D6A8C" } as React.CSSProperties}>
+    <div className="po" style={{ "--c": color ?? "#3A2EFF" } as React.CSSProperties}>
       <main>{children}</main>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>
   );
 }
 
 const CSS = `
-*{box-sizing:border-box}
-html,body{margin:0}
-.po{--ink:#12100E;--mut:#66625B;--fade:#A5A099;--line:#E7E3DC;
-  min-height:100vh;background:color-mix(in oklab,var(--c) 5%,#FBFAF7);
-  color:var(--ink);font-family:"Instrument Sans",system-ui,sans-serif;
-  display:flex;justify-content:center;padding:clamp(18px,5vw,52px) 18px 60px}
-.po main{width:100%;max-width:440px}
+.po{--ink:#0B0B14;--mut:#55556A;--fade:#9C9CB0;--line:#E6E6EE;--wash:#F5F5F9;
+  --spring:cubic-bezier(.34,1.35,.64,1);--ease:cubic-bezier(.22,1,.36,1);
+  min-height:100vh;color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;
+  background:radial-gradient(circle at 1px 1px,rgba(11,11,20,.12) 1px,transparent 1.5px) 0 0/20px 20px,var(--wash);
+  display:flex;justify-content:center;padding:clamp(20px,5vw,56px) 16px 64px}
+.po main{width:100%;max-width:480px;animation:poIn .6s var(--ease) both}
 .po-quiet{text-align:center;color:var(--fade);padding:80px 0}
 
-.po-card{background:#fff;border:1px solid var(--line);border-radius:18px;
-  padding:clamp(20px,5vw,28px);box-shadow:0 12px 40px rgba(18,16,14,.06);
-  margin-bottom:14px}
-.po-signin{margin-top:8vh}
-.po h1{font-family:"Fraunces",serif;font-weight:560;font-size:clamp(23px,5vw,29px);
-  letter-spacing:-0.025em;margin:0 0 10px}
-.po-lede{font-size:14px;color:var(--mut);line-height:1.6;margin:0 0 20px}
-.po input{width:100%;border:1px solid var(--line);border-radius:12px;
-  padding:14px 15px;font-size:16px;font-family:inherit;background:#FDFCFA;
-  margin-bottom:12px}
-.po input:focus{outline:2px solid var(--c);border-color:transparent}
-.po-code{text-align:center;font-size:28px!important;letter-spacing:.32em;
-  font-variant-numeric:tabular-nums;font-weight:600}
-.po-btn{display:block;width:100%;background:var(--c);color:#fff;border:0;
-  border-radius:12px;padding:14px;font-size:15px;font-weight:600;cursor:pointer;
-  font-family:inherit;text-align:center;text-decoration:none}
-.po-btn:disabled{opacity:.4;cursor:default}
-.po-link{display:block;width:100%;background:none;border:0;color:var(--mut);
-  font-size:13px;margin-top:12px;cursor:pointer;font-family:inherit;
-  text-decoration:underline;text-underline-offset:3px}
-.po-err{font-size:13px;color:#B3452F;margin:12px 0 0}
-.po-foot{font-size:11.5px;color:var(--fade);margin:20px 0 0;line-height:1.5}
+.po-card{background:#fff;border-radius:22px;padding:clamp(20px,5vw,28px);margin-bottom:12px;
+  box-shadow:0 0 0 1px rgba(11,11,20,.07),0 24px 50px -30px rgba(11,11,20,.3)}
+.po-signin{margin-top:6vh;padding:clamp(24px,6vw,36px)}
+.po h1{font-weight:780;font-size:clamp(36px,8vw,48px);letter-spacing:-.05em;line-height:.95;margin:0 0 12px}
+.po-lede{font-size:16px;color:var(--mut);line-height:1.5;margin:0 0 22px}
+.po input{width:100%;height:50px;border:1px solid var(--line);border-radius:12px;padding:0 15px;font-size:16px;font-family:inherit;
+  background:#fff;color:var(--ink);margin-bottom:12px;transition:border-color .2s,box-shadow .2s}
+.po input:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 4px var(--wash)}
+.po-code{text-align:center;font:600 28px "Geist Mono",ui-monospace,monospace !important;letter-spacing:.4em;height:64px !important}
+.po-btn{display:flex;align-items:center;justify-content:center;width:100%;height:50px;background:var(--ink);color:#fff;border:0;
+  border-radius:12px;font-size:15.5px;font-weight:650;cursor:pointer;font-family:inherit;text-decoration:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 24px -12px rgba(11,11,20,.6);transition:transform .45s var(--spring),filter .2s,opacity .2s}
+.po-btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.1)}
+.po-btn:active:not(:disabled){transform:scale(.97);transition-duration:.1s}
+.po-btn:disabled{opacity:.3;cursor:default;box-shadow:none}
+.po-link{display:block;width:100%;background:none;border:0;color:var(--mut);font-size:14px;margin-top:14px;cursor:pointer;
+  font-family:inherit;text-decoration:underline;text-underline-offset:3px}
+.po-err{font-size:14px;color:#D93A2B;background:#FDECEA;padding:10px 14px;border-radius:12px;margin:12px 0 0}
+.po-foot{font-size:13px;color:var(--fade);margin:22px 0 0;line-height:1.5;padding-top:18px;border-top:1px solid var(--line)}
 
-.po-head{display:flex;justify-content:space-between;align-items:center;gap:12px;
-  margin-bottom:24px;flex-wrap:wrap}
+.po-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px;flex-wrap:wrap}
 .po-brand{display:flex;align-items:center;gap:12px}
-.po-logo{width:42px;height:42px;border-radius:10px;object-fit:cover}
-.po-mark{width:42px;height:42px;border-radius:10px;color:#fff;display:grid;
-  place-items:center;font-family:"Fraunces",serif;font-size:18px;font-weight:560}
-.po-biz{font-weight:600;font-size:15.5px}
-.po-hi{font-size:12px;color:var(--fade);margin-top:2px}
-.po-out{background:none;border:1px solid var(--line);border-radius:8px;
-  padding:8px 13px;font-size:12px;color:var(--mut);cursor:pointer;font-family:inherit}
+.po-logo{width:44px;height:44px;border-radius:12px;object-fit:cover}
+.po-mark{width:44px;height:44px;border-radius:12px;color:#fff;display:grid;place-items:center;font-size:19px;font-weight:760}
+.po-biz{font-weight:720;font-size:17px;letter-spacing:-.02em}
+.po-hi{font-size:13.5px;color:var(--mut);margin-top:2px}
+.po-out{height:38px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:13.5px;font-weight:600;
+  color:var(--ink);cursor:pointer;font-family:inherit;transition:border-color .2s}
+.po-out:hover{border-color:var(--ink)}
 
-.po-h2{font-size:11px;text-transform:uppercase;letter-spacing:.13em;
-  color:var(--fade);font-weight:600;margin:0 0 12px}
-.po-appt{padding-bottom:20px}
-.po-when{font-family:"Fraunces",serif;font-weight:560;font-size:20px;
-  letter-spacing:-0.02em;margin-bottom:16px;line-height:1.25}
-.po-rows div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;
-  border-bottom:1px solid #F2F0EB;font-size:13.5px}
-.po-rows span{color:var(--fade)}
-.po-rows b{font-weight:500;text-align:end}
+.po section{margin-bottom:24px}
+.po-h2{font:500 11px "Geist Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:0 0 12px}
+.po-appt{padding-bottom:22px}
+.po-when{font-weight:780;font-size:clamp(26px,6vw,32px);letter-spacing:-.045em;line-height:1;margin-bottom:18px}
+.po-rows{border-top:1px solid var(--line)}
+.po-rows div{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.po-rows span{color:var(--mut)}
+.po-rows b{font-weight:650;text-align:end;text-transform:capitalize}
 .po-appt .po-btn{margin-top:18px}
 
-.po-past{display:flex;justify-content:space-between;align-items:center;gap:12px;
-  padding:11px 0;border-bottom:1px solid #F2F0EB}
-.po-past:last-child{border-bottom:0}
-.po-past-s{font-size:14px;font-weight:500}
-.po-past-w{font-size:12px;color:var(--fade);margin-top:2px}
-.po-amt{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;
-  display:flex;align-items:center;gap:8px}
-.po-tag{font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;
-  padding:3px 8px;border-radius:999px;background:#F0EEE9;color:var(--mut)}
-.po-tag.completed,.po-tag.paid{background:#E8F3EE;color:#1E6F5C}
-.po-tag.cancelled,.po-tag.no_show,.po-tag.unpaid{background:#FBEAE7;color:#B3452F}
-.po-empty{background:#fff;border:1px solid var(--line);border-radius:16px;
-  padding:32px;text-align:center;color:var(--fade);font-size:13.5px;margin-bottom:14px}
-.po-empty a{text-decoration:none;font-weight:600}
-.po-call{display:block;text-align:center;margin-top:18px;font-size:13px;
-  color:var(--mut);text-decoration:none}
-.po-call:hover{text-decoration:underline}
-
-button:focus-visible,a:focus-visible,input:focus-visible{
-  outline:2px solid var(--c);outline-offset:2px}
+.po-past{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.po-past:first-child{padding-top:0}
+.po-past:last-child{border-bottom:0;padding-bottom:0}
+.po-past-s{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.po-past-w{font-size:13px;color:var(--mut);margin-top:2px}
+.po-amt{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:10px}
+.po-tag{font:500 10px "Geist Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;padding:4px 9px;border-radius:99px;
+  background:var(--wash);color:var(--mut)}
+.po-tag.completed,.po-tag.paid{background:#E6F7EC;color:#137A3D}
+.po-tag.cancelled,.po-tag.no_show,.po-tag.unpaid{background:#FDECEA;color:#D93A2B}
+.po-empty{background:#fff;border-radius:22px;padding:36px 24px;text-align:center;color:var(--mut);font-size:15px;margin-bottom:12px;
+  box-shadow:0 0 0 1px rgba(11,11,20,.07)}
+.po-empty a{text-decoration:none;font-weight:650}
+.po-call{display:flex;align-items:center;justify-content:center;height:50px;border-radius:14px;background:#fff;color:var(--ink);
+  font-weight:650;font-size:15px;text-decoration:none;box-shadow:0 0 0 1px var(--line);transition:box-shadow .2s}
+.po-call:hover{box-shadow:0 0 0 1px var(--ink)}
+.po button:focus-visible,.po a:focus-visible,.po input:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+@keyframes poIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 `;

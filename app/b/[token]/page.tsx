@@ -247,95 +247,71 @@ function message(reason?: string) {
 
 function Shell({ children, color }: { children: React.ReactNode; color?: string }) {
   return (
-    <div className="mb" style={{ "--c": color ?? "#1D6A8C" } as React.CSSProperties}>
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-      <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <div className="mb" style={{ "--c": color ?? "#3A2EFF" } as React.CSSProperties}>
       <main>{children}</main>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>
   );
 }
 
 const CSS = `
-*{box-sizing:border-box}
-html,body{margin:0}
-.mb{--ink:#12100E;--mut:#66625B;--fade:#A5A099;--line:#E7E3DC;
-  min-height:100vh;background:color-mix(in oklab,var(--c) 5%,#FBFAF7);
-  font-family:"Instrument Sans",system-ui,sans-serif;color:var(--ink);
-  display:flex;flex-direction:column;align-items:center;
-  padding:clamp(20px,6vw,64px) 18px 40px}
-.mb main{width:100%;max-width:440px}
-.mb-card{background:#fff;border:1px solid var(--line);border-radius:20px;
-  padding:clamp(22px,5vw,32px);box-shadow:0 14px 46px rgba(18,16,14,.07)}
-.mb-quiet{color:var(--fade);font-size:13.5px;text-align:center;padding:14px 0}
-
-.mb-head{display:flex;align-items:center;gap:12px;padding-bottom:20px;
-  border-bottom:1px solid var(--line);margin-bottom:22px}
-.mb-logo{width:42px;height:42px;border-radius:10px;object-fit:cover}
-.mb-mark{width:42px;height:42px;border-radius:10px;background:var(--c);color:#fff;
-  display:grid;place-items:center;font-family:"Fraunces",serif;font-size:18px;font-weight:560}
-.mb-biz{font-weight:600;font-size:15.5px}
-.mb-addr{font-size:12px;color:var(--fade);margin-top:2px}
-
-.mb-status{display:inline-block;font-size:10.5px;text-transform:uppercase;
-  letter-spacing:.1em;font-weight:700;padding:4px 11px;border-radius:999px;
-  background:color-mix(in oklab,var(--c) 12%,#fff);color:var(--c)}
-.mb-status.off{background:#FBEAE7;color:#B3452F}
-
-.mb-when{font-family:"Fraunces",serif;font-weight:560;font-size:clamp(24px,5.5vw,32px);
-  letter-spacing:-0.025em;line-height:1.15;margin:14px 0 22px}
-.mb h1{font-family:"Fraunces",serif;font-weight:560;font-size:clamp(21px,4.5vw,27px);
-  letter-spacing:-0.02em;margin:0 0 10px;line-height:1.2}
-.mb-lede{font-size:14px;color:var(--mut);line-height:1.6;margin:0 0 18px}
-.mb-lede a{color:var(--c);font-weight:600}
-
-.mb-rows{margin:0 0 24px;padding:0}
-.mb-rows div{display:flex;justify-content:space-between;gap:14px;padding:10px 0;
-  border-bottom:1px solid #F2F0EB}
-.mb-rows dt{font-size:13px;color:var(--fade);margin:0}
-.mb-rows dd{font-size:14px;font-weight:500;margin:0;text-align:end}
-
-.mb-acts{display:flex;flex-direction:column;gap:9px}
-.mb-btn{border:0;border-radius:12px;padding:15px;font-size:15px;font-weight:600;
-  cursor:pointer;font-family:inherit;color:#fff;width:100%;
-  transition:filter .15s ease,transform .15s ease}
-.mb-btn:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
-.mb-btn:disabled{opacity:.5;cursor:default}
-.mb-btn.ghost{background:none;color:var(--mut);border:1px solid var(--line)}
-.mb-btn.ghost:hover{color:var(--ink);border-color:var(--ink);filter:none}
-.mb-btn.danger{background:#B3452F}
-
-.mb-confirm input{width:100%;border:1px solid var(--line);border-radius:11px;
-  padding:12px 14px;font-size:15px;font-family:inherit;margin-bottom:14px;
-  background:#FDFCFA}
-.mb-confirm input:focus{outline:2px solid var(--c);border-color:transparent}
-
-.mb-days{display:flex;gap:7px;overflow-x:auto;padding-bottom:10px;margin-bottom:14px;
-  -webkit-overflow-scrolling:touch}
-.mb-days button{flex:none;background:#fff;border:1px solid var(--line);border-radius:11px;
-  padding:11px 14px;font-size:12.5px;cursor:pointer;font-family:inherit;
-  color:var(--mut);white-space:nowrap}
-.mb-days button.on{color:#fff;font-weight:600}
-.mb-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));
-  gap:7px;margin-bottom:16px}
-.mb-slots button{background:#fff;border:1.5px solid;border-radius:10px;padding:12px 6px;
-  font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;
-  font-variant-numeric:tabular-nums;transition:transform .12s ease}
-.mb-slots button:hover:not(:disabled){transform:translateY(-1px)}
-
-.mb-tick{width:56px;height:56px;border-radius:50%;background:var(--c);color:#fff;
-  display:grid;place-items:center;font-size:26px;margin:0 auto 20px}
-.mb-note{font-size:13.5px;color:var(--mut);background:#FFF9EC;border:1px solid #F0E4C8;
-  border-radius:11px;padding:13px 15px;line-height:1.55;margin:0}
-.mb-note a{color:var(--c);font-weight:600}
-.mb-err{font-size:13.5px;color:#B3452F;margin:14px 0 0}
-
-.mb-call{display:block;text-align:center;margin-top:18px;font-size:13.5px;
-  color:var(--mut);text-decoration:none}
-.mb-call:hover{color:var(--ink);text-decoration:underline}
-
-button:focus-visible,a:focus-visible,input:focus-visible{
-  outline:2px solid var(--c);outline-offset:2px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.mb{--ink:#0B0B14;--mut:#55556A;--fade:#9C9CB0;--line:#E6E6EE;--wash:#F5F5F9;
+  --spring:cubic-bezier(.34,1.35,.64,1);--ease:cubic-bezier(.22,1,.36,1);
+  min-height:100vh;color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;
+  background:radial-gradient(circle at 1px 1px,rgba(11,11,20,.12) 1px,transparent 1.5px) 0 0/20px 20px,var(--wash);
+  display:flex;justify-content:center;padding:clamp(24px,6vw,64px) 16px}
+.mb main{width:100%;max-width:460px}
+.mb-card{background:#fff;border-radius:24px;padding:clamp(22px,5vw,32px);animation:mbIn .6s var(--ease) both;
+  box-shadow:0 0 0 1px rgba(11,11,20,.07),0 40px 70px -30px rgba(11,11,20,.35)}
+.mb-head{display:flex;align-items:center;gap:12px;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.mb-logo{width:42px;height:42px;border-radius:12px;object-fit:cover}
+.mb-mark{width:42px;height:42px;border-radius:12px;background:var(--c);color:#fff;display:grid;place-items:center;font-size:18px;font-weight:760;flex:none}
+.mb-biz{font-weight:700;font-size:16px;letter-spacing:-.02em}
+.mb-addr{font-size:13px;color:var(--mut);margin-top:2px}
+.mb-status{display:inline-flex;align-items:center;gap:8px;font:500 11px "Geist Mono",ui-monospace,monospace;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink);background:var(--wash);border-radius:99px;padding:5px 11px 5px 9px;margin-bottom:16px}
+.mb-status::before{content:"";width:7px;height:7px;border-radius:50%;background:#1DB45A}
+.mb-status.off{color:#D93A2B;background:#FDECEA}
+.mb-status.off::before{background:#D93A2B}
+.mb-when{font-weight:780;font-size:clamp(32px,7vw,44px);letter-spacing:-.05em;line-height:.98;margin:0 0 22px;text-wrap:balance}
+.mb h1{font-weight:780;font-size:clamp(30px,6.5vw,40px);letter-spacing:-.05em;line-height:1;margin:0 0 10px}
+.mb-rows{margin:0 0 24px;border-top:1px solid var(--line)}
+.mb-rows div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.mb-rows dt{color:var(--mut)}
+.mb-rows dd{margin:0;font-weight:650;text-align:end;font-variant-numeric:tabular-nums}
+.mb-lede{font-size:16px;color:var(--mut);line-height:1.5;margin:0 0 16px}
+.mb-lede a,.mb-note a{color:var(--ink);font-weight:650;text-decoration:underline;text-decoration-color:var(--c);text-decoration-thickness:2px;text-underline-offset:3px}
+.mb-note{font-size:14.5px;color:var(--mut);line-height:1.55;background:var(--wash);border-radius:14px;padding:14px 16px;margin:0 0 14px}
+.mb-quiet{font-size:14px;color:var(--fade)}
+.mb-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.mb-btn{flex:1;min-width:140px;height:50px;padding:0 18px;border:1px solid transparent;border-radius:12px;background:var(--c);color:#fff;
+  font-size:15px;font-weight:650;cursor:pointer;font-family:inherit;transition:transform .45s var(--spring),filter .2s,border-color .2s}
+.mb-btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08)}
+.mb-btn:active:not(:disabled){transform:scale(.97);transition-duration:.1s}
+.mb-btn:disabled{opacity:.4;cursor:default}
+.mb-btn.ghost{background:#fff !important;color:var(--ink);border-color:var(--line);filter:none}
+.mb-btn.ghost:hover:not(:disabled){border-color:var(--ink)}
+.mb-btn.danger{background:#D93A2B !important}
+.mb input{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px;font-family:inherit;
+  margin-bottom:12px;color:var(--ink);transition:border-color .2s,box-shadow .2s}
+.mb input:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 4px var(--wash)}
+.mb-confirm,.mb-move{animation:mbIn .45s var(--ease) both}
+.mb-days{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scrollbar-width:thin}
+.mb-days button{flex:none;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);
+  font-size:14px;font-weight:550;cursor:pointer;font-family:inherit;transition:border-color .2s,transform .4s var(--spring)}
+.mb-days button:hover{border-color:var(--ink)}
+.mb-days button.on{color:#fff}
+.mb-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-bottom:16px}
+.mb-slots button{height:44px;border-radius:12px;border:1px solid;background:#fff;font-size:14.5px;font-weight:650;cursor:pointer;
+  font-family:inherit;font-variant-numeric:tabular-nums;animation:mbPop .45s var(--spring) both;transition:transform .4s var(--spring)}
+.mb-slots button:hover:not(:disabled){transform:translateY(-2px)}
+.mb-tick{width:64px;height:64px;border-radius:20px;background:var(--c);color:#fff;display:grid;place-items:center;font-size:28px;
+  margin-bottom:22px;animation:mbPop .7s var(--spring) both}
+.mb-err{font-size:14px;color:#D93A2B;background:#FDECEA;padding:10px 14px;border-radius:12px;margin:14px 0 0}
+.mb-call{display:flex;align-items:center;justify-content:center;height:50px;margin-top:12px;border-radius:14px;background:#fff;color:var(--ink);
+  font-weight:650;font-size:15px;text-decoration:none;box-shadow:0 0 0 1px var(--line);transition:box-shadow .2s}
+.mb-call:hover{box-shadow:0 0 0 1px var(--ink)}
+.mb button:focus-visible,.mb a:focus-visible,.mb input:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+@keyframes mbIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes mbPop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
 `;

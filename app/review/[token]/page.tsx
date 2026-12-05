@@ -101,7 +101,7 @@ export default function Review({ params }: { params: { token: string } }) {
               onMouseEnter={() => setHover(n)}
               onClick={() => { setScore(n); if (n >= 4) submit(n); }}
               aria-label={`${n} out of 5`}
-              style={{ color: (hover || score) >= n ? C : "#DDD9D2" }}>
+              style={{ color: (hover || score) >= n ? C : "#E0E0EA" }}>
               ★
             </button>
           ))}
@@ -131,50 +131,48 @@ export default function Review({ params }: { params: { token: string } }) {
 
 function Shell({ children, color }: { children: React.ReactNode; color?: string }) {
   return (
-    <div className="rv" style={{ "--c": color ?? "#1D6A8C" } as React.CSSProperties}>
+    <div className="rv" style={{ "--c": color ?? "#3A2EFF" } as React.CSSProperties}>
       <main>{children}</main>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>
   );
 }
 
 const CSS = `
-*{box-sizing:border-box}
-html,body{margin:0}
-.rv{--ink:#12100E;--mut:#66625B;--fade:#A5A099;--line:#E7E3DC;
-  min-height:100vh;background:color-mix(in oklab,var(--c) 5%,#FBFAF7);color:var(--ink);
-  font-family:"Instrument Sans",system-ui,sans-serif;
+.rv{--ink:#0B0B14;--mut:#55556A;--fade:#9C9CB0;--line:#E6E6EE;--wash:#F5F5F9;
+  --spring:cubic-bezier(.34,1.35,.64,1);--ease:cubic-bezier(.22,1,.36,1);
+  min-height:100vh;color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;
+  background:radial-gradient(circle at 1px 1px,rgba(11,11,20,.12) 1px,transparent 1.5px) 0 0/20px 20px,var(--wash);
   display:flex;align-items:center;justify-content:center;padding:24px 18px}
-.rv main{width:100%;max-width:420px}
+.rv main{width:100%;max-width:440px}
 .rv-quiet{text-align:center;color:var(--fade)}
-.rv-card{background:#fff;border:1px solid var(--line);border-radius:20px;
-  padding:clamp(22px,5vw,30px);box-shadow:0 14px 46px rgba(18,16,14,.07)}
-.rv-head{display:flex;align-items:center;gap:12px;padding-bottom:18px;
-  border-bottom:1px solid var(--line);margin-bottom:20px}
-.rv-logo{width:40px;height:40px;border-radius:10px;object-fit:cover}
-.rv-mark{width:40px;height:40px;border-radius:10px;color:#fff;display:grid;
-  place-items:center;font-family:"Fraunces",serif;font-size:17px;font-weight:560}
-.rv-biz{font-weight:600;font-size:15px}
-.rv-sub{font-size:12px;color:var(--fade);margin-top:2px}
-.rv h1{font-family:"Fraunces",serif;font-weight:560;font-size:clamp(22px,5vw,28px);
-  letter-spacing:-0.025em;margin:0 0 8px}
-.rv-lede{font-size:13.5px;color:var(--mut);line-height:1.6;margin:0 0 20px}
-.rv-stars{display:flex;justify-content:center;gap:6px;margin:8px 0 4px}
-.rv-stars button{background:none;border:0;font-size:clamp(38px,10vw,46px);
-  line-height:1;cursor:pointer;padding:2px;transition:transform .12s ease,color .12s ease}
-.rv-stars button:hover:not(:disabled){transform:scale(1.12)}
-.rv-more{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
-.rv textarea{width:100%;border:1px solid var(--line);border-radius:12px;
-  padding:12px 14px;font-size:14.5px;font-family:inherit;background:#FDFCFA;
-  resize:vertical;line-height:1.5;margin-bottom:12px}
-.rv textarea:focus{outline:2px solid var(--c);border-color:transparent}
-.rv-btn{width:100%;background:var(--c);color:#fff;border:0;border-radius:12px;
-  padding:14px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
+.rv-card{background:#fff;border-radius:24px;padding:clamp(24px,5vw,34px);animation:rvIn .6s var(--ease) both;
+  box-shadow:0 0 0 1px rgba(11,11,20,.07),0 40px 70px -30px rgba(11,11,20,.35)}
+.rv-head{display:flex;align-items:center;gap:12px;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.rv-logo{width:42px;height:42px;border-radius:12px;object-fit:cover}
+.rv-mark{width:42px;height:42px;border-radius:12px;color:#fff;display:grid;place-items:center;font-size:18px;font-weight:760}
+.rv-biz{font-weight:700;font-size:16px;letter-spacing:-.02em}
+.rv-sub{font-size:13px;color:var(--mut);margin-top:2px}
+.rv h1{font-weight:780;font-size:clamp(36px,8vw,48px);letter-spacing:-.05em;line-height:.95;margin:0 0 12px}
+.rv-lede{font-size:16px;color:var(--mut);line-height:1.5;margin:0 0 22px}
+.rv-stars{display:flex;justify-content:space-between;gap:6px;margin:6px 0 2px}
+.rv-stars button{background:none;border:0;font-size:clamp(42px,11vw,52px);line-height:1;cursor:pointer;padding:2px;
+  transition:transform .45s var(--spring),color .15s}
+.rv-stars button:hover:not(:disabled){transform:translateY(-3px) scale(1.12)}
+.rv-stars button:active:not(:disabled){transform:scale(.9)}
+.rv-more{margin-top:22px;padding-top:22px;border-top:1px solid var(--line);animation:rvIn .5s var(--ease) both}
+.rv textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;font-family:inherit;
+  background:#fff;resize:vertical;line-height:1.5;margin-bottom:12px;transition:border-color .2s,box-shadow .2s}
+.rv textarea:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 4px var(--wash)}
+.rv-btn{width:100%;height:50px;color:#fff;border:0;border-radius:12px;font-size:15.5px;font-weight:650;cursor:pointer;font-family:inherit;
+  transition:transform .45s var(--spring),filter .2s}
+.rv-btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08)}
 .rv-btn:disabled{opacity:.4;cursor:default}
 .rv-done{text-align:center}
-.rv-tick{width:54px;height:54px;border-radius:50%;color:#fff;display:grid;
-  place-items:center;font-size:25px;margin:0 auto 18px}
-.rv-err{font-size:13px;color:#B3452F;margin:14px 0 0}
-button:focus-visible,textarea:focus-visible{outline:2px solid var(--c);outline-offset:2px}
-@media(prefers-reduced-motion:reduce){.rv-stars button{transition:none}}
+.rv-tick{width:64px;height:64px;border-radius:20px;color:#fff;display:grid;place-items:center;font-size:28px;margin:0 auto 22px;
+  animation:rvPop .7s var(--spring) both}
+.rv-err{font-size:14px;color:#D93A2B;background:#FDECEA;padding:10px 14px;border-radius:12px;margin:14px 0 0}
+.rv button:focus-visible,.rv textarea:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+@keyframes rvIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes rvPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 `;
