@@ -611,10 +611,21 @@ function extractEmail(text: string): string | null {
  * dialect. Mirroring the variety the customer writes in is what a person at
  * the counter would do. Added here, at runtime, rather than to each sector
  * template, so every agent has it from the next message without a rebuild.
+ *
+ * Naming the dialects was enough for Egyptian but not for Gulf: tested on
+ * 6 Dec, a Gulf question came back in near-formal Arabic. The marker words
+ * below are what the model was missing; each list is the handful of everyday
+ * words that give a dialect away, and the instruction is to answer with them.
  */
 const DIALECT =
   "\n\nLANGUAGE. Answer in the language and the variety the customer writes in. " +
-  "If they write Arabic in a dialect (Gulf, Egyptian, Levantine, Iraqi, Maghrebi), " +
-  "reply in that same dialect, plainly; if they write formal Arabic, or you cannot " +
-  "tell, use simple Modern Standard Arabic. If they mix Malay and English, mix the " +
-  "same way. Prices, times, dates and names stay exact in every language.";
+  "If they write Arabic in a dialect, reply in that same dialect, plainly, using " +
+  "its everyday words, not formal Arabic with a few dialect words added. Recognise " +
+  "them by words like these, and answer with words like these: " +
+  "Gulf (وش، ابي، أبغى، شلون، الحين، زين، وايد، عندكم، تبي، نقدر، يصير); " +
+  "Egyptian (عايز، إزاي، امتى، كده، بتاع، دلوقتي، ممكن، تحب); " +
+  "Levantine (شو، بدي، كيف، هلق، منيح، كتير، فيك); " +
+  "Iraqi (شكو، أريد، هواية، شلون، اكو، ماكو). " +
+  "If they write formal Arabic, or you cannot tell, use simple Modern Standard " +
+  "Arabic. If they mix Malay and English, mix the same way. Prices, times, dates " +
+  "and names stay exact in every language.";

@@ -14,6 +14,7 @@ import { COPY, isRtl, detectLang, type LangCode } from "@/lib/i18n";
 import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { lookImage, tradeFor, type Look } from "@/lib/looks";
+import { useVoice } from "@/lib/voice";
 
 type Config = {
   business_name: string; agent_name: string; color: string;
@@ -38,6 +39,24 @@ export default function Embed({ params }: { params: { slug: string } }) {
 
   const t = COPY[lang];
   const rtl = isRtl(lang);
+
+  // Same voice as the hosted page: talk instead of type, hear the reply.
+  // See lib/voice.ts. The preference is shared with the hosted page because
+  // it is the same key on the same origin.
+  const voice = useVoice(lang);
+  const [sound, setSound] = useState(false);
+  const soundRef = useRef(false);
+  const speakRef = useRef(voice.speak);
+  speakRef.current = voice.speak;
+  useEffect(() => {
+    try { const on = localStorage.getItem("automology-sound") === "1"; setSound(on); soundRef.current = on; } catch { /* private mode */ }
+  }, []);
+  function toggleSound() {
+    const on = !sound;
+    setSound(on); soundRef.current = on;
+    try { localStorage.setItem("automology-sound", on ? "1" : "0"); } catch { /* private mode */ }
+    if (on) voice.unlock(); else voice.hush();
+  }
 
   useEffect(() => { setLang(detectLang()); }, []);
 
@@ -80,6 +99,7 @@ export default function Embed({ params }: { params: { slug: string } }) {
       });
       const d = await res.json();
       setMessages(m => [...m, { role: "agent", text: d.reply ?? fallback(d.error) }]);
+      if (soundRef.current && d.reply) speakRef.current(d.reply);
       window.clearTimeout(flashTimer.current);
       setFlash(d.booked ? "booked" : "replied");
       flashTimer.current = window.setTimeout(() => setFlash(null), d.booked ? 3400 : 1600);
@@ -95,7 +115,9 @@ export default function Embed({ params }: { params: { slug: string } }) {
 
   const C = cfg.color || "#3A2EFF";
   const simple = !lookImage(cfg.look);
-  const mood: Mood = busy ? "thinking" : flash ?? (input.trim() ? "listening" : "idle");
+  const mood: Mood = busy ? "thinking" : voice.listening ? "listening" : voice.speaking ? "replied"
+    : flash ?? (input.trim() ? "listening" : "idle");
+  const talk = () => voice.listen((text, final) => { setInput(text); if (final) send(text); });
   const first = messages.length === 1;
 
   return (
@@ -114,6 +136,17 @@ export default function Embed({ params }: { params: { slug: string } }) {
           <div className="em-name">{cfg.agent_name}</div>
           <div className="em-sub"><i />{cfg.business_name}</div>
         </div>
+        {voice.canSpeak && (
+          <button className={`em-snd ${sound ? "on" : ""}`} onClick={toggleSound}
+                  aria-pressed={sound} aria-label={t.soundOn} title={sound ? t.soundOn : t.soundOff}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+              {sound
+                ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                : <path d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
+            </svg>
+          </button>
+        )}
       </header>
 
       <div className="em-log">
@@ -141,9 +174,15 @@ export default function Embed({ params }: { params: { slug: string } }) {
         <input ref={inputRef} value={input} disabled={busy}
           onChange={e => setInput(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter") send(input); }}
-          placeholder={t.typeMessage} aria-label={t.typeMessage} />
-        <button onClick={() => send(input)} disabled={busy || !input.trim()}
-          aria-label={t.send}>{t.send}</button>
+          placeholder={voice.listening ? t.listening : voice.blocked ? t.micBlocked : t.typeMessage}
+          aria-label={t.typeMessage} />
+        {voice.canListen && !input.trim() && !busy
+          ? <button className={`em-mic ${voice.listening ? "on" : ""}`} onClick={talk}
+                    aria-pressed={voice.listening} aria-label={voice.listening ? t.listening : t.speak}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            </button>
+          : <button onClick={() => send(input)} disabled={busy || !input.trim()}
+              aria-label={t.send}>{t.send}</button>}
       </div>
 
       <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS }} />
@@ -197,6 +236,11 @@ html,body{margin:0;height:100%;background:#fff}
 .em-in button:hover:not(:disabled){background:var(--c)}
 .em-in button:active:not(:disabled){transform:scale(.95)}
 .em-in button:disabled{opacity:.3;cursor:default}
+.em-snd{margin-inline-start:auto;width:38px;height:38px;border:0;border-radius:12px;background:var(--wash);color:var(--ink-2);cursor:pointer;display:grid;place-items:center;transition:background .2s,color .2s}
+.em-snd.on{background:var(--c);color:#fff}
+.em-in button.em-mic{width:44px;padding:0;display:grid;place-items:center}
+.em-in button.em-mic.on{background:#E5484D;animation:emMic 1.3s ease-out infinite}
+@keyframes emMic{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}100%{box-shadow:0 0 0 14px rgba(229,72,77,0)}}
 .em[data-look="face"] .em-name{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:19px;letter-spacing:0}
 .em[data-look="face"] .em-chips button{border-radius:99px}
 .em[data-look="face"] .em-chips button:hover{transform:none}

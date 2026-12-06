@@ -93,7 +93,9 @@ function build(o: { slug: string; origin: string; color: string;
   var frame = document.createElement('iframe');
   frame.className = 'aml-fr';
   frame.title = 'Chat with ' + C.agent;
-  frame.setAttribute('allow', 'clipboard-write');
+  // microphone: without it the browser refuses speech input inside the frame,
+  // whatever the customer answers when asked.
+  frame.setAttribute('allow', 'clipboard-write; microphone');
 
   var close = document.createElement('button');
   close.className = 'aml-x';
