@@ -19,6 +19,16 @@ story (problem, solution, market, honest opinion) was published as a Claude
 artifact, "Automology — Where We Are".
 
 **Done this week**
+- ✅ **Per-agent public links** (commit e4b0d6c): the dashboard linked each
+  public agent as `/demo/<slug>?agent=<slug>`, but the demo page ignored the
+  param, so every link opened the primary. Now the demo page reads it, shows
+  that agent (name, face, greeting via widget-config), and the chat routes to
+  it (first turn only, so a later handover sticks). The chat route already
+  refused an internal slug. Verified live: `/demo/damai-clinic?agent=farah`
+  greets and answers as Farah, not Nadia. `lib/reach.ts` builds the card links
+  (page/embed/tel/wa.me). This is the backend half of the **Team view** — the
+  cards themselves (company-card look, logo, colour-from-logo) are Design's, in
+  `components/AgentCard.tsx`, slotting into the dashboard "agents" module.
 - ✅ **Signup**: Google-aware, consent captured, Terms/Privacy pages, "email me
   my lost key" recovery, and signing up while already registered now logs you
   in instead of making a duplicate. (0044, 0045; committed)
