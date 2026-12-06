@@ -19,6 +19,15 @@ story (problem, solution, market, honest opinion) was published as a Claude
 artifact, "Automology — Where We Are".
 
 **Done this week**
+- ✅ **Team view cards** (commit 39e3686): each AI employee in the dashboard
+  is a staff card with the business's logo, a two-colour band, and open page,
+  copy link, website code, WhatsApp and call (from `lib/reach.ts`). Internal
+  agents say where they live. Second colour read from the logo
+  (`lib/logoColour.ts`) when its host allows CORS, else derived. Checked with
+  sample data on a local page; not yet seen with a real logo on the deployment.
+- 🟡 **Brand look waiting on Tarek's pick**: three directions (Dusk, Lagoon,
+  Afterglow) for "Simple man by Automology" published as a Claude artifact,
+  "Simple man looks". Dusk recommended. The Simple man must not dance.
 - ✅ **Per-agent public links** (commit e4b0d6c): the dashboard linked each
   public agent as `/demo/<slug>?agent=<slug>`, but the demo page ignored the
   param, so every link opened the primary. Now the demo page reads it, shows
