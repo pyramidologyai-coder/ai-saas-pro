@@ -38,6 +38,10 @@ export type Copy = {
   days: string[];            // Mon-first
   bookNow: string;
   close: string;
+  speak: string;             // the microphone button
+  listening: string;
+  soundOn: string;           // "Read replies aloud"
+  soundOff: string;
 };
 
 export const COPY: Record<LangCode, Copy> = {
@@ -63,6 +67,10 @@ export const COPY: Record<LangCode, Copy> = {
     days: ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
     bookNow: "Book an appointment",
     close: "Close",
+    speak: "Speak",
+    listening: "Listening…",
+    soundOn: "Read replies aloud",
+    soundOff: "Sound off",
   },
   ms: {
     askUs: "Tanya kami apa sahaja",
@@ -86,6 +94,10 @@ export const COPY: Record<LangCode, Copy> = {
     days: ["Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu","Ahad"],
     bookNow: "Buat temujanji",
     close: "Tutup",
+    speak: "Cakap",
+    listening: "Sedang mendengar…",
+    soundOn: "Bacakan jawapan",
+    soundOff: "Bunyi dimatikan",
   },
   ar: {
     askUs: "اسألنا عن أي شيء",
@@ -109,6 +121,10 @@ export const COPY: Record<LangCode, Copy> = {
     days: ["الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت","الأحد"],
     bookNow: "احجز موعداً",
     close: "إغلاق",
+    speak: "تحدّث",
+    listening: "أستمع إليك…",
+    soundOn: "قراءة الردود بصوت",
+    soundOff: "الصوت متوقف",
   },
   zh: {
     askUs: "有任何问题都可以问",
@@ -132,6 +148,10 @@ export const COPY: Record<LangCode, Copy> = {
     days: ["星期一","星期二","星期三","星期四","星期五","星期六","星期日"],
     bookNow: "预约",
     close: "关闭",
+    speak: "说话",
+    listening: "正在聆听…",
+    soundOn: "朗读回复",
+    soundOff: "声音已关闭",
   },
 };
 

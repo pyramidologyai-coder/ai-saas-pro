@@ -23,6 +23,7 @@ import {
 import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { lookImage, tradeFor, type Look } from "@/lib/looks";
+import { useVoice } from "@/lib/voice";
 
 type Service = {
   name: string; description: string | null;
@@ -71,6 +72,23 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
 
   const t = COPY[lang];
   const rtl = isRtl(lang);
+
+  // Talk instead of type, and hear the reply. The customer's choice, kept on
+  // their device; reading aloud starts off.
+  const voice = useVoice(lang);
+  const [sound, setSound] = useState(false);
+  const soundRef = useRef(false);
+  const speakRef = useRef(voice.speak);
+  speakRef.current = voice.speak;
+  useEffect(() => {
+    try { const on = localStorage.getItem("automology-sound") === "1"; setSound(on); soundRef.current = on; } catch { /* private mode */ }
+  }, []);
+  function toggleSound() {
+    const on = !sound;
+    setSound(on); soundRef.current = on;
+    try { localStorage.setItem("automology-sound", on ? "1" : "0"); } catch { /* private mode */ }
+    if (on) voice.unlock(); else voice.hush();
+  }
 
   useEffect(() => { setLang(detectLang()); }, []);
 
@@ -157,7 +175,14 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
     stageRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 450);
   }
+  function talk() {
+    voice.listen((text, final) => {
+      setInput(text);
+      if (final) send(text);
+    });
+  }
   function closeChat() {
+    voice.hush();
     if (history.state?.rxSheet) history.back(); else setSheet(false);
   }
 
@@ -213,6 +238,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
       });
       const d = await res.json();
       setMessages(m => [...m, { role: "agent", text: d.reply ?? fallbackText(d.error) }]);
+      if (soundRef.current && d.reply) speakRef.current(d.reply);
       window.clearTimeout(flashTimer.current);
       setFlash(d.booked ? "booked" : "replied");
       flashTimer.current = window.setTimeout(() => setFlash(null), d.booked ? 3400 : 1600);
@@ -233,6 +259,8 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   // conversation; a portrait or photo stays a still image for now.
   const simple = !lookImage(cfg.look);
   const mood: Mood = busy ? "thinking"
+    : voice.listening ? "listening"
+    : voice.speaking ? "replied"
     : flash ?? ((input.trim() || heroInput.trim()) ? "listening" : "idle");
   void heroInput;
 
@@ -317,9 +345,22 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
                 <div className="rx-who">{cfg.agent_name}</div>
                 <div className="rx-csub"><span className="rx-dot on" /> {busy ? "…" : t.poweredNote}</div>
               </div>
-              <button className="rx-x" onClick={closeChat} aria-label={t.close}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
-              </button>
+              <div className="rx-tools">
+                {voice.canSpeak && (
+                  <button className={`rx-snd ${sound ? "on" : ""}`} onClick={toggleSound}
+                          aria-pressed={sound} aria-label={t.soundOn} title={sound ? t.soundOn : t.soundOff}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+                      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+                      {sound
+                        ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                        : <path d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
+                    </svg>
+                  </button>
+                )}
+                <button className="rx-x" onClick={closeChat} aria-label={t.close}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
+                </button>
+              </div>
             </div>
             <div className="rx-log">
               {/* On a phone the sheet opens on a mostly empty screen, so the
@@ -357,10 +398,17 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
               <input ref={inputRef} value={input} disabled={busy}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-                placeholder={t.typeMessage} aria-label={t.typeMessage} />
-              <button className="rx-go" onClick={() => send(input)} disabled={busy || !input.trim()} aria-label={t.send}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
-              </button>
+                placeholder={voice.listening ? t.listening : t.typeMessage} aria-label={t.typeMessage} />
+              {/* With nothing typed, the button is a microphone, as in the
+                  messaging apps customers already use. */}
+              {voice.canListen && !input.trim() && !busy
+                ? <button className={`rx-go mic ${voice.listening ? "on" : ""}`} onClick={talk}
+                          aria-pressed={voice.listening} aria-label={voice.listening ? t.listening : t.speak}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                  </button>
+                : <button className="rx-go" onClick={() => send(input)} disabled={busy || !input.trim()} aria-label={t.send}>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  </button>}
             </div>
           </div>
           </div>
@@ -634,7 +682,13 @@ const CSS = `
 .rx-qs button:hover { background: color-mix(in oklab, var(--c) 8%, #fff); border-color: var(--c); }
 .rx-qs button:active { transform: scale(.96); }
 .rx-hello { display: none; }
-.rx-x { display: none; margin-inline-start: auto; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--wash); color: var(--ink); cursor: pointer; place-items: center; }
+.rx-tools { margin-inline-start: auto; display: flex; gap: 6px; }
+.rx-snd { width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--wash); color: var(--ink-2); cursor: pointer; display: grid; place-items: center; transition: background .2s, color .2s; }
+.rx-snd.on { background: var(--c); color: #fff; }
+.rx-go.mic { background: var(--ink); }
+.rx-go.mic.on { background: #E5484D; animation: rxMic 1.3s ease-out infinite; }
+@keyframes rxMic { 0% { box-shadow: 0 0 0 0 rgba(229,72,77,.55); } 100% { box-shadow: 0 0 0 14px rgba(229,72,77,0); } }
+.rx-x { display: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--wash); color: var(--ink); cursor: pointer; place-items: center; }
 
 /* the bar that brings the chat back */
 .rx-dock {
