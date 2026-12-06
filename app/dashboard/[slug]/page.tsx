@@ -841,11 +841,24 @@ function Knowledge({ d, C, act, busy, role, slug, reload }:
   const [up, setUp] = useState<{ name: string; state: string; detail?: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Which agent new knowledge belongs to. Default to the customer-facing
+  // receptionist, because most of what a business adds (a price list, an FAQ)
+  // is for customers; a staff handbook is re-pointed at the HR agent, and
+  // "Everyone" (empty) shares it with every assistant.
+  const agents = d.agents ?? [];
+  const [target, setTarget] = useState<string>(
+    (agents.find(a => a.audience === "public" && a.is_primary)
+      ?? agents.find(a => a.audience === "public")
+      ?? agents[0])?.slug ?? "");
+  const nameFor = (s: string | null) =>
+    s ? (agents.find(a => a.slug === s)?.name ?? s) : "Everyone";
+
   async function upload(file: File) {
     setUp({ name: file.name, state: "reading" });
     const fd = new FormData();
     fd.append("slug", slug);
     fd.append("file", file);
+    fd.append("agent", target);
     try {
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const r = await res.json();
@@ -875,6 +888,27 @@ function Knowledge({ d, C, act, busy, role, slug, reload }:
         <p className="pf-note">
           You&apos;re signed in as <b>{role}</b>. Only an owner can change this.
         </p>
+      )}
+
+      {can && agents.length > 0 && (
+        <label className="pf-kb-target">
+          <span>Who is this for?</span>
+          <select value={target} onChange={e => setTarget(e.target.value)}>
+            {agents.map(a => (
+              <option key={a.slug} value={a.slug}>
+                {a.name} — {a.audience === "internal" ? "staff only" : "customers"}
+              </option>
+            ))}
+            <option value="">Everyone (all assistants)</option>
+          </select>
+          <small>
+            {target === ""
+              ? "Shared with every assistant, including the one customers talk to."
+              : agents.find(a => a.slug === target)?.audience === "internal"
+                ? "Only this staff assistant sees it — customers never will."
+                : "This assistant uses it when answering customers."}
+          </small>
+        </label>
       )}
 
       {can && (
@@ -955,7 +989,7 @@ function Knowledge({ d, C, act, busy, role, slug, reload }:
             </label>
             <button className="pf-btn" style={{ background: C }} disabled={busy || !body.trim()}
               onClick={async () => {
-                const r = await act({ action: "save_knowledge", payload: { title, body } },
+                const r = await act({ action: "save_knowledge", payload: { title, body, agent_slug: target } },
                   "Saved. Your AI knows this from the next message.");
                 if (r?.ok) { setTitle(""); setBody(""); }
               }}>{busy ? "Saving…" : "Add"}</button>
@@ -986,7 +1020,10 @@ function Knowledge({ d, C, act, busy, role, slug, reload }:
         {(d.knowledge ?? []).map(k => (
           <div key={k.id} className="pf-row">
             <div className="pf-row-main">
-              <div className="pf-row-title">{k.title}</div>
+              <div className="pf-row-title">
+                {k.title}
+                <span className="pf-kb-scope">for {nameFor(k.agent_slug)}</span>
+              </div>
               <div className="pf-row-sub pf-clip">{k.body}</div>
             </div>
             {can && (
@@ -1974,6 +2011,11 @@ html, body { margin: 0; background: #fff; }
 .pf-upstat { margin-top: 10px; font-size: 14px; padding: 12px 14px; border-radius: 12px; background: var(--wash); color: var(--mut); }
 .pf-upstat.done { background: var(--ok-bg); color: var(--ok); }
 .pf-upstat.failed { background: var(--bad-bg); color: var(--bad); }
+.pf-kb-target { display: block; margin: 8px 0 22px; }
+.pf-kb-target > span { display: block; font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+.pf-kb-target select { width: 100%; max-width: 380px; height: 46px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; font: 400 15px inherit; font-family: inherit; background: #fff; color: var(--ink); }
+.pf-kb-target small { display: block; margin-top: 7px; font-size: 12.5px; color: var(--mut); line-height: 1.5; }
+.pf-kb-scope { display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--mut); background: var(--wash); border-radius: 999px; padding: 2px 9px; vertical-align: middle; }
 .pf-doc { width: 40px; height: 40px; border-radius: 11px; border: 1.5px solid; display: grid; place-items: center; font: 600 9.5px "Geist Mono", ui-monospace, monospace; letter-spacing: .04em; flex: none; }
 .pf-budget { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin: 16px 0; }
 .pf-budget.heavy { border-color: #F3C4BE; background: #FFF8F7; }

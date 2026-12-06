@@ -20,6 +20,10 @@ export async function POST(req: NextRequest) {
     const form = await req.formData();
     const slug = String(form.get("slug") ?? "");
     const file = form.get("file");
+    // Which agent this document belongs to. Empty means business-wide (every
+    // agent), which is right for a price list or FAQ; a staff handbook is sent
+    // with the internal agent's slug so it never reaches the public receptionist.
+    const agent = String(form.get("agent") ?? "").trim();
 
     if (!slug) return NextResponse.json({ ok: false, reason: "missing_slug" }, { status: 400 });
     if (!(file instanceof File)) {
@@ -56,6 +60,7 @@ export async function POST(req: NextRequest) {
       p_payload: {
         filename: file.name, mime: file.type, bytes: file.size,
         pages: result.pages ?? null, chunks: result.chunks,
+        agent_slug: agent || null,
       },
     });
     if (error) throw new Error(error.message);
