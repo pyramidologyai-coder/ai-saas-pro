@@ -266,7 +266,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await askModel({
-      system: `${employee.compiled_prompt}\n\nToday is ${today}.${briefing}${colleagues}`,
+      system: `${employee.compiled_prompt}\n\nToday is ${today}.${briefing}${colleagues}${DIALECT}`,
       messages: [...turns, { role: "user", content: message }],
     });
     const latencyMs = Date.now() - started;
@@ -603,3 +603,18 @@ function extractEmail(text: string): string | null {
   const m = text?.match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
   return m ? m[0] : null;
 }
+
+/**
+ * Which Arabic, and which Malay. "Reply in the customer's language" left the
+ * model answering every Arabic speaker in formal Modern Standard Arabic, which
+ * reads like a government letter to someone who wrote in Gulf or Egyptian
+ * dialect. Mirroring the variety the customer writes in is what a person at
+ * the counter would do. Added here, at runtime, rather than to each sector
+ * template, so every agent has it from the next message without a rebuild.
+ */
+const DIALECT =
+  "\n\nLANGUAGE. Answer in the language and the variety the customer writes in. " +
+  "If they write Arabic in a dialect (Gulf, Egyptian, Levantine, Iraqi, Maghrebi), " +
+  "reply in that same dialect, plainly; if they write formal Arabic, or you cannot " +
+  "tell, use simple Modern Standard Arabic. If they mix Malay and English, mix the " +
+  "same way. Prices, times, dates and names stay exact in every language.";

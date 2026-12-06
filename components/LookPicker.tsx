@@ -10,12 +10,23 @@
  */
 import { useRef, useState } from "react";
 import { AgentFace } from "@/components/AgentFace";
-import { PORTRAITS, photoToDataUrl, type Figure, type Look, type LookStyle, type Trade } from "@/lib/looks";
+import { PORTRAITS, photoToDataUrl, type Cover, type Figure, type Look, type LookStyle, type Trade } from "@/lib/looks";
 
 const TABS: { id: LookStyle; label: string; note: string }[] = [
   { id: "simple", label: "Simple", note: "A drawn figure in your colour" },
   { id: "portrait", label: "Realistic", note: "A professional portrait" },
   { id: "photo", label: "Your photo", note: "Your real front-desk person" },
+];
+
+/**
+ * The four people the simple figure can be. A covering belongs to one figure
+ * each, which is why this is a list of pairs rather than two free choices.
+ */
+const PEOPLE: { figure: Figure; cover?: Cover; label: string }[] = [
+  { figure: "man", label: "Man" },
+  { figure: "woman", label: "Woman" },
+  { figure: "man", cover: "shemagh", label: "Man, shemagh" },
+  { figure: "woman", cover: "hijab", label: "Woman, hijab" },
 ];
 
 /** What the simple figure carries, in words, for the note under the picker. */
@@ -33,7 +44,13 @@ export function LookPicker({ value, onChange, name, color, trade = "desk" }: {
   // Remembered across tabs, so trying a portrait and coming back to Simple
   // does not quietly swap the woman for the man.
   const [figure, setFigure] = useState<Figure>(value.figure ?? "man");
-  const simple = (f: Figure): Look => (f === "woman" ? { style: "simple", figure: "woman" } : { style: "simple" });
+  const [cover, setCover] = useState<Cover | undefined>(value.cover);
+  // Movement is a setting of the agent, not of one look, so it survives
+  // switching between Simple, a portrait and a photo.
+  const still = value.still ? { still: true } : {};
+  const simple = (f: Figure, c: Cover | undefined = cover): Look => ({
+    style: "simple", ...(f === "woman" ? { figure: "woman" as const } : {}), ...(c ? { cover: c } : {}), ...still,
+  });
   const [err, setErr] = useState("");
   const [photo, setPhoto] = useState<string | null>(value.style === "photo" ? value.src ?? null : null);
 
@@ -44,7 +61,7 @@ export function LookPicker({ value, onChange, name, color, trade = "desk" }: {
     try {
       const src = await photoToDataUrl(file);
       setPhoto(src);
-      onChange({ style: "photo", src });
+      onChange({ style: "photo", src, ...still });
     } catch {
       setErr("Couldn't read that image. Try another.");
     }
@@ -64,8 +81,8 @@ export function LookPicker({ value, onChange, name, color, trade = "desk" }: {
               className={`lp-tab ${on ? "on" : ""}`}
               onClick={() => {
                 if (t.id === "simple") onChange(simple(figure));
-                else if (t.id === "portrait") onChange(value.style === "portrait" ? value : { style: "portrait", src: PORTRAITS[0].key });
-                else if (photo) onChange({ style: "photo", src: photo });
+                else if (t.id === "portrait") onChange(value.style === "portrait" ? value : { style: "portrait", src: PORTRAITS[0].key, ...still });
+                else if (photo) onChange({ style: "photo", src: photo, ...still });
                 else fileRef.current?.click();
               }}>
               {t.id === "photo" && !photo
@@ -80,14 +97,17 @@ export function LookPicker({ value, onChange, name, color, trade = "desk" }: {
 
       {value.style === "simple" && (
         <div className="lp-who" role="radiogroup" aria-label="Figure">
-          {(["man", "woman"] as Figure[]).map(f => (
-            <button key={f} type="button" role="radio" aria-checked={figure === f}
-              className={figure === f ? "on" : ""}
-              onClick={() => { setFigure(f); onChange(simple(f)); }}>
-              <AgentFace look={simple(f)} name={name} color={color} size={44} radius={13} trade={trade} />
-              <span>Simple {f}</span>
-            </button>
-          ))}
+          {PEOPLE.map(p => {
+            const on = figure === p.figure && cover === p.cover;
+            return (
+              <button key={p.label} type="button" role="radio" aria-checked={on}
+                className={on ? "on" : ""}
+                onClick={() => { setFigure(p.figure); setCover(p.cover); onChange(simple(p.figure, p.cover)); }}>
+                <AgentFace look={{ ...simple(p.figure, p.cover), still: true }} name={name} color={color} size={44} radius={13} trade={trade} />
+                <span>{p.label}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -96,7 +116,7 @@ export function LookPicker({ value, onChange, name, color, trade = "desk" }: {
           {PORTRAITS.map(p => (
             <button key={p.key} type="button" aria-pressed={value.src === p.key}
               className={value.src === p.key ? "on" : ""}
-              onClick={() => onChange({ style: "portrait", src: p.key })}>
+              onClick={() => onChange({ style: "portrait", src: p.key, ...still })}>
               <img src={`/agents/${p.key}-portrait.jpg`} alt="" />
               <span>{p.note}</span>
             </button>
@@ -109,6 +129,18 @@ export function LookPicker({ value, onChange, name, color, trade = "desk" }: {
           Choose a different photo
         </button>
       )}
+
+      <label className="lp-move">
+        <input type="checkbox" checked={!value.still}
+               onChange={e => onChange(e.target.checked ? (({ still: _s, ...rest }) => rest)(value) : { ...value, still: true })} />
+        <span className="lp-sw" aria-hidden />
+        <span>
+          <b>Movement</b>
+          <small>{value.still
+            ? "Off. The figure stands still on your page."
+            : "Waves hello, reacts to the chat, and gives a small jump as customers scroll."}</small>
+        </span>
+      </label>
 
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden
              onChange={e => { pick(e.target.files?.[0]); e.target.value = ""; }} />
@@ -158,6 +190,15 @@ const CSS = `
 .lp-cast span { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 3px 6px; border-radius: 8px; background: rgba(255,255,255,.9); font-size: 11px; font-weight: 600; color: #0B0B14; }
 .lp-change { justify-self: start; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #E6E6EE; background: #fff; font: 600 13.5px inherit; font-family: inherit; cursor: pointer; }
 .lp-change:hover { border-color: #0B0B14; }
+.lp-move { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #E6E6EE; border-radius: 14px; cursor: pointer; }
+.lp-move input { position: absolute; opacity: 0; pointer-events: none; }
+.lp-sw { width: 38px; height: 22px; border-radius: 99px; background: #CFCFDB; position: relative; flex: none; transition: background .2s; }
+.lp-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .3s cubic-bezier(.34,1.35,.64,1); }
+.lp-move input:checked + .lp-sw { background: #3A2EFF; }
+.lp-move input:checked + .lp-sw::after { transform: translateX(16px); }
+.lp-move input:focus-visible + .lp-sw { outline: 2px solid #3A2EFF; outline-offset: 2px; }
+.lp-move b { display: block; font-size: 14px; font-weight: 650; }
+.lp-move small { display: block; font-size: 12.5px; color: #55556A; margin-top: 1px; }
 .lp-err { margin: 0; font-size: 14px; color: #D93A2B; }
 .lp-note { margin: 0; font-size: 13px; color: #55556A; line-height: 1.45; }
 @media (max-width: 520px) { .lp-tabs { grid-template-columns: 1fr; } .lp-tab { grid-template-columns: auto 1fr; justify-items: start; text-align: start; column-gap: 12px; } .lp-tab > :first-child { grid-row: span 2; } .lp-tab small { grid-column: 2; } .lp-cast { grid-template-columns: repeat(2, 1fr); } }

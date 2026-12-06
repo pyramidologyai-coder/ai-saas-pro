@@ -16,7 +16,19 @@
 export type LookStyle = "simple" | "portrait" | "photo";
 /** Only the simple look has one. Absent means "man", the original figure. */
 export type Figure = "man" | "woman";
-export type Look = { style: LookStyle; src?: string; figure?: Figure };
+/**
+ * Head covering for the simple figure: a shemagh with iqal for the man, a
+ * hijab for the woman. Many of the customers this is sold to, in Malaysia and
+ * the Gulf, would otherwise never see their own front desk in the figure.
+ * Each belongs to one figure, so a stray pairing is dropped on cleaning.
+ */
+export type Cover = "shemagh" | "hijab";
+/**
+ * `still` turns the movement off: no wave, no reacting, no hop on scroll. For
+ * a business that finds it too playful, and it is set per agent like the rest
+ * of the look. Reduced-motion visitors get stillness regardless.
+ */
+export type Look = { style: LookStyle; src?: string; figure?: Figure; cover?: Cover; still?: boolean };
 
 /**
  * What the simple figure carries for the trade it works in: a stethoscope at a
@@ -64,16 +76,20 @@ export const MAX_PHOTO_CHARS = 300_000;
 
 /** Accept only shapes we know how to draw. Anything else becomes the default. */
 export function cleanLook(x: unknown): Look {
-  const l = (x ?? {}) as { style?: unknown; src?: unknown; figure?: unknown };
+  const l = (x ?? {}) as { style?: unknown; src?: unknown; figure?: unknown; cover?: unknown; still?: unknown };
+  const still = l.still === true ? { still: true } : {};
   if (l.style === "portrait" && PORTRAITS.some(p => p.key === l.src)) {
-    return { style: "portrait", src: String(l.src) };
+    return { style: "portrait", src: String(l.src), ...still };
   }
   if (l.style === "photo" && typeof l.src === "string"
       && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(l.src)
       && l.src.length <= MAX_PHOTO_CHARS) {
-    return { style: "photo", src: l.src };
+    return { style: "photo", src: l.src, ...still };
   }
-  return l.figure === "woman" ? { style: "simple", figure: "woman" } : { ...DEFAULT_LOOK };
+  if (l.figure === "woman") {
+    return { style: "simple", figure: "woman", ...(l.cover === "hijab" ? { cover: "hijab" } : {}), ...still };
+  }
+  return { ...DEFAULT_LOOK, ...(l.cover === "shemagh" ? { cover: "shemagh" } : {}), ...still };
 }
 
 /** Where to load the picture from, or null for the drawn figure. */

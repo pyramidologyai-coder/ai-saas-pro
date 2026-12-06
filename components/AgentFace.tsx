@@ -38,7 +38,7 @@ export function AgentFace({ look, name, color, size = 40, tall = false, radius, 
   return (
     <span className={className} style={{ position: "relative", flex: "none", display: "inline-grid" }}>
       <LiveFigure mood="idle" name={name} color={color} width={size} height={h} radius={r}
-                  figure={look?.figure} trade={trade} />
+                  figure={look?.figure} cover={look?.cover} still={look?.still} trade={trade} />
       {live && <LiveDot size={size} />}
       <style dangerouslySetInnerHTML={{ __html: GUIDE_CSS }} />
     </span>

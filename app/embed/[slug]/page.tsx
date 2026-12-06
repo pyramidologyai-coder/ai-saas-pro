@@ -107,7 +107,8 @@ export default function Embed({ params }: { params: { slug: string } }) {
       <header className="em-head">
         {simple
           ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12}
-                        figure={cfg.look?.figure} trade={tradeFor(cfg.vertical)} />
+                        figure={cfg.look?.figure} cover={cfg.look?.cover} still={cfg.look?.still}
+                        trade={tradeFor(cfg.vertical)} />
           : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} live />}
         <div>
           <div className="em-name">{cfg.agent_name}</div>

@@ -18,14 +18,16 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import type { Figure, Trade } from "@/lib/looks";
+import type { Cover, Figure, Trade } from "@/lib/looks";
 
-export type GuidePose = "idle" | "wave" | "walk" | "crouch" | "cheer" | "hop" | "point" | "look" | "think";
+export type GuidePose = "idle" | "wave" | "walk" | "crouch" | "cheer" | "hop" | "bounce" | "point" | "look" | "think";
 
-export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = "man", trade, className, style }: {
+export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = "man", cover, trade, className, style }: {
   pose?: GuidePose; color?: string; height?: number;
   /** Long hair for the woman; the man is the original five lines. */
   figure?: Figure;
+  /** A shemagh and iqal, or a hijab, drawn as cloth framing the face. */
+  cover?: Cover;
   /** What it carries for the business's line of work. None on Automology's own pages. */
   trade?: Trade;
   className?: string; style?: React.CSSProperties;
@@ -38,23 +40,35 @@ export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = 
   // the head, scissors stay in the right hand when it waves, a stethoscope or
   // lanyard rides on the body. That way every pose works with every trade
   // without a single extra rule.
+  //
+  // A covering is the same colour as the head, so the face is given a thin
+  // white edge to stand out from the cloth around it; without it the head
+  // just becomes a bigger blob. Props drawn in the figure's colour that would
+  // vanish against the cloth (stethoscope tubes, the headset) switch to white.
+  const covered = !!cover;
+  const prop = covered ? "#fff" : "currentColor";
   return (
     <svg className={`gd ${className ?? ""}`} data-pose={pose} viewBox="0 6 120 172"
          width={Math.round(height * 120 / 172)} height={height}
          style={{ color, overflow: "visible", ...style }} aria-hidden focusable="false">
       <g className="gd-all">
         <g className="gd-head">
-          {figure === "woman" && <path fill="currentColor" d={HAIR} />}
-          <circle cx="60" cy="28" r="17" fill="currentColor" />
+          {figure === "woman" && !covered && <path fill="currentColor" d={HAIR} />}
+          {cover === "shemagh" && <path fill="currentColor" d={SHEMAGH} />}
+          {cover === "hijab" && <path fill="currentColor" d={HIJAB} />}
+          <circle cx="60" cy="28" r="17" fill="currentColor"
+                  {...(covered ? { stroke: "#fff", strokeWidth: 2.4 } : {})} />
+          {cover === "shemagh" && <g fill="none" stroke="#0B0B14" strokeWidth="3.4" strokeLinecap="round" opacity=".85">
+            <path d="M41.5 10.5Q60 3.5 78.5 10.5" /><path d="M41.5 15.5Q60 8.5 78.5 15.5" /></g>}
           {trade === "kitchen" && <g fill="currentColor"><rect x="46" y="3" width="28" height="7" rx="2" />
             <circle cx="49" cy="-2" r="7.5" /><circle cx="60" cy="-6" r="9" /><circle cx="71" cy="-2" r="7.5" /></g>}
           {trade === "support" && <g>
-            <path d={figure === "woman" ? "M35 30A25 25 0 0 1 85 30" : "M38 30A22 22 0 0 1 82 30"}
-                  fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
-            <rect x={figure === "woman" ? 31 : 34} y="24" width="8" height="14" rx="3" fill="currentColor" />
-            <rect x={figure === "woman" ? 81 : 78} y="24" width="8" height="14" rx="3" fill="currentColor" />
-            <path d="M40 38C40 46 46 49 53 49" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></g>}
-          {trade === "fitness" && <path d="M43.6 22.5Q60 17 76.4 22.5" fill="none" stroke="#fff" strokeWidth="5" />}
+            <path d={figure === "woman" || covered ? "M35 30A25 25 0 0 1 85 30" : "M38 30A22 22 0 0 1 82 30"}
+                  fill="none" stroke={prop} strokeWidth="4.5" strokeLinecap="round" />
+            <rect x={figure === "woman" || covered ? 31 : 34} y="24" width="8" height="14" rx="3" fill={prop} />
+            <rect x={figure === "woman" || covered ? 81 : 78} y="24" width="8" height="14" rx="3" fill={prop} />
+            <path d="M40 38C40 46 46 49 53 49" fill="none" stroke={prop} strokeWidth="4" strokeLinecap="round" /></g>}
+          {trade === "fitness" && !covered && <path d="M43.6 22.5Q60 17 76.4 22.5" fill="none" stroke="#fff" strokeWidth="5" />}
         </g>
         <g stroke="currentColor" strokeWidth="11" strokeLinecap="round" fill="none">
           <path d="M60 50V110" />
@@ -68,8 +82,8 @@ export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = 
           <path className="gd-lr" d="M60 110V170" />
         </g>
         {trade === "clinic" && <g>
-          <path d="M45 42C44 58 50 66 60 66C70 66 76 58 75 42" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
-          <circle cx="45" cy="41" r="3.2" fill="currentColor" /><circle cx="75" cy="41" r="3.2" fill="currentColor" />
+          <path d="M45 42C44 58 50 66 60 66C70 66 76 58 75 42" fill="none" stroke={prop} strokeWidth="4.5" strokeLinecap="round" />
+          <circle cx="45" cy="41" r="3.2" fill={prop} /><circle cx="75" cy="41" r="3.2" fill={prop} />
           <path d="M60 66V80" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
           <circle cx="60" cy="84" r="7" fill="#fff" stroke="currentColor" strokeWidth="3" /></g>}
         {trade === "desk" && <g>
@@ -79,6 +93,14 @@ export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = 
     </svg>
   );
 }
+
+/**
+ * Coverings, drawn behind the head like the hair. The shemagh falls straight
+ * from a squared crown to the shoulders, the way it does under an iqal; the
+ * hijab is rounder and closer, wrapping under the chin onto the chest.
+ */
+const SHEMAGH = "M40 27C40 10 49 4 60 4C71 4 80 10 80 27L87 62C81 64 73 60 69 53L51 53C47 60 39 64 33 62Z";
+const HIJAB = "M38 30C38 12 48 5 60 5C72 5 82 12 82 30C82 42 86 52 90 62C80 66 70 62 60 62C50 62 40 66 30 62C34 52 38 42 38 30Z";
 
 /** Shoulder-length hair, drawn behind the head so the face stays a clean circle. */
 const HAIR = "M42 30C41 13 49 7 60 7C71 7 79 13 78 30C78 40 82 50 84 58C80 60 74 58 71 52L60 46L49 52C46 58 40 60 36 58C38 50 42 40 42 30Z";
@@ -261,11 +283,16 @@ export type Mood = "idle" | "listening" | "thinking" | "replied" | "booked";
  * photo, but a receptionist that is visibly paying attention. The page owns
  * the mood; this only turns it into poses.
  */
-export function LiveFigure({ mood, name, color, width, height, radius, figure, trade, className }: {
+export function LiveFigure({ mood, name, color, width, height, radius, figure, cover, trade, still, hopOnScroll, className }: {
   mood: Mood; name: string; color: string; width: number; height: number; radius: number;
-  figure?: Figure; trade?: Trade; className?: string;
+  figure?: Figure; cover?: Cover; trade?: Trade;
+  /** The business turned movement off. Treated exactly like reduced motion. */
+  still?: boolean;
+  /** Give a small jump when the visitor scrolls down. Only for a figure that stays on screen. */
+  hopOnScroll?: boolean;
+  className?: string;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotion() || !!still;
   const [pose, setPose] = useState<GuidePose>("idle");
   const timers = useRef<number[]>([]);
   const later = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); };
@@ -302,6 +329,30 @@ export function LiveFigure({ mood, name, color, width, height, radius, figure, t
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mood, reduce]);
 
+  // A single jump as the visitor scrolls down, so the page feels inhabited.
+  // At most one every few seconds and only while it has nothing else to do:
+  // a figure bouncing through every flick of the thumb would be a distraction,
+  // and one interrupting its own "thinking" would look broken.
+  const lastY = useRef(0);
+  const lastHop = useRef(0);
+  useEffect(() => {
+    if (!hopOnScroll || reduce || mood !== "idle") return;
+    lastY.current = window.scrollY;
+    const on = () => {
+      const y = window.scrollY;
+      const down = y - lastY.current;
+      lastY.current = y;
+      const now = Date.now();
+      if (down < 6 || now - lastHop.current < 3500) return;
+      lastHop.current = now;
+      setPose("bounce");
+      later(850, () => setPose(p => (p === "bounce" ? "idle" : p)));
+    };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hopOnScroll, reduce, mood]);
+
   // In pixels from the tile's own size: a percentage padding would be taken
   // from the parent's width, which on a wide page pushed the figure off its
   // floor and stretched a 40px tile to over 100px tall.
@@ -314,7 +365,7 @@ export function LiveFigure({ mood, name, color, width, height, radius, figure, t
           style={{ width, height, borderRadius: radius, paddingBottom: floor, background: `color-mix(in oklab, ${color} 13%, #fff)` }}>
       <span className="gd-live-floor" style={{ bottom: floor - Math.max(2, Math.round(height * 0.025)),
             height: Math.max(4, Math.round(height * 0.05)), background: `color-mix(in oklab, ${color} 22%, transparent)` }} />
-      <Guide pose={pose} color={color} figure={figure} trade={trade}
+      <Guide pose={pose} color={color} figure={figure} cover={cover} trade={trade}
              height={Math.round(Math.min(height, width * 1.4) * (small ? (trade === "kitchen" ? 0.72 : 0.82) : 0.64))} />
     </span>
   );
@@ -352,6 +403,9 @@ export const GUIDE_CSS = `
 .gd[data-pose="hop"] .gd-all { animation: gdHop .8s cubic-bezier(.34,1.35,.64,1) infinite; }
 .gd[data-pose="hop"] .gd-al { transform: rotate(128deg); }
 .gd[data-pose="hop"] .gd-ar { transform: rotate(-128deg); }
+.gd[data-pose="bounce"] .gd-all { animation: gdHop .8s cubic-bezier(.34,1.35,.64,1) 1; }
+.gd[data-pose="bounce"] .gd-al { transform: rotate(118deg); }
+.gd[data-pose="bounce"] .gd-ar { transform: rotate(-118deg); }
 .gd[data-pose="walk"] .gd-all { animation: gdBob .55s ease-in-out infinite; }
 .gd[data-pose="walk"] .gd-ll { animation: gdStep .55s ease-in-out infinite alternate; }
 .gd[data-pose="walk"] .gd-lr { animation: gdStep .55s ease-in-out infinite alternate-reverse; }

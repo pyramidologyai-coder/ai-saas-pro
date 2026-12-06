@@ -58,6 +58,16 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   const [session, setSession] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  // On a phone the conversation is a full-screen sheet, opened from a bar that
+  // stays at the bottom of the screen. Scrolling past a chat card to find it,
+  // then typing into a box squeezed under the price list, was the weakest
+  // part of the page on the device most customers use.
+  const [phone, setPhone] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  // Whether the chat card is on screen; on a computer the bar only appears
+  // once it has scrolled away.
+  const [stageSeen, setStageSeen] = useState(true);
 
   const t = COPY[lang];
   const rtl = isRtl(lang);
@@ -86,8 +96,70 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   }, [slug]);
 
   useEffect(() => {
-    if (chatOpen) endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [messages, busy, chatOpen]);
+    if (chatOpen || sheet) endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [messages, busy, chatOpen, sheet]);
+
+  useEffect(() => {
+    const m = window.matchMedia("(max-width: 900px)");
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setStageSeen(e.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [cfg]);
+
+  // The sheet is a history entry, so the phone's Back button closes it rather
+  // than leaving the page, which is what people press to get out of a chat.
+  useEffect(() => {
+    const on = () => setSheet(false);
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, []);
+
+  // While the sheet is open the page behind it must not scroll, and the sheet
+  // follows the visible viewport so the keyboard never covers the input.
+  useEffect(() => {
+    if (!sheet) return;
+    const body = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const vv = window.visualViewport;
+    const root = document.documentElement;
+    const fit = () => {
+      if (!vv) return;
+      root.style.setProperty("--vvh", `${vv.height}px`);
+      root.style.setProperty("--vvt", `${vv.offsetTop}px`);
+    };
+    fit();
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+    return () => {
+      document.body.style.overflow = body;
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      root.style.removeProperty("--vvh");
+      root.style.removeProperty("--vvt");
+    };
+  }, [sheet]);
+
+  function openChat() {
+    if (phone) {
+      if (!sheet) { history.pushState({ rxSheet: 1 }, ""); setSheet(true); }
+      return;
+    }
+    // On a computer the chat is already on the page: bring it back and type.
+    stageRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 450);
+  }
+  function closeChat() {
+    if (history.state?.rxSheet) history.back(); else setSheet(false);
+  }
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -207,7 +279,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
             <h1 className="rx-h1">{t.askUs}</h1>
             <p className="rx-lede">{fill(t.chatWith, { name: cfg.agent_name })} — {t.poweredNote}</p>
             <div className="rx-cta">
-              <button className="rx-btn" onClick={() => inputRef.current?.focus()}>
+              <button className="rx-btn" onClick={openChat}>
                 {fill(t.chatWith, { name: cfg.agent_name })}
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </button>
@@ -215,33 +287,39 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
             {cfg.suggestions.length > 0 && (
               <div className="rx-chips">
                 {cfg.suggestions.slice(0, 3).map(q => (
-                  <button key={q} className="rx-chip" onClick={() => send(q)}>{q}</button>
+                  <button key={q} className="rx-chip" onClick={() => { if (phone) openChat(); send(q); }}>{q}</button>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="rx-stage">
+          <div className="rx-stage" ref={stageRef}>
           {/* The receptionist herself, beside the conversation she is having. */}
           <figure className="rx-face">
             {simple
               ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={150} height={188} radius={20}
-                            figure={cfg.look?.figure} trade={tradeFor(cfg.vertical)} />
+                            figure={cfg.look?.figure} cover={cfg.look?.cover} still={cfg.look?.still}
+                            trade={tradeFor(cfg.vertical)} />
               : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={176} tall radius={22} />}
             <figcaption>
               <i className={busy ? "busy" : ""} />{busy ? "Typing…" : cfg.agent_name}
             </figcaption>
           </figure>
-          <div className="rx-chat">
+          <div className={`rx-chat ${sheet ? "sheet" : ""}`} role={sheet ? "dialog" : undefined}
+               aria-modal={sheet || undefined} aria-label={sheet ? cfg.agent_name : undefined}>
             <div className="rx-chat-top">
               {simple
                 ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12}
-                              figure={cfg.look?.figure} trade={tradeFor(cfg.vertical)} />
+                              figure={cfg.look?.figure} cover={cfg.look?.cover} still={cfg.look?.still}
+                              trade={tradeFor(cfg.vertical)} />
                 : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} />}
               <div>
                 <div className="rx-who">{cfg.agent_name}</div>
-                <div className="rx-csub"><span className="rx-dot on" /> {t.poweredNote}</div>
+                <div className="rx-csub"><span className="rx-dot on" /> {busy ? "…" : t.poweredNote}</div>
               </div>
+              <button className="rx-x" onClick={closeChat} aria-label={t.close}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
+              </button>
             </div>
             <div className="rx-log">
               {messages.map((m, i) => (
@@ -249,6 +327,15 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
                   <div className={`rx-b ${m.role === "user" ? "u" : "a"}`}>{m.text}</div>
                 </div>
               ))}
+              {/* Until the customer has said anything, the common questions sit
+                  right under the greeting: one tap, no typing. */}
+              {messages.length === 1 && !busy && cfg.suggestions.length > 0 && (
+                <div className="rx-qs">
+                  {cfg.suggestions.slice(0, 3).map(q => (
+                    <button key={q} onClick={() => send(q)}>{q}</button>
+                  ))}
+                </div>
+              )}
               {busy && <div className="rx-row a"><div className="rx-b a rx-typing"><i /><i /><i /></div></div>}
               <div ref={endRef} />
             </div>
@@ -318,6 +405,27 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
           </section>
         )}
       </div>
+
+      {/* The way back into the conversation from anywhere on the page. On a
+          phone it is always there; on a computer only once the chat card has
+          scrolled away. The figure on it gives a small jump as the page is
+          scrolled down, at most every few seconds. */}
+      {((phone && !sheet) || (!phone && !stageSeen)) && (
+        <button className="rx-dock" onClick={openChat}>
+          {simple
+            ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={44} height={44} radius={14}
+                          figure={cfg.look?.figure} cover={cfg.look?.cover} still={cfg.look?.still}
+                          trade={tradeFor(cfg.vertical)} hopOnScroll />
+            : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={44} radius={14} live />}
+          <span className="rx-dock-t">
+            <b>{fill(t.chatWith, { name: cfg.agent_name })}</b>
+            <small>{t.typeMessage}</small>
+          </span>
+          <span className="rx-dock-go" aria-hidden>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          </span>
+        </button>
+      )}
 
       <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS }} />
     </div>
@@ -502,6 +610,55 @@ const CSS = `
 
 .rx :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
 
+/* quick questions inside the chat, before the first message */
+.rx-qs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; animation: rxIn .5s var(--ease) .15s both; }
+.rx-qs button {
+  font: inherit; font-size: 14px; font-weight: 550; color: var(--c); background: #fff; cursor: pointer; text-align: start;
+  border: 1.5px solid color-mix(in oklab, var(--c) 35%, #fff); border-radius: 99px; padding: 8px 14px;
+  transition: background .2s, border-color .2s, transform .3s var(--spring);
+}
+.rx-qs button:hover { background: color-mix(in oklab, var(--c) 8%, #fff); border-color: var(--c); }
+.rx-qs button:active { transform: scale(.96); }
+.rx-x { display: none; margin-inline-start: auto; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--wash); color: var(--ink); cursor: pointer; place-items: center; }
+
+/* the bar that brings the chat back */
+.rx-dock {
+  position: fixed; z-index: 50; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(440px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 8px;
+  background: rgba(255,255,255,.92); backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 0; border-radius: 22px; cursor: pointer; font: inherit; color: var(--ink); text-align: start;
+  box-shadow: 0 0 0 1px rgba(11,11,20,.08), 0 18px 40px -16px rgba(11,11,20,.45);
+  animation: rxDock .6s var(--spring) both;
+}
+.rx-dock:active { transform: translateX(-50%) scale(.98); }
+.rx-dock-t { display: grid; min-width: 0; flex: 1; }
+.rx-dock-t b { font-size: 15.5px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rx-dock-t small { font-size: 13px; color: var(--ink-3); }
+.rx-dock-go { width: 44px; height: 44px; flex: none; border-radius: 15px; background: var(--c); color: #fff; display: grid; place-items: center; }
+[dir="rtl"] .rx-dock-go svg { transform: scaleX(-1); }
+@keyframes rxDock { from { opacity: 0; transform: translate(-50%, 24px); } to { opacity: 1; transform: translateX(-50%); } }
+
+/* phones: the chat is a full-screen sheet rather than a card on the page */
+@media (max-width: 900px) {
+  .rx-stage { padding: 0; border: 0; background: none; display: block; }
+  .rx-chat:not(.sheet) { display: none; }
+  .rx-chat.sheet {
+    position: fixed; left: 0; right: 0; top: var(--vvt, 0); z-index: 60; max-width: none;
+    height: var(--vvh, 100dvh); border-radius: 0; box-shadow: none; animation: rxSheet .42s var(--ease) both;
+  }
+  .rx-chat.sheet .rx-chat-top { padding: 12px 12px 12px 14px; padding-top: calc(12px + env(safe-area-inset-top)); }
+  .rx-chat.sheet .rx-x { display: grid; }
+  .rx-chat.sheet .rx-log { padding: 16px 14px; }
+  .rx-chat.sheet .rx-b { font-size: 16px; }
+  .rx-chat.sheet .rx-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  /* 16px or iOS zooms the whole page in when the box is tapped. */
+  .rx-foot input { font-size: 16px; height: 48px; border-radius: 16px; }
+  .rx-go { width: 48px; height: 48px; border-radius: 16px; background: var(--c); }
+  /* Room at the bottom so the bar never covers the last line of the page. */
+  .rx-shell { padding-bottom: 92px; }
+}
+@keyframes rxSheet { from { transform: translateY(100%); } to { transform: none; } }
+
 /* calm theme, for a realistic or uploaded face */
 .rx[data-look="face"] { --serif: "Instrument Serif", Georgia, "Times New Roman", serif; }
 .rx[data-look="face"] .rx-word { font-family: var(--serif); font-weight: 400; font-size: 23px; letter-spacing: -.01em; }
@@ -516,6 +673,8 @@ const CSS = `
 .rx[data-look="face"] .rx-face { border-radius: 22px; box-shadow: 0 30px 50px -28px rgba(11,11,20,.5); }
 .rx[data-look="face"] .rx-who { font-family: var(--serif); font-weight: 400; font-size: 19px; letter-spacing: 0; }
 .rx[data-look="face"] .rx-b { animation-name: rxFade; }
+.rx[data-look="face"] .rx-dock-t b { font-family: var(--serif); font-weight: 400; font-size: 19px; letter-spacing: 0; }
+.rx[data-look="face"] .rx-dock-go, .rx[data-look="face"] .rx-dock { border-radius: 99px; }
 .rx[data-look="face"] .rx-item-n { font-weight: 550; }
 .rx[data-look="face"] .rx-item-p { font-weight: 550; }
 @keyframes rxFade { from { opacity: 0; } to { opacity: 1; } }
