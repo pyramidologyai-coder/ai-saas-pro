@@ -45,6 +45,19 @@ const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export default function PublicPage({ params }: { params: { slug: string } }) {
   const slug = params.slug;
 
+  // A ?agent= in the link reaches a specific public agent — a business with
+  // more than one receptionist hands out a direct link to each. Read once on
+  // mount; the chat route refuses an internal slug, so a tampered link can only
+  // ever reach a public agent, never a staff-only one.
+  const [agentParam] = useState<string | null>(() => {
+    try { return typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("agent") : null; }
+    catch { return null; }
+  });
+  // The link names who you START with. We send it only on the first turn; after
+  // that the conversation owns the agent, so a handover to a colleague sticks
+  // instead of being overridden back to the one named in the URL.
+  const pinnedAgent = useRef<string | null>(agentParam);
   const [cfg, setCfg] = useState<Config | null>(null);
   const [lang, setLang] = useState<LangCode>("en");
   const [langOpen, setLangOpen] = useState(false);
@@ -94,14 +107,16 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/widget-config?slug=${encodeURIComponent(slug)}`)
+    const q = `slug=${encodeURIComponent(slug)}`
+      + (agentParam ? `&agent=${encodeURIComponent(agentParam)}` : "");
+    fetch(`/api/widget-config?${q}`)
       .then(r => (r.ok ? r.json() : Promise.reject()))
       .then((c: Config) => {
         if (live) { setCfg(c); setMessages([{ role: "agent", text: c.greeting }]); }
       })
       .catch(() => { if (live) setCfg(null); });
     return () => { live = false; };
-  }, [slug]);
+  }, [slug, agentParam]);
 
   useEffect(() => {
     const key = `automology-session-${slug}`;
@@ -234,9 +249,12 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, session, message: clean }),
+        // Only the first turn names the agent (see pinnedAgent above).
+        body: JSON.stringify({ slug, session, message: clean, agent: pinnedAgent.current ?? undefined }),
       });
       const d = await res.json();
+      // Spent the pin: the conversation owns the agent from here on.
+      pinnedAgent.current = null;
       setMessages(m => [...m, { role: "agent", text: d.reply ?? fallbackText(d.error) }]);
       if (soundRef.current && d.reply) speakRef.current(d.reply);
       window.clearTimeout(flashTimer.current);
@@ -245,7 +263,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
     } catch {
       setMessages(m => [...m, { role: "agent", text: fallbackText() }]);
     } finally { setBusy(false); sending.current = false; }
-  }, [busy, session, slug]);
+  }, [busy, session, slug, agentParam]);
 
   if (!cfg) return (
     <div className="rx-loading" role="status" aria-label="Loading">
