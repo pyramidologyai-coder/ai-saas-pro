@@ -77,6 +77,13 @@ with Tarek.
   and the process, never a person's record or figure). Owner left untouched —
   no `{{SERVICES}}` slot and its `[[DO]]` actions are load-bearing. HR agents
   re-seeded; smoke 9/9. This closes out the "make it amazing" preset work.
+- ✅ **Booking-intent fix (0055):** "book a meeting" to the clinic agent got a
+  bare "how can I help?" instead of the booking flow. Each customer-facing
+  template now has a "recognising a booking request" clause mapping everyday
+  words (meeting, slot, come in, see someone, table) to the booking flow, asking
+  one clarifying line first. Verified live on the Damai demo — Nadia now asks
+  "did you mean an appointment?"; emergency safety (chest pain → 999 only) still
+  holds after the clinic-template edit.
 
 **Bug — login sometimes fails (S)**
 - Candidate cause: `/api/login` swallows a *transient* `resolve_key` DB error
