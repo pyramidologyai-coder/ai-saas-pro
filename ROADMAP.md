@@ -26,6 +26,26 @@ with Tarek.
   `audience=internal`; owner-only powers (live figures, `[[DO]]` booking action)
   stay gated on `sector_id=owner`; whole route is owner/manager only. (commit
   5c8d904) Test agent "Hana" (HR) seeded on damai-clinic for the live test.
+- ✅ **Customer page + looks** (verified on the preview, 6 Dec):
+  - Simple figure dressed for the trade; four people: man, woman, man in
+    shemagh + iqal, woman in hijab. **Movement** on/off per agent in "Change
+    look" (`look.still`). Dashboard picker itself not seen live (needs login).
+  - The look sets the page atmosphere: Simple = bold; portrait/photo = calm
+    serif theme.
+  - **Phone chat**: bar fixed at the bottom → full-screen chat sheet that
+    opens on the receptionist, one-tap questions, Back closes it, no iOS zoom,
+    keyboard-safe. Figure hops once on scroll-down (max every 3.5s).
+  - **Bug fixed (0050)**: public page could show an *internal* agent's name
+    (Damai showed "Hana"); `get_widget_config` now picks public + primary.
+  - **Arabic dialects**: runtime rule in `/api/chat` mirrors the customer's
+    dialect, with marker words for Gulf, Egyptian, Levantine, Iraqi. Tested:
+    Egyptian, Gulf, Iraqi all answered in dialect; MSA stays formal.
+- ✅ **Voice, free (browser)** on `/demo` and `/embed`: mic replaces Send when
+  the box is empty; speaker switch reads replies aloud (off by default).
+  Robotic voices are never used: no natural voice = no speaker. Prices/times
+  spoken naturally ("80 ringgit", "6 pm", "6 petang"). Embed iframe now has
+  `allow="microphone"`. **Not verified: speaking into the mic on a real phone**
+  (test browser has no mic) and how voices sound on real phones.
 
 **In progress — agent presets + built-in KB (the "make it amazing" work) (L)**
 - Tarek: the preset rules are too basic; every sector agent should be genuinely
@@ -50,7 +70,9 @@ with Tarek.
   Google "Access blocked"?).
 
 **Requested — answers + build (M–L)**
-- **Voice in the assistant**: voice-in/voice-out, multi-language dialogue.
+- **Voice in the assistant**: customer chat is done (above). Left: the staff
+  console, and a paid natural cloud voice as an option (sits with the avatar
+  add-on). Original note: voice-in/voice-out, multi-language dialogue.
   What it needs: browser Web Speech API (free, quickest — speech-to-text in, and
   text-to-speech out) for the website/dashboard; for phone/WhatsApp voice, a
   telephony + STT/TTS provider (later). Scope as: add mic + speaker to the chat
@@ -69,7 +91,16 @@ with Tarek.
   their role should see). Natural sequel to the console. (M)
 - **Offers/discounts** on plans + **profile approval** queue. (M)
 - **Avatar as paid extra** (Design owns the plans display; one free generation
-  per business; amount not set — no figure anywhere yet).
+  per business; amount not set — no figure anywhere yet). Recommended: a few
+  short looping clips generated once per avatar (Google video model, roughly
+  $1–3 per avatar from secondary sources; confirm on Google's price page), not
+  per-minute live lip-sync. **Blocked on Tarek: the one-time fee amount.**
+- **Reply speed**: a phone reply took ~15s in testing (model time). The
+  biggest thing between the phone chat and "wow". Investigate next.
+- **Figure builder** ("create your own"): pick hair, clothing, colours. Later.
+- `demo-dental-kl` has an **empty price list**; its "How much is a
+  consultation?" suggestion triggers a staff escalation. Add services before
+  showing it to anyone.
 
 **Keys Tarek is providing (expected ~7 Dec)**
 - 🔑 Stripe (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) · Meta WhatsApp
