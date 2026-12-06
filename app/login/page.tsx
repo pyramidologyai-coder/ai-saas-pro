@@ -2,12 +2,11 @@
 
 import { useState, Suspense } from "react";
 import { Logo } from "@/components/Logo";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase";
 
 function LoginForm() {
   const params = useSearchParams();
-  const router = useRouter();
   const setup = params.get("setup") === "1";
   const next = params.get("next") ?? "";
 
@@ -72,8 +71,14 @@ function LoginForm() {
       const r = await res.json();
       if (r.ok) {
         const dest = next && next.startsWith("/dashboard") ? next : (r.next ?? "/dashboard");
-        router.push(dest);
-        router.refresh();
+        // A hard navigation, not router.push. The login response has just set
+        // the session cookie, but the App Router may have prefetched this
+        // destination *before* the cookie existed — and a client-side push can
+        // replay that cached result, which was the unauthenticated redirect.
+        // That is the "bounced to the login page the first time, worked the
+        // second" bug. A full browser navigation makes a fresh request that
+        // carries the new cookie and skips the router cache entirely.
+        window.location.assign(dest);
       } else if (r.reason === "not_configured") {
         setError("No password is set on this deployment yet.");
       } else {
