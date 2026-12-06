@@ -47,19 +47,31 @@ with Tarek.
   `allow="microphone"`. **Not verified: speaking into the mic on a real phone**
   (test browser has no mic) and how voices sound on real phones.
 
-**In progress — agent presets + built-in KB (the "make it amazing" work) (L)**
+**Agent presets + built-in KB (the "make it amazing" work) (L)**
 - Tarek: the preset rules are too basic; every sector agent should be genuinely
   deep and sector-specific, with a strong **built-in KB** ("our own KB, many
   rules, by sector and business"). An uploaded **employee handbook** must feed
   the KB; businesses can also add their own KB entries.
-- **Bug found (foundational):** *no* sector template contains the
-  `{{KNOWLEDGE}}` placeholder, so typed notes and uploaded handbooks are stored
-  but **never reach any agent** — the KB feature is dead. Also `rebuild_prompt`
-  only recompiles the **primary** agent, so internal agents never pick up
-  template/knowledge changes. Fixing both is step one.
-- Then: rewrite each of the 10 sector templates to the depth of the clinic one
-  (persona, a sector-specific expertise/safety boundary, rich handover
-  triggers), plus a per-sector **default playbook** of common situations.
+- ✅ **Foundational KB bug fixed (0051):** no sector template carried the
+  `{{KNOWLEDGE}}` placeholder, so typed notes and uploaded handbooks were stored
+  but never reached any agent — the KB feature was dead. 0051 adds `{{KNOWLEDGE}}`
+  to every template (and every live agent), scopes knowledge per agent
+  (`agent_slug is null or = slug`), stamps uploads with their agent, and makes
+  `rebuild_prompt` recompile **all** active agents, not just the primary.
+- ✅ **Audience regression fixed (0052):** a side effect of 0051 handed internal
+  agents (HR etc.) the customer price list. The one compiler (`rebuild_agent`)
+  now fills `{{SERVICES}}` for public agents only. Verified live: HR agent has
+  the handbook, not the medical prices; public receptionist has the prices.
+- ✅ **Public sector rules rewritten (0053):** salon, restaurant, fitness,
+  support and general templates brought up to the depth of the clinic one —
+  persona, a sector-specific expertise/safety boundary (no skin/scalp advice;
+  no injury/diet advice; allergen caution in the kitchen; no made-up policy in
+  support), rich handover triggers, and a per-sector playbook of the situations
+  that actually come up. Existing agents of those sectors re-seeded and
+  recompiled; smoke 9/9. Clinic left untouched (verified-live medical safety).
+- **Remaining: the internal templates (hr, payroll, finance, owner) — next.**
+  Rewrite to the same depth, dropping `{{SERVICES}}` and leaning on
+  `{{KNOWLEDGE}}`, so a staff-facing agent is as deep as a customer-facing one.
 
 **Bug — login sometimes fails (S)**
 - Candidate cause: `/api/login` swallows a *transient* `resolve_key` DB error
