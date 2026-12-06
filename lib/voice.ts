@@ -10,6 +10,16 @@
  *
  * Off by default for reading aloud. A page that starts talking on its own in
  * a clinic waiting room is a page people close.
+ *
+ * It must sound like a person at a desk, not a machine. Every device carries
+ * a few old robotic voices beside its good ones (Windows' David and Zira,
+ * eSpeak on some Androids, the Mac's novelty voices), and a browser left to
+ * choose often takes one of them. So voices are ranked and the robotic ones
+ * are never used. Where a phone has nothing better for a language the reply
+ * is not read out at all: silence is better than a voice that makes the
+ * business sound like a call-centre robot. Prices and times are rewritten the
+ * way a receptionist says them, sentences are spoken one at a time so there
+ * is a breath between them, and the pace is a touch slower than the default.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -40,19 +50,73 @@ export function replyLang(text: string, page: LangCode): string {
   return tagFor(page === "ar" || page === "zh" ? "en" : page);
 }
 
-/** What not to read out: links, and the asterisks and hashes of formatting. */
-function speakable(text: string) {
-  return text.replace(/https?:\/\/\S+/g, "").replace(/[*_#`>]/g, "").replace(/\s+/g, " ").trim();
+/** "18:00" said the way a person says it: "6 pm", or "6 petang" in Malay. */
+function clock(h: number, m: string, ms: boolean) {
+  const twelve = h % 12 === 0 ? 12 : h % 12;
+  const t = m === "00" ? String(twelve) : `${twelve}:${m}`;
+  if (!ms) return `${t} ${h < 12 ? "am" : "pm"}`;
+  const part = h < 12 ? "pagi" : h < 14 ? "tengah hari" : h < 19 ? "petang" : "malam";
+  return `${t} ${part}`;
 }
 
+/**
+ * The text as a person would read it out. Links, formatting marks, brackets
+ * and emoji go, because spoken they are exactly what makes a voice sound like
+ * a machine. In English and Malay, "MYR 80.00" or "RM 80" becomes
+ * "80 ringgit" and 24-hour times become "9 am" or "6 petang". Arabic and
+ * Chinese are left as written: their voices already read numbers naturally,
+ * and an English word dropped into them would sound worse.
+ */
+function speakable(text: string, lang: string) {
+  let s = text
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[*_#`>]/g, "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "");
+  const l = lang.slice(0, 2).toLowerCase();
+  if (l === "en" || l === "ms") {
+    const ms = l === "ms";
+    s = s
+      .replace(/\b(?:MYR|RM)\s?(\d[\d,]*)(?:\.00)?\b/g, "$1 ringgit")
+      .replace(/\b(\d+)\s?mins?\b/gi, ms ? "$1 minit" : "$1 minutes")
+      // A time already followed by am or pm only loses its ":00".
+      .replace(/\b(\d{1,2}):00(?=\s?(?:am|pm|a\.m\.|p\.m\.)\b)/gi, (_x, h) => String(Number(h)))
+      .replace(/\b(\d{1,2}):(\d{2})\b(?!\s?(?:am|pm|a\.m\.|p\.m\.))/gi,
+               (_x, h, m) => clock(Number(h), m, ms));
+  }
+  return s
+    .replace(/\s*[()[\]]\s*/g, ", ")
+    .replace(/,\s*([.!?])/g, "$1")
+    .replace(/,\s*,/g, ",")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Voices that sound like a machine. Never used, whatever the language. */
+const ROBOTIC = /\b(espeak|david|zira|mark|hazel|george|susan|heera|ravi|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|compact)\b/i;
+/** Voices that announce themselves as the platform's best. */
+const HUMAN = /natural|neural|premium|enhanced|siri|wavenet|journey|studio/i;
+
+function score(v: SpeechSynthesisVoice) {
+  if (HUMAN.test(v.name)) return 3;
+  if (ROBOTIC.test(v.name)) return -1;
+  // Google's voices on Chrome and Android are streamed and sound natural.
+  if (/google/i.test(v.name)) return 2;
+  return 1;
+}
+
+/** The most human voice this device has for the language, or none. */
 function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
-  const all = window.speechSynthesis.getVoices();
+  const all = window.speechSynthesis.getVoices().filter(v => score(v) > 0);
   const l = lang.toLowerCase();
   const pre = l.split("-")[0];
   const same = all.filter(v => v.lang.toLowerCase().replace("_", "-") === l);
   const near = same.length ? same : all.filter(v => v.lang.toLowerCase().startsWith(pre));
-  // The better voices on each platform announce themselves in the name.
-  return near.find(v => /natural|neural|premium|enhanced|google/i.test(v.name)) ?? near[0];
+  return near.sort((a, b) => score(b) - score(a))[0];
+}
+
+/** One sentence at a time, so each is followed by a natural pause. */
+function sentences(text: string) {
+  return text.split(/(?<=[.!?؟。])\s+/).map(x => x.trim()).filter(Boolean);
 }
 
 export function useVoice(page: LangCode) {
@@ -68,12 +132,19 @@ export function useVoice(page: LangCode) {
   useEffect(() => {
     setCanListen(!!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition));
     const synth = "speechSynthesis" in window;
-    setCanSpeak(synth);
-    // Voices load after the page on Chrome; asking once makes them arrive.
-    if (synth) window.speechSynthesis.getVoices();
+    // Only offer reading aloud when the device has at least one voice that
+    // does not sound robotic. Voices arrive after the page on Chrome.
+    const check = () => setCanSpeak(window.speechSynthesis.getVoices().some(v => score(v) > 0));
+    if (synth) {
+      check();
+      window.speechSynthesis.addEventListener?.("voiceschanged", check);
+    }
     return () => {
       try { rec.current?.abort(); } catch { /* already stopped */ }
-      if (synth) window.speechSynthesis.cancel();
+      if (synth) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.removeEventListener?.("voiceschanged", check);
+      }
     };
   }, []);
 
@@ -122,17 +193,25 @@ export function useVoice(page: LangCode) {
 
   const speak = useCallback((text: string) => {
     if (!("speechSynthesis" in window)) return;
-    const clean = speakable(text);
+    const lang = replyLang(text, page);
+    const clean = speakable(text, lang);
     if (!clean) return;
-    const u = new SpeechSynthesisUtterance(clean);
-    u.lang = replyLang(clean, page);
-    const v = pickVoice(u.lang);
-    if (v) u.voice = v;
-    u.onstart = () => setSpeaking(true);
-    u.onend = () => setSpeaking(false);
-    u.onerror = () => setSpeaking(false);
+    const v = pickVoice(lang);
+    // No human-sounding voice for this language on this phone: stay quiet.
+    if (!v) return;
     window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+    const parts = sentences(clean);
+    parts.forEach((part, i) => {
+      const u = new SpeechSynthesisUtterance(part);
+      u.lang = lang;
+      u.voice = v;
+      u.rate = 0.95;
+      u.pitch = 1;
+      if (i === 0) u.onstart = () => setSpeaking(true);
+      if (i === parts.length - 1) u.onend = () => setSpeaking(false);
+      u.onerror = () => setSpeaking(false);
+      window.speechSynthesis.speak(u);
+    });
   }, [page]);
 
   const hush = useCallback(() => {
