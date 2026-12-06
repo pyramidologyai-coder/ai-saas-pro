@@ -60,6 +60,9 @@ export function useVoice(page: LangCode) {
   const [canSpeak, setCanSpeak] = useState(false);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  // The browser or the customer refused the microphone. Without saying so the
+  // button would just do nothing when pressed, which reads as broken.
+  const [blocked, setBlocked] = useState(false);
   const rec = useRef<any>(null);
 
   useEffect(() => {
@@ -107,8 +110,12 @@ export function useVoice(page: LangCode) {
       setListening(false);
       if (heard.trim()) onText(heard, true);
     };
-    r.onerror = () => { heard = ""; };
+    r.onerror = (e: any) => {
+      heard = "";
+      if (e?.error === "not-allowed" || e?.error === "service-not-allowed") setBlocked(true);
+    };
     rec.current = r;
+    setBlocked(false);
     setListening(true);
     try { r.start(); } catch { rec.current = null; setListening(false); }
   }, [page]);
@@ -144,5 +151,5 @@ export function useVoice(page: LangCode) {
     window.speechSynthesis.speak(u);
   }, []);
 
-  return { canListen, canSpeak, listening, speaking, listen, speak, hush, unlock };
+  return { canListen, canSpeak, listening, speaking, blocked, listen, speak, hush, unlock };
 }

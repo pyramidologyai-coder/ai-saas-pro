@@ -398,7 +398,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
               <input ref={inputRef} value={input} disabled={busy}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-                placeholder={voice.listening ? t.listening : t.typeMessage} aria-label={t.typeMessage} />
+                placeholder={voice.listening ? t.listening : voice.blocked ? t.micBlocked : t.typeMessage} aria-label={t.typeMessage} />
               {/* With nothing typed, the button is a microphone, as in the
                   messaging apps customers already use. */}
               {voice.canListen && !input.trim() && !busy

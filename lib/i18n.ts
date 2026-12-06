@@ -42,6 +42,7 @@ export type Copy = {
   listening: string;
   soundOn: string;           // "Read replies aloud"
   soundOff: string;
+  micBlocked: string;        // when the browser refuses the microphone
 };
 
 export const COPY: Record<LangCode, Copy> = {
@@ -71,6 +72,7 @@ export const COPY: Record<LangCode, Copy> = {
     listening: "Listening…",
     soundOn: "Read replies aloud",
     soundOff: "Sound off",
+    micBlocked: "Microphone not allowed. Type instead.",
   },
   ms: {
     askUs: "Tanya kami apa sahaja",
@@ -98,6 +100,7 @@ export const COPY: Record<LangCode, Copy> = {
     listening: "Sedang mendengar…",
     soundOn: "Bacakan jawapan",
     soundOff: "Bunyi dimatikan",
+    micBlocked: "Mikrofon tidak dibenarkan. Sila taip.",
   },
   ar: {
     askUs: "اسألنا عن أي شيء",
@@ -125,6 +128,7 @@ export const COPY: Record<LangCode, Copy> = {
     listening: "أستمع إليك…",
     soundOn: "قراءة الردود بصوت",
     soundOff: "الصوت متوقف",
+    micBlocked: "الميكروفون غير مسموح. اكتب رسالتك.",
   },
   zh: {
     askUs: "有任何问题都可以问",
@@ -152,6 +156,7 @@ export const COPY: Record<LangCode, Copy> = {
     listening: "正在聆听…",
     soundOn: "朗读回复",
     soundOff: "声音已关闭",
+    micBlocked: "麦克风未获允许，请输入文字。",
   },
 };
 
