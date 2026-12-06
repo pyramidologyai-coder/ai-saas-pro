@@ -322,6 +322,20 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
               </button>
             </div>
             <div className="rx-log">
+              {/* On a phone the sheet opens on a mostly empty screen, so the
+                  receptionist greets the customer in person first. Hidden
+                  once the conversation starts, and on the desktop card. */}
+              {messages.length === 1 && (
+                <div className="rx-hello" aria-hidden>
+                  {simple
+                    ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={112} height={136} radius={28}
+                                  figure={cfg.look?.figure} cover={cfg.look?.cover} still={cfg.look?.still}
+                                  trade={tradeFor(cfg.vertical)} />
+                    : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={112} tall radius={28} />}
+                  <b>{cfg.agent_name}</b>
+                  <span>{cfg.business_name}</span>
+                </div>
+              )}
               {messages.map((m, i) => (
                 <div key={i} className={`rx-row ${m.role === "user" ? "u" : "a"}`}>
                   <div className={`rx-b ${m.role === "user" ? "u" : "a"}`}>{m.text}</div>
@@ -619,6 +633,7 @@ const CSS = `
 }
 .rx-qs button:hover { background: color-mix(in oklab, var(--c) 8%, #fff); border-color: var(--c); }
 .rx-qs button:active { transform: scale(.96); }
+.rx-hello { display: none; }
 .rx-x { display: none; margin-inline-start: auto; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--wash); color: var(--ink); cursor: pointer; place-items: center; }
 
 /* the bar that brings the chat back */
@@ -648,6 +663,11 @@ const CSS = `
   }
   .rx-chat.sheet .rx-chat-top { padding: 12px 12px 12px 14px; padding-top: calc(12px + env(safe-area-inset-top)); }
   .rx-chat.sheet .rx-x { display: grid; }
+  .rx-chat.sheet .rx-hello { display: grid; justify-items: center; gap: 2px; padding: 28px 0 22px; animation: rxIn .6s var(--ease) .1s both; }
+  .rx-chat.sheet .rx-hello > :first-child { margin-bottom: 12px; box-shadow: 0 18px 34px -20px color-mix(in oklab, var(--c) 70%, transparent); }
+  .rx-hello b { font-size: 22px; font-weight: 760; letter-spacing: -.03em; }
+  .rx-hello span { font-size: 14px; color: var(--ink-3); }
+  .rx[data-look="face"] .rx-hello b { font-family: var(--serif); font-weight: 400; font-size: 28px; letter-spacing: 0; }
   .rx-chat.sheet .rx-log { padding: 16px 14px; }
   .rx-chat.sheet .rx-b { font-size: 16px; }
   .rx-chat.sheet .rx-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }

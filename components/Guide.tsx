@@ -58,8 +58,11 @@ export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = 
           {cover === "hijab" && <path fill="currentColor" d={HIJAB} />}
           <circle cx="60" cy="28" r="17" fill="currentColor"
                   {...(covered ? { stroke: "#fff", strokeWidth: 2.4 } : {})} />
-          {cover === "shemagh" && <g fill="none" stroke="#0B0B14" strokeWidth="3.4" strokeLinecap="round" opacity=".85">
-            <path d="M41.5 10.5Q60 3.5 78.5 10.5" /><path d="M41.5 15.5Q60 8.5 78.5 15.5" /></g>}
+          {/* The iqal: black cords with a white edge, so they show on a dark
+              brand colour as well as a light one. */}
+          {cover === "shemagh" && <g fill="none" strokeLinecap="round">
+            <g stroke="#fff" strokeWidth="6"><path d={IQAL[0]} /><path d={IQAL[1]} /></g>
+            <g stroke="#0B0B14" strokeWidth="3.4"><path d={IQAL[0]} /><path d={IQAL[1]} /></g></g>}
           {trade === "kitchen" && <g fill="currentColor"><rect x="46" y="3" width="28" height="7" rx="2" />
             <circle cx="49" cy="-2" r="7.5" /><circle cx="60" cy="-6" r="9" /><circle cx="71" cy="-2" r="7.5" /></g>}
           {trade === "support" && <g>
@@ -100,6 +103,7 @@ export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = 
  * hijab is rounder and closer, wrapping under the chin onto the chest.
  */
 const SHEMAGH = "M40 27C40 10 49 4 60 4C71 4 80 10 80 27L87 62C81 64 73 60 69 53L51 53C47 60 39 64 33 62Z";
+const IQAL = ["M41.5 10.5Q60 3.5 78.5 10.5", "M41.5 15.5Q60 8.5 78.5 15.5"];
 const HIJAB = "M38 30C38 12 48 5 60 5C72 5 82 12 82 30C82 42 86 52 90 62C80 66 70 62 60 62C50 62 40 66 30 62C34 52 38 42 38 30Z";
 
 /** Shoulder-length hair, drawn behind the head so the face stays a clean circle. */
