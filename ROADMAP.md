@@ -69,9 +69,14 @@ with Tarek.
   support), rich handover triggers, and a per-sector playbook of the situations
   that actually come up. Existing agents of those sectors re-seeded and
   recompiled; smoke 9/9. Clinic left untouched (verified-live medical safety).
-- **Remaining: the internal templates (hr, payroll, finance, owner) — next.**
-  Rewrite to the same depth, dropping `{{SERVICES}}` and leaning on
-  `{{KNOWLEDGE}}`, so a staff-facing agent is as deep as a customer-facing one.
+- ✅ **Internal rules done (0054):** the staff templates were already strong
+  (each has its confidentiality line); the real defect was a dead, empty "WHAT
+  YOU KNOW" / `{{SERVICES}}` block left over after 0052 stopped giving internal
+  agents the price list. 0054 removes it and adds a per-sector **"WHAT YOU HELP
+  WITH"** playbook to HR, payroll and finance (framed the safe way — the policy
+  and the process, never a person's record or figure). Owner left untouched —
+  no `{{SERVICES}}` slot and its `[[DO]]` actions are load-bearing. HR agents
+  re-seeded; smoke 9/9. This closes out the "make it amazing" preset work.
 
 **Bug — login sometimes fails (S)**
 - Candidate cause: `/api/login` swallows a *transient* `resolve_key` DB error
