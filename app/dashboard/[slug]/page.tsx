@@ -15,10 +15,12 @@
  * each tenant's dashboard look like a different product.
  */
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { Fragment, useState, useEffect, useCallback, useRef } from "react";
 import { Assistant } from "@/components/Assistant";
 import { brand } from "@/lib/brand";
 import { AgentFace } from "@/components/AgentFace";
+import { AgentCard, AGENT_CARD_CSS } from "@/components/AgentCard";
+import { useBrandPair } from "@/lib/logoColour";
 import { LookPicker } from "@/components/LookPicker";
 import { tradeFor, type Look } from "@/lib/looks";
 
@@ -356,6 +358,8 @@ function Agents({ d, C, slug, act, busy, looks, setLooks, own, role }:
   const [saving, setSaving] = useState(false);
   const [lookMsg, setLookMsg] = useState("");
   const canEdit = role === "owner" || role === "manager";
+  // The card's two colours: the business's own, and one read from its logo.
+  const pair = useBrandPair(own, d.business?.logo_url);
 
   async function saveLook(agent: string) {
     setSaving(true); setLookMsg("");
@@ -437,35 +441,12 @@ function Agents({ d, C, slug, act, busy, looks, setLooks, own, role }:
         </div>
       )}
 
-      <div className="pf-list">
+      <div className="ac-grid">
         {(d.agents ?? []).map(a => (
-          <div key={a.slug} className="pf-row">
-            <AgentFace look={looks[a.slug]} name={a.name} color={own} size={52} radius={15} trade={tradeFor(a.sector_id)} />
-            <div className="pf-row-main">
-              <div className="pf-row-title">
-                {a.name}
-                <span className={`pf-tag ${a.audience}`}>
-                  {a.audience === "internal" ? "staff only" : "public"}
-                </span>
-                {a.is_primary && <span className="pf-tag pri">main</span>}
-              </div>
-              <div className="pf-row-sub">{a.department ?? a.sector_id}</div>
-            </div>
-            <div className="pf-row-right">
-              <div className="pf-num">{a.conversations}</div>
-              {a.audience === "public" && (
-                <a className="pf-link" style={{ color: C }}
-                   href={`/demo/${slug}?agent=${a.slug}`} target="_blank" rel="noreferrer">
-                  open ↗
-                </a>
-              )}
-              {canEdit && editing !== a.slug && (
-                <button className="pf-mini" style={{ marginTop: 6 }}
-                  onClick={() => { setEditing(a.slug); setDraft(looks[a.slug] ?? { style: "simple" }); setLookMsg(""); }}>
-                  Change look
-                </button>
-              )}
-            </div>
+          <Fragment key={a.slug}>
+            <AgentCard agent={a} biz={d.business!} pair={pair} look={looks[a.slug]}
+                       trade={tradeFor(a.sector_id)} canEdit={canEdit && editing !== a.slug}
+                       onEditLook={() => { setEditing(a.slug); setDraft(looks[a.slug] ?? { style: "simple" }); setLookMsg(""); }} />
             {editing === a.slug && (
               <div className="pf-lookedit">
                 <LookPicker value={draft} onChange={setDraft} name={a.name} color={own} trade={tradeFor(a.sector_id)} />
@@ -479,9 +460,10 @@ function Agents({ d, C, slug, act, busy, looks, setLooks, own, role }:
                 </div>
               </div>
             )}
-          </div>
+          </Fragment>
         ))}
       </div>
+      <style dangerouslySetInnerHTML={{ __html: AGENT_CARD_CSS }} />
     </>
   );
 }
