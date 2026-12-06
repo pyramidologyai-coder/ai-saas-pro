@@ -1,0 +1,250 @@
+# Automology — Build Roadmap (full)
+
+**As of 28 October 2026** · For: Tarek + partner · Pace: ~2 hours/day
+
+The complete picture: every item from the platform spec (168 items across 4
+tiers), plus a **live-reality overlay** where today's testing disagrees with
+the status docs, plus the **design workstream** running in a separate chat.
+
+---
+
+## Latest — 6 December 2026 (newest; read before the Oct plan below)
+
+Captured so nothing discussed gets lost. Items are in priority order as agreed
+with Tarek.
+
+**Done this week**
+- ✅ **Signup**: Google-aware, consent captured, Terms/Privacy pages, "email me
+  my lost key" recovery, and signing up while already registered now logs you
+  in instead of making a duplicate. (0044, 0045; committed)
+- ✅ **WhatsApp channel**: inbound webhook + owner-gated connect/list route +
+  `channel_connections`/`channel_target` (0049). Live; waiting on Meta keys to
+  actually carry traffic.
+- ✅ **Staff assistant console**: the docked dashboard assistant now fronts any
+  *internal* agent (owner insights, HR, payroll, finance) with a switcher, not
+  just the insights bot. `/api/assistant` takes an agent slug, requires
+  `audience=internal`; owner-only powers (live figures, `[[DO]]` booking action)
+  stay gated on `sector_id=owner`; whole route is owner/manager only. (commit
+  5c8d904) Test agent "Hana" (HR) seeded on damai-clinic for the live test.
+
+**In progress — agent presets + built-in KB (the "make it amazing" work) (L)**
+- Tarek: the preset rules are too basic; every sector agent should be genuinely
+  deep and sector-specific, with a strong **built-in KB** ("our own KB, many
+  rules, by sector and business"). An uploaded **employee handbook** must feed
+  the KB; businesses can also add their own KB entries.
+- **Bug found (foundational):** *no* sector template contains the
+  `{{KNOWLEDGE}}` placeholder, so typed notes and uploaded handbooks are stored
+  but **never reach any agent** — the KB feature is dead. Also `rebuild_prompt`
+  only recompiles the **primary** agent, so internal agents never pick up
+  template/knowledge changes. Fixing both is step one.
+- Then: rewrite each of the 10 sector templates to the depth of the clinic one
+  (persona, a sector-specific expertise/safety boundary, rich handover
+  triggers), plus a per-sector **default playbook** of common situations.
+
+**Bug — login sometimes fails (S)**
+- Candidate cause: `/api/login` swallows a *transient* `resolve_key` DB error
+  and returns "key doesn't match any business", so a correct key intermittently
+  reads as wrong and works on retry (`app/api/login/route.ts:58`). Fix:
+  distinguish a transient error (ask to retry) from a real no-match. Need
+  Tarek's exact symptom to be sure (wrong-key message? dashboard bounces back?
+  Google "Access blocked"?).
+
+**Requested — answers + build (M–L)**
+- **Voice in the assistant**: voice-in/voice-out, multi-language dialogue.
+  What it needs: browser Web Speech API (free, quickest — speech-to-text in, and
+  text-to-speech out) for the website/dashboard; for phone/WhatsApp voice, a
+  telephony + STT/TTS provider (later). Scope as: add mic + speaker to the chat
+  widget and the staff console first.
+- **Easy multi-channel access for customers** to reach their assistant:
+  WhatsApp (done, keys pending) → **Telegram** (easiest next: one bot token, one
+  webhook, reuse `channel_connections`) → a **phone/SMS** path (provider needed).
+  Goal: low-effort, accessible.
+
+**Queued (need a decision or keys)**
+- **Tiered pricing "more functions = more pay"** + **admin plan/price/feature
+  editor**: `plans` table exists (Trial/Standard/Multi) but `features` are
+  marketing bullets, not enforced flags — entitlement enforcement does not
+  exist. Needs Tarek's mapping of which function sits in which tier. (L)
+- **Role-scoped employee access** to internal agents (staff limited to what
+  their role should see). Natural sequel to the console. (M)
+- **Offers/discounts** on plans + **profile approval** queue. (M)
+- **Avatar as paid extra** (Design owns the plans display; one free generation
+  per business; amount not set — no figure anywhere yet).
+
+**Keys Tarek is providing (expected ~7 Dec)**
+- 🔑 Stripe (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) · Meta WhatsApp
+  (`WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, send token) · Resend DNS at
+  Cloudflare ("DNS only") · Google OAuth consent-screen fix. I verify each live
+  when set.
+
+**Environment**
+- C: drive filled up (both sessions paused file writes); Tarek freed space
+  (~2.6 GB) on 6 Dec. There is an untracked duplicate repo folder
+  `ai-saas-pro-mvp-rebuild/ai-saas-pro-mvp-rebuild/` (older snapshot, not in
+  git, never deployed) that only adds noise to local typechecks.
+
+> **Read this first.** The status docs (`AUTOMOLOGY_ARCHITECTURE_COMPLIANCE.html`,
+> `STATUS_REPORT`) mark an item "Built" when the code is **written and compiled**
+> — roughly a third have never run against the live database. Two items they
+> call "Built / verified" do **not** work on the live site today (see the
+> reality check). Trust the live site, not the doc.
+
+## Legend
+
+- ✅ **Live** — verified working against the deployment today
+- 🟢 **Built** — written & compiled; not re-verified live ("compiled ≠ working")
+- 🟡 **Partial** — some of it exists (data model, or a module shell)
+- ⛔ **Broken** — exists but does not work right now
+- ⬜ **Not built**
+- 🔑 **Blocked on a key/account**, not code
+- Effort: **S** ≈ one session (≤2h) · **M** ≈ 2–3 sessions · **L** ≈ 4+ sessions
+
+---
+
+## Live reality check — where the docs are wrong
+
+These are the gaps between "the doc says" and "I tested it today." This is the
+part that actually matters.
+
+| Item | Doc says | Live truth today |
+|---|---|---|
+| **Bookings save** | Built, verified | ⛔ **Broken** — agent says "booked", 0 rows saved. Fix (token limit) pending a clean deploy. |
+| **Unified inbox** | Built | ⬜ No `/inbox` route deployed; only a `/chats` page. |
+| **Signup business types** | Self-serve signup: Built | ⛔ Also offers **internal** roles (owner/finance/hr/payroll) as public business types. |
+| **Google on login** | — | ⛔ Button missing on the live page (backend works; old build deployed). |
+| **Reminders / automations** | Needs `CRON_SECRET` | 🔑 `CRON_SECRET` is now **set** — so reminders are unblocked on the key, still blocked on email delivery + Vercel's 1-run/day limit. |
+
+---
+
+## Score (from the spec, weighted by what blocks a paying customer)
+
+- **MVP / must-have: 22 of 24** — *but one of those 22 ("bookings save") is broken live, so treat it as 21 until we verify the fix.*
+- **Necessary: 19 of 26**
+- **Important (full platform): 21 of 44**
+- **Later (scale/enterprise): 23 of 74**
+
+The headline is honest: **almost done with the thing you can sell**, a third of
+the way through the full platform. The two true must-have gaps are a Stripe key
+and running the test set — *after* booking is fixed.
+
+---
+
+## By page
+
+### `/` — Landing · ✅ loads · 🟢 design refresh in design chat
+### `/start` — Signup · ✅ works · ⛔ offers internal roles as business types **(S)**
+### `/login` — Sign in · ✅ key login · ✅ Google backend · ⛔ Google button missing live **(S)**
+### `/auth/callback` — Google return · 🟢 exists, full sign-in not verified **(S)**
+### `/demo/<slug>` — Customer page · ✅ renders, prices, hours, safety · ⛔ booking save · 🟢 4 languages + Arabic RTL (unverified) **(S)**
+### `/embed/<slug>` — Website widget · 🟢 exists, not verified on a real site **(S)**
+### `/my/<slug>` — Customer portal · 🟢 built (ahead of spec), not verified **(S–M)**
+### `/b/<token>` — Cancel / reschedule · 🟢 worked in Sept; depends on bookings saving **(S)**
+### `/review/<token>` — Leave a review · 🟢 built, not verified **(S)**
+### `/dashboard/<slug>` — Business workspace · 🟢 data path runs; UI unverified (needs master password) **(M)**
+### `/group/<org>` — Branches · 🟢 built, not verified **(S–M)**
+### `/agency/<slug>` — Reseller · 🟢 built, isolation proven in DB, UI not verified **(M)**
+### `/master` — Platform view · 🟢 built, overview runs, not verified live **(S)**
+### `/api/health` — Status · ✅ works
+
+---
+
+## The 12 AI roles
+
+- ✅ **Live:** Receptionist
+- 🟢 **Built:** Customer Support, HR Assistant, Finance Assistant (+ extras: Payroll, Business Insights)
+- 🟡 **Partial:** Marketing Manager (module only), Social Media Manager (module only), Review Manager (data only)
+- ⬜ **Not built:** Executive Assistant, Sales Manager, Loyalty Manager, Operations Manager, Voice Agent
+
+## The 10 channels
+
+- ✅ **Live:** Website chat, Embedded widget
+- 🟡 **Modelled** (conversation carries a channel + inbox filters by it; adding one = a webhook that writes a row): WhatsApp, Instagram, Facebook/Messenger, Email, SMS, Telegram, TikTok, Web forms
+- ⬜ **Not built:** Voice calls
+- Priority order for us: **WhatsApp** (where KL customers are) → Telegram (easiest) → Instagram
+
+## Business workspace — 22 modules
+
+- 🟢 **Built:** Home, Calendar/Bookings, Knowledge Base, AI Workforce, Business Settings, Team & Access, Analytics, Finance & Wallet, Integrations, Audit Log, Branches, Billing, Reviews, Automations, Marketing
+- 🟡 **Partial:** Channels, Customers/CRM (records but no screen), Social Media, HR (agent only)
+- ⛔/⬜ **Inbox:** doc says built, **no live route** — treat as not built
+- ⬜ **Not built:** Support Tickets, Sales Pipeline, Loyalty, Operations, Voice & Calls
+
+## Master admin — 16 sections
+
+- 🟢 **Built:** Command Centre, Agencies, Businesses/Tenants, Platform Health, Audit Logs
+- 🟡 **Partial:** Wallets & Billing, Model Routing / AI Costs, AI Workforce Catalogue, Sector Packs, Plans & Entitlements, Integrations, Events & Automations
+- ⬜ **Not built:** Channels & Providers, Security & Compliance, Versions & Releases, Deployment Approvals
+
+## Agency dashboard — 13 sections
+
+- 🟢 **Built:** Overview, Clients, Onboarding, Branding, Usage & Billing, Client Performance, Team & Permissions
+- 🟡 **Partial:** Packages & Pricing, Audit Logs
+- ⬜ **Not built:** Workforce/Sector/Knowledge templates, Support cases
+- ✅ All seven agency isolation restrictions hold (proven by `test_agency_isolation()`)
+
+## Later tier (scale/enterprise — none block a customer)
+
+Per-agent management page (6 of 18 sections) · Cross-agent event bus ⬜ ·
+Intent/sentiment scoring ⬜ · Per-agent KPIs ⬜ · Sector packs (6 of 12) ·
+Department Lead role ⬜ · Ordered escalation chain 🟡 (notifies everyone at
+once) · Customer tags/loyalty/orders ⬜ · Request traces / dead-letter queue /
+latency ⬜ · Long-term agent memory 🟡 (last 10 messages only) · Recurring
+appointments, PDF invoices ⬜ · Social login / 2FA / file storage ⬜
+
+---
+
+## Design workstream (the separate design chat)
+
+A parallel track. It produces the **look**; the result is uploaded to the same
+pages here, so it touches several of the pages above.
+
+- 🟢 **In progress (design chat):** premium, "alive" redesign — references Attio / Sintra / Marblism / Zendesk.
+- Pages it will replace: **`/` landing, `/login` (Google-first), `/demo/<slug>` customer page**, and dashboard polish.
+- Includes **realistic avatars** for the agents (generated images, not cartoons).
+- ⬜ **Not done / our dependency:** each redesigned page still has to be **deployed** (same GitHub upload path), and the login redesign is what finally puts the Google button live.
+- ⚠️ **Coordination risk:** both this chat and the design chat can edit the same page files. Whoever uploads last wins — agree who owns which file before uploading.
+
+---
+
+## Connections & infrastructure
+
+- 🔑 **Payments (Stripe)** — not connected. Needs `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET`, then wire + test a subscription. **(M)**
+- 🔑 **Email deliverability** — key set, sending domain unverified → spam. Needs DNS on Cloudflare set to "DNS only". **(M, partner's Cloudflare)**
+- 🔑 **Supabase paid upgrade** — free tier pauses when idle (caused the 3-week blackout). **(S)**
+- ⚠️ **Automations run once/day** on Vercel Hobby; external scheduler is the free workaround. **(S)**
+- ⬜ **Error monitoring** — failures are currently silent. **(M)**
+- ⬜ **Backups** beyond Supabase default · ⬜ **Staging environment** · ⬜ reads still use service_role (RLS bypassed server-side).
+- ⬜ **Clean mock data** — remove junk tenants (`isolation-test`, `pyramidology`, `pyramidology-2`, test demos); keep Aurora, Halo, Forge, Sunrise. **(S)**
+
+---
+
+## The plan — 2 hours a day
+
+### Week 1 — make the core real (demo-critical)
+1. **Day 1** — Deploy the booking fix; verify a real booking row saves. Upgrade Supabase to paid.
+2. **Day 2** — Fix the signup internal-roles bug; redeploy; verify only public types show.
+3. **Day 3** — Clean mock data. Log into a dashboard; walk all 16 live modules; note what breaks.
+4. **Day 4** — Verify `/my`, `/b`, `/review` live; fix small breaks.
+5. **Day 5** — Stripe test keys; wire billing; run one test subscription end-to-end.
+
+### Week 2 — make it arrive + first extra channel
+6. **Day 6** — Email DNS on Cloudflare ("DNS only"); confirm a booking email reaches a real inbox.
+7. **Day 7** — Verify handover live in chat; verify 4 languages + Arabic RTL; run the golden test set (≈30 checks).
+8. **Day 8–9** — Build + test the **WhatsApp** channel (start Meta Business approval Day 1 — it's the long pole). Telegram as the quick win if WhatsApp approval stalls.
+9. **Day 10** — Wire weekly/monthly report delivery + the daily "AI speaks first" summary (now email works).
+
+### Week 3 — polish + stretch
+10. Build the unified inbox page (the module the doc already claims).
+11. Voice via the free browser API.
+12. Fold in the login/landing/customer-page redesign from the design chat (agree file ownership first).
+13. Error monitoring (so failures stop being silent) + a staging environment.
+
+### Later (only once a customer is paying)
+Sales pipeline, loyalty, operations, support tickets, the remaining AI roles,
+per-agent management page, event bus, CRM screen, deposits at booking.
+
+---
+
+*Rule we are keeping: "compiled" is not "working." Every 🟢/🟡 becomes ✅ only
+after it is checked against the live site — not the code. The booking bug is
+exactly why: the doc said "verified," and it wasn't.*

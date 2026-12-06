@@ -246,7 +246,13 @@ const CSS = `
   box-shadow:0 0 0 1px #E6E6EE,0 26px 70px rgba(18,16,14,.26);
   animation:as-in .26s cubic-bezier(.2,.9,.3,1.05) both}
 @keyframes as-in{from{opacity:0;transform:translateY(14px) scale(.97)}}
-@media(max-width:520px){.as-panel{inset:0;width:100%;height:100%;border-radius:0}}
+@media(max-width:520px){
+  .as-panel{inset:0;width:100%;height:100%;border-radius:0}
+  .as-open kbd{display:none}
+  .as-tabs{padding:11px 12px}
+  .as-tab{padding:9px 15px;font-size:13px}
+  .as-in input{font-size:16px}
+}
 
 .as-head{color:#fff;padding:14px 16px;display:flex;justify-content:space-between;
   align-items:center;gap:10px;flex:none}
@@ -261,7 +267,9 @@ const CSS = `
 /* The agent switcher. A quiet rail of tabs, scrollable if a business runs
    several internal agents, so it never pushes the conversation off-screen. */
 .as-tabs{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid #E6E6EE;
-  overflow-x:auto;flex:none;background:#FBFBFD}
+  overflow-x:auto;flex:none;background:#FBFBFD;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none}
+.as-tabs::-webkit-scrollbar{display:none}
 .as-tab{white-space:nowrap;background:#fff;border:1px solid #E6E6EE;
   border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;
   cursor:pointer;font-family:inherit;color:#56566A}
