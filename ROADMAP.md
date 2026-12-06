@@ -107,8 +107,12 @@ with Tarek.
   short looping clips generated once per avatar (Google video model, roughly
   $1–3 per avatar from secondary sources; confirm on Google's price page), not
   per-minute live lip-sync. **Blocked on Tarek: the one-time fee amount.**
-- **Reply speed**: a phone reply took ~15s in testing (model time). The
-  biggest thing between the phone chat and "wow". Investigate next.
+- ✅ **Reply speed** (6 Dec): functions ran in Washington (iad1) while the
+  database is in Tokyo, so each of ~17 queries per reply crossed the Pacific.
+  `vercel.json` now pins functions to `hnd1` (Tokyo; Hobby allows one region).
+  Chat went from 7.6–12.1s to 2.2–3.8s; widget-config from 2.3s to ~0.5s.
+  What is left is model time (1.4–3.1s). Next step if wanted: stream the reply
+  so the first words appear in under a second.
 - **Figure builder** ("create your own"): pick hair, clothing, colours. Later.
 - `demo-dental-kl` has an **empty price list**; its "How much is a
   consultation?" suggestion triggers a staff escalation. Add services before
