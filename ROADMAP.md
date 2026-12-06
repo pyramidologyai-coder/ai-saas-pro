@@ -13,6 +13,11 @@ the status docs, plus the **design workstream** running in a separate chat.
 Captured so nothing discussed gets lost. Items are in priority order as agreed
 with Tarek.
 
+A plain-words status snapshot of this date, with a verified/built/not-built
+table, is in `docs/STATUS_2026-12-06.md`. A 16-slide deck telling the same
+story (problem, solution, market, honest opinion) was published as a Claude
+artifact, "Automology — Where We Are".
+
 **Done this week**
 - ✅ **Signup**: Google-aware, consent captured, Terms/Privacy pages, "email me
   my lost key" recovery, and signing up while already registered now logs you
