@@ -95,6 +95,71 @@ East Asian, Southeast Asian. Professional, real, not stock-photo smiling.
 
 Start with 01, 03 and 07. If those three feel right, the rest follow.
 
+### Every other visual
+
+These are pictures that get used as they are (after you approve them), not
+rebuilt in code.
+
+| File | Aspect | Screen prompt |
+|---|---|---|
+| `14-share-preview.png` | 16:9 | The image shown when someone pastes the link in WhatsApp. Logo large in the centre on the gradient, the figure with one hand raised, the line "Your AI receptionist". Nothing near the edges; it gets cropped. |
+| `15-email-header.png` | 21:9 | A thin header for booking confirmation emails: sand ground, a soft gradient sun on the right, the small figure, a lot of empty space on the left. No text. |
+| `16-empty-states.png` | 1:1 | A 2x2 grid of four tiny calm scenes with the figure, on sand, no text: waiting by an empty diary (no bookings yet), sitting by a quiet chat bubble (no conversations yet), holding a blank price card (no services yet), one hand raised by a ticked list (all done). |
+| `17-trades.png` | 3:2 | A 3x2 grid, the figure carrying one simple prop each, drawn in the same thick rounded line: a stethoscope (clinic), scissors (salon), a chef's hat (kitchen), a sweatband (gym), a headset (support), a lanyard badge (office). White figure on the gradient. |
+| `18-figure-variants.png` | 4:3 | Four figures side by side, same style: man, woman (a small bun on the head), man in a shemagh and iqal, woman in a hijab. Kept as simple as the original, shapes only. |
+| `19-how-it-works.png` | 21:9 | Three steps for the landing page, left to right, joined by a soft gradient line: a phone with a chat bubble (the customer asks), the figure with a price card (it answers with real prices), a calendar with a tick (it books). No text. |
+| `20-pose-sheet.png` | 21:9 | A row of six poses of the figure on sand, for the animator, evenly spaced, no text: standing still, head tilted listening, hand on chin thinking, one hand forward as if talking, a small happy hop with both feet off the ground, one hand raised in hello. |
+
+---
+
+## Animation
+
+Nano Banana makes still images only. Three tools, three jobs:
+
+**The Simple man: Rive** (rive.app). The figure has moods (listening,
+thinking, speaking, booked) that change while the customer chats. Rive is made
+for exactly that: the animator builds the poses once, the website tells it
+which mood to show, and it blends between them smoothly. The file is a few
+kilobytes, so the phone page stays fast. Lottie (After Effects) would also
+work but only plays fixed clips; it can't move smoothly from "thinking" to
+"speaking" the moment a reply arrives. Check Rive's current plans before
+starting; I don't know whether the free plan allows export.
+
+What to hand a Rive animator (or do yourself), so it plugs straight in:
+
+```
+File:           simple-man.riv
+Artboard:       SimpleMan, 120 x 172, figure standing on the bottom edge
+State machine:  Main
+Inputs:
+  listening   boolean   head tilts, still body
+  thinking    boolean   hand to chin, slow
+  speaking    boolean   one hand gently forward and back
+  booked      trigger   one small hop, then a hand raised, then back to idle
+  hello       trigger   one hand raised once, then rest
+  still       boolean   no idle movement at all (the owner's setting)
+  woman / shemagh / hijab        booleans, swap the head shapes
+  prop        number    0 none, 1 stethoscope, 2 scissors, 3 chef's hat,
+                        4 sweatband, 5 headset, 6 badge
+Idle:           barely moving: a slow breath, nothing else.
+Rules:          never dances; nothing loops faster than 3 seconds;
+                one colour, set from the website (Rive data binding, a
+                colour property called ink).
+```
+
+Use `20-pose-sheet.png` as its storyboard. Put the finished `.riv` in
+`out/` and Claude wires it in place of today's code-drawn figure.
+
+**Background movement: Veo** (in Gemini, same place as Nano Banana). Give it
+`11-background-desktop.png` and ask: "A seamless 8 second loop. The sun sinks
+very slightly, the light shifts warmer, the figure does not move. No camera
+movement." Use it only on the landing page and only on a laptop. On phones it
+costs data and battery for little gain, so phones get the still image.
+
+**Everything else that moves** (buttons, the chat sheet sliding up, bubbles
+appearing, cards): Claude does this in code. It has to react to taps and
+follow the phone's "reduce motion" setting, which no design tool exports.
+
 ---
 
 ## What Claude does with them
