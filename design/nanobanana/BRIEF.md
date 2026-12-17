@@ -6,19 +6,90 @@ ignores misspelt words in them and uses the real wording from the product.
 
 ---
 
-## How to use
+## Getting the most out of Nano Banana
 
-1. New Gemini chat for each screen (Nano Banana Pro if you have it).
-2. Attach `refs/simple-man.png` and `refs/simple-man-hand-raised.png`.
-3. Paste the **Master prompt**, then one **screen prompt**, and set the
-   aspect ratio shown.
-4. Ask for changes in plain words until you like it.
-5. Save the ones you keep into `out/` with the file name shown. Several
+Work in three phases. Each phase produces one approved image that every
+later prompt carries, so the whole product comes out as one family instead
+of 51 unrelated pictures.
+
+**Phase 1: the Simple man himself (do this first).** Today's figure only
+stands. What makes Zumana's mark work is the shape: drawn in one confident
+gesture, caught in motion, with character in the stroke. Run the
+**Mascot prompt** below until one figure feels alive. Save it as
+`out/00-mascot.png`. It replaces `refs/` in every later chat.
+
+**Phase 2: the style anchor.** Make screen 10 (the phone chat) with the
+new figure. Iterate until it is right, save it, and attach it to every
+later chat with the line "Match the style of the attached screen exactly."
+
+**Phase 3: roll out** the other screens, always attaching the mascot and
+the anchor.
+
+Habits that get much better results:
+
+1. **Edit, don't regenerate.** Once an image is close, say "keep everything
+   the same and only change X". A fresh prompt throws away what was good.
+2. **Ask for variety in one go.** "Show 4 different versions in a 2x2
+   grid." Pick one, then ask for 4 variations of that one. Two rounds of
+   this beat twenty single tries.
+3. **Always attach references.** Mascot, anchor screen, and the business
+   logo if you have one. Pro accepts several images at once.
+4. **Ask it to write a style card.** When you love an image, ask: "Describe
+   this design's style in 8 short lines I can reuse in future prompts."
+   Paste that card under the Master prompt from then on.
+5. **One screen per image.** Asking for a whole app in one picture gives
+   tiny, muddy screens.
+6. **Give the real words.** The screen prompts below already contain the
+   real wording, so the layout is designed around real text lengths.
+7. **Use Pro and the highest resolution** for the keepers, so Claude can
+   read spacing and corner sizes from them.
+8. **Don't upload Zumana's logo.** Describe what you like about it (the
+   prompts do), so the result is ours and not a copy.
+
+## How to use, per screen
+
+1. New Gemini chat (Nano Banana Pro if you have it).
+2. Attach `out/00-mascot.png` (or the `refs/` images before Phase 1 is
+   done) and, after Phase 2, the anchor screen.
+3. Paste the **Master prompt**, your style card if you have one, then one
+   **screen prompt**. Set the aspect ratio shown.
+4. Edit until you like it. Save to `out/` with the file name shown. Several
    versions of one screen: `10-chat-phone-a.png`, `10-chat-phone-b.png`.
-6. Tell Claude "nanobanana out is ready".
+5. Tell Claude "nanobanana out is ready".
 
-Suggested order: 01, 10, 21. If those three are right, everything else follows
-from them.
+---
+
+## Mascot prompt (Phase 1)
+
+Attach both `refs/` images, then paste:
+
+```
+Redesign this stick figure into a brand mascot called "Simple man", for an
+AI receptionist product. Keep the same anatomy: one round head and five
+strokes (body, two arms, two legs), so it stays instantly simple.
+
+What to change: it must have character and life in its shape. Draw it as
+if with one confident brush or marker gesture per limb: strokes that taper
+and swell, slightly dry or rough edges, a head that is a bold ink blot
+rather than a perfect circle, a little asymmetry. Catch it in motion, with
+a clear line of action through the body: leaning in to greet someone,
+striding forward with a hand raised, an open welcoming gesture, a light
+step off the ground. Warm, friendly, confident, a host welcoming you in.
+
+It must never dance. No face, no clothes, no cartoon eyes, no 3D, no
+gradients inside the figure. One flat colour. It must still read clearly
+at 24 pixels as an app icon and look powerful blown up huge as a cropped
+background mark.
+
+Show 6 different versions in a 2x3 grid on a plain warm background, each a
+different pose and brush character, with no text.
+```
+
+Then: pick the best, ask for 4 variations of it, pick again. Finally ask:
+"Now show the chosen figure as a logo: the figure plus the words 'Simple
+man' and small 'by Automology', in 3 layouts, plus the figure alone as an
+app icon." Save the figure as `out/00-mascot.png` and the logo as
+`out/43-logo.png`.
 
 ---
 
@@ -34,10 +105,10 @@ agent chats with customers, quotes the business's real prices and books
 appointments into its diary. The business owner manages everything from a
 dashboard, mostly on their phone.
 
-Mascot: the attached stick figure, the "Simple man". A solid round head and
-five thick rounded lines. Keep it exactly this simple: no face, no clothes,
-no shading, no cartoon style, no 3D. It never dances. It stands still, or
-raises one hand as in the second image.
+Mascot: the attached figure, the "Simple man". Use it exactly as drawn in
+the attachment, same shape and brush character; do not redraw it into a
+plain stick figure. No face, no clothes, no shading, no cartoon style, no
+3D. It never dances.
 
 Signature background style (the most important part): the Simple man used
 as a huge stamp, like a beach-club brand mark. Drawn with slightly rough,
