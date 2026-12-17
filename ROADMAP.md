@@ -19,6 +19,20 @@ story (problem, solution, market, honest opinion) was published as a Claude
 artifact, "Automology — Where We Are".
 
 **Done this week**
+- ✅ **Voice polish** (free/browser path): phone numbers are now read out in
+  small digit groups ("plus six zero, three, …") instead of as one enormous
+  number — the fastest robotic tell. Voice ranking also prefers the new
+  "multilingual" neural voices. The browser voices are still device-capped; the
+  real "not AI" jump is a paid cloud voice (ElevenLabs / Google / Azure), which
+  needs a provider pick + key + per-use cost — teed up for Tarek, not built.
+  Voice output is audio on the device, so it can't be auto-verified — Tarek to
+  listen on his phone.
+- ⏳ **Stripe is code-complete, waiting only on keys.** `/api/billing` (Checkout)
+  and `/api/billing/webhook` (HMAC-verified, replay-protected, maps the four
+  key events to subscription status) are done and correct. `/api/health` still
+  shows payments + stripe_webhook "missing". Set `STRIPE_SECRET_KEY` and
+  `STRIPE_WEBHOOK_SECRET` in Vercel and it works — no code change. Can verify
+  end-to-end with Stripe test keys + a test card once they're in.
 - ✅ **Team view cards** (commit 39e3686): each AI employee in the dashboard
   is a staff card with the business's logo, a two-colour band, and open page,
   copy link, website code, WhatsApp and call (from `lib/reach.ts`). Internal

@@ -83,6 +83,7 @@ function speakable(text: string, lang: string) {
       .replace(/\b(\d{1,2}):(\d{2})\b(?!\s?(?:am|pm|a\.m\.|p\.m\.))/gi,
                (_x, h, m) => clock(Number(h), m, ms));
   }
+  s = spellPhones(s);
   return s
     .replace(/\s*[()[\]]\s*/g, ", ")
     .replace(/,\s*([.!?])/g, "$1")
@@ -91,10 +92,26 @@ function speakable(text: string, lang: string) {
     .trim();
 }
 
+/**
+ * A phone number said the way a person reads one out — in small groups of
+ * digits with a breath between — not as one enormous number, which is the
+ * fastest way to sound like a machine reading back a field. Matches an
+ * international (+…) or local (0…) run; a date (2026-09-02) starts with 2 and a
+ * price has already become "… ringgit", so neither is touched.
+ */
+function spellPhones(s: string) {
+  return s.replace(/(\+\d[\d\s().-]{5,}\d|\b0\d[\d\s().-]{5,}\d)/g, (m) => {
+    const plus = m.trim().startsWith("+");
+    const digits = m.replace(/\D/g, "");
+    const groups = digits.match(/\d{1,3}/g) ?? [digits];
+    return (plus ? "plus " : "") + groups.join(", ");
+  });
+}
+
 /** Voices that sound like a machine. Never used, whatever the language. */
 const ROBOTIC = /\b(espeak|david|zira|mark|hazel|george|susan|heera|ravi|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|compact)\b/i;
 /** Voices that announce themselves as the platform's best. */
-const HUMAN = /natural|neural|premium|enhanced|siri|wavenet|journey|studio/i;
+const HUMAN = /natural|neural|premium|enhanced|siri|wavenet|journey|studio|multilingual/i;
 
 function score(v: SpeechSynthesisVoice) {
   if (HUMAN.test(v.name)) return 3;
