@@ -20,6 +20,7 @@ import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import {
   LANGUAGES, COPY, isRtl, fill, detectLang, type LangCode,
 } from "@/lib/i18n";
+import { BrushMan } from "@/components/BrushMan";
 import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { lookImage, tradeFor, type Look } from "@/lib/looks";
@@ -340,6 +341,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
           </div>
 
           <div className="rx-stage" ref={stageRef}>
+          <BrushMan className="rx-stage-man" />
           {/* The receptionist herself, beside the conversation she is having. */}
           <figure className="rx-face">
             {simple
@@ -353,6 +355,10 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
           </figure>
           <div className={`rx-chat ${sheet ? "sheet" : ""}`} role={sheet ? "dialog" : undefined}
                aria-modal={sheet || undefined} aria-label={sheet ? cfg.agent_name : undefined}>
+            {/* The business's own Simple man, stamped huge behind the
+                conversation. Fixed to the card, so it stays put while the
+                messages scroll over it. */}
+            <div className="rx-bg"><BrushMan /></div>
             <div className="rx-chat-top">
               {simple
                 ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12}
@@ -751,6 +757,32 @@ const CSS = `
 }
 @keyframes rxSheet { from { transform: translateY(100%); } to { transform: none; } }
 
+/* The stamped backdrop, after the beach-club panels Tarek liked: a full
+   field of the business colour with its Simple man one shade lighter,
+   huge and cropped by the edge. The chat card floats on it in white, with
+   a paler stamp of its own behind the messages. Faint tints were tried
+   first and simply vanished. */
+.rx-stage { position: relative; overflow: hidden; isolation: isolate; background: var(--c); }
+.rx-stage-man { position: absolute; z-index: -1; left: -16%; top: -6%; height: 150%; width: auto;
+  color: color-mix(in oklab, var(--c) 84%, #fff); transform: rotate(6deg); pointer-events: none; }
+.rx-stage .rx-face { box-shadow: 0 0 0 1px rgba(255,255,255,.18), 0 30px 50px -24px rgba(0,0,0,.45); }
+.rx-chat { position: relative; isolation: isolate; }
+.rx-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: color-mix(in oklab, var(--c) 9%, #fff); }
+.rx-bg svg { position: absolute; right: -24%; bottom: -14%; height: 112%; width: auto;
+  color: color-mix(in oklab, var(--c) 24%, #fff); transform: rotate(-8deg); }
+.rx-chat-top { background: rgba(255,255,255,.84); backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%); }
+.rx-foot { background: #fff; }
+.rx-b.a { background: #fff; box-shadow: 0 1px 2px rgba(11,11,20,.06), 0 6px 16px -10px rgba(11,11,20,.2); }
+@media (max-width: 900px) {
+  /* The stage must not form its own layer on a phone, or the full-screen
+     chat sheet inside it is trapped beneath the sticky page header. */
+  .rx .rx-stage, .rx[data-look="face"] .rx-stage { background: none; overflow: visible; isolation: auto; position: static; }
+  .rx-stage-man { display: none; }
+  .rx-bg { background: color-mix(in oklab, var(--c) 12%, #fff); }
+  .rx-bg svg { right: -36%; bottom: -8%; height: 94%; color: color-mix(in oklab, var(--c) 25%, #fff); }
+}
+
 /* calm theme, for a realistic or uploaded face */
 .rx[data-look="face"] { --serif: "Instrument Serif", Georgia, "Times New Roman", serif; }
 .rx[data-look="face"] .rx-word { font-family: var(--serif); font-weight: 400; font-size: 23px; letter-spacing: -.01em; }
@@ -761,7 +793,6 @@ const CSS = `
 .rx[data-look="face"] .rx-btn:hover { transform: none; filter: brightness(1.06); }
 .rx[data-look="face"] .rx-chip { border-radius: 99px; font-weight: 450; }
 .rx[data-look="face"] .rx-chip:hover { transform: none; }
-.rx[data-look="face"] .rx-stage { background: linear-gradient(170deg, color-mix(in oklab, var(--c) 9%, #fff), color-mix(in oklab, var(--c) 3%, #fff) 70%); }
 .rx[data-look="face"] .rx-face { border-radius: 22px; box-shadow: 0 30px 50px -28px rgba(11,11,20,.5); }
 .rx[data-look="face"] .rx-who { font-family: var(--serif); font-weight: 400; font-size: 19px; letter-spacing: 0; }
 .rx[data-look="face"] .rx-b { animation-name: rxFade; }

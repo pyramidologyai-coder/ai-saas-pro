@@ -12,6 +12,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { COPY, isRtl, detectLang, type LangCode } from "@/lib/i18n";
 import { AgentFace } from "@/components/AgentFace";
+import { BrushMan } from "@/components/BrushMan";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { lookImage, tradeFor, type Look } from "@/lib/looks";
 import { useVoice } from "@/lib/voice";
@@ -126,6 +127,8 @@ export default function Embed({ params }: { params: { slug: string } }) {
       {/* Same two atmospheres as the hosted page; see the note above CALM_FONT
           in app/demo/[slug]/page.tsx. */}
       {!simple && <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap" />}
+      {/* The stamped Simple man, as on the hosted page's chat. */}
+      <div className="em-bg"><BrushMan /></div>
       <header className="em-head">
         {simple
           ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12}
@@ -205,7 +208,10 @@ html,body{margin:0;height:100%;background:#fff}
   --spring:cubic-bezier(.34,1.35,.64,1);
   height:100vh;display:flex;flex-direction:column;background:#fff;color:var(--ink);
   font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
-.em-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);flex:none}
+.em{position:relative;isolation:isolate}
+.em-bg{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:color-mix(in oklab,var(--c) 10%,#fff)}
+.em-bg svg{position:absolute;right:-34%;bottom:-8%;height:94%;width:auto;color:color-mix(in oklab,var(--c) 22%,#fff);transform:rotate(-8deg)}
+.em-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);flex:none;background:rgba(255,255,255,.84);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .em-mark{width:38px;height:38px;border-radius:12px;background:var(--c);color:#fff;
   display:grid;place-items:center;font-weight:760;font-size:16px}
 .em-name{font-weight:700;font-size:15px;letter-spacing:-.02em}
@@ -218,7 +224,7 @@ html,body{margin:0;height:100%;background:#fff}
 .em-bub{max-width:84%;padding:10px 14px;font-size:14.5px;line-height:1.45;border-radius:18px;
   white-space:pre-wrap;animation:emPop .5s var(--spring) both}
 .em-bub.user{background:var(--c);color:#fff;border-end-end-radius:5px;transform-origin:bottom right}
-.em-bub.agent{background:var(--wash);border-end-start-radius:5px;transform-origin:bottom left}
+.em-bub.agent{background:#fff;box-shadow:0 1px 2px rgba(11,11,20,.06),0 6px 16px -10px rgba(11,11,20,.2);border-end-start-radius:5px;transform-origin:bottom left}
 .em-dots{display:flex;gap:4px;align-items:center;padding:14px}
 .em-dots i{width:6px;height:6px;border-radius:50%;background:var(--fade);animation:emBob 1.1s infinite}
 .em-dots i:nth-child(2){animation-delay:.15s}.em-dots i:nth-child(3){animation-delay:.3s}
