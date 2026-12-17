@@ -1,176 +1,196 @@
-# Nano Banana brief: Simple man by Automology
+# Gemini design prompts: Simple man by Automology
 
-What Nano Banana is for here, and what it is not:
-
-- **For:** deciding the look. It shows a finished-looking screen in seconds, so
-  you can try ten moods and keep the one you love. Also for the things code
-  cannot draw: realistic agent portraits, background scenes, textures.
-- **Not for:** the product itself. Its images are pictures, not pages. Text in
-  them is often misspelt, buttons don't work, and a font in an image cannot be
-  named reliably. Every screen you approve gets rebuilt in code by Claude,
-  matched to the picture.
-
-So: Nano Banana chooses, Claude builds.
+Gemini designs every screen. Claude then builds the chosen designs in code,
+matched to the pictures. Gemini's images are pictures, not pages: Claude
+ignores misspelt words in them and uses the real wording from the product.
 
 ---
 
-## Folder
+## How to use
 
-```
-design/nanobanana/
-  BRIEF.md                         this file
-  refs/
-    simple-man.png                 the figure, standing   (attach to every run)
-    simple-man-hand-raised.png     the figure, one hand up
-  out/                             put what you keep here, named as below
-```
+1. New Gemini chat for each screen (Nano Banana Pro if you have it).
+2. Attach `refs/simple-man.png` and `refs/simple-man-hand-raised.png`.
+3. Paste the **Master prompt**, then one **screen prompt**, and set the
+   aspect ratio shown.
+4. Ask for changes in plain words until you like it.
+5. Save the ones you keep into `out/` with the file name shown. Several
+   versions of one screen: `10-chat-phone-a.png`, `10-chat-phone-b.png`.
+6. Tell Claude "nanobanana out is ready".
 
-Drop the images you like into `out/` with the exact file names in the table,
-then tell Claude "nanobanana out is ready". If you made several versions of
-one screen, add `-a`, `-b`: `03-chat-phone-a.png`.
-
----
-
-## How to run each screen
-
-1. New chat in Gemini (Nano Banana Pro if you have it; it handles text best).
-2. Attach both files from `refs/`.
-3. Paste the **Brand block** below.
-4. Paste one **Screen prompt** from the table, and pick the aspect ratio shown.
-5. Ask for changes in plain words ("warmer", "less text", "bigger figure")
-   until you like it. Save it to `out/`.
-
-One screen per chat keeps it from mixing screens together.
+Suggested order: 01, 10, 21. If those three are right, everything else follows
+from them.
 
 ---
 
-## Brand block (paste first, every time)
+## Master prompt (paste first, every time)
 
 ```
-Brand: "Simple man by Automology". Simple man is the product, Automology is
-the company. It is an AI receptionist for clinics and salons: it answers
-customers in chat, quotes real prices and books appointments.
+You are designing a complete product: "Simple man by Automology".
+Automology is the company; Simple man is the product (version 1).
 
-The mascot is the attached stick figure: a solid round head and five thick
-rounded lines for the body. Keep it exactly this simple. No face, no clothes,
-no shading, no cartoon style, no 3D. It never dances. It may stand, or raise
-one hand as in the second image.
+What it is: an AI receptionist for small businesses (clinics, salons,
+dental, gyms) worldwide. Each business gets its own branded page where an AI
+agent chats with customers, quotes the business's real prices and books
+appointments into its diary. The business owner manages everything from a
+dashboard, mostly on their phone.
 
-Mood: a clifftop beach club in Bali at sunset. Warm, calm, expensive, airy.
-Big soft gradients like a sunset sky, sand-coloured grounds, lots of space.
-Modern 2026 product design, like a premium phone app. Not corporate, not
-techy, no neon, no purple-on-black.
+Mascot: the attached stick figure, the "Simple man". A solid round head and
+five thick rounded lines. Keep it exactly this simple: no face, no clothes,
+no shading, no cartoon style, no 3D. It never dances. It stands still, or
+raises one hand as in the second image.
 
-Colours: a two-colour gradient, never one flat colour.
-  Dusk (preferred): electric blue #3A2EFF into coral #FF6A3D, on sand #F4EBE1
-  Lagoon: teal #00A99A into lime #C4EF4F, on white
-  Afterglow: pink #FF4D8D into amber #FFB547, on deep plum #170C17
+Signature background style (the most important part): the Simple man used
+as a huge stamp, like a beach-club brand mark. Drawn with slightly rough,
+hand-cut edges, blown up far bigger than the screen, cropped by the edges,
+and only one shade lighter (or darker) than the colour field behind it,
+tone-on-tone. It should feel like a printed panel, quiet but unmistakable.
+Use full, confident colour fields, not pale washes. This stamp is the
+brand's "wow" and appears on customer-facing screens and marketing pages.
 
-Type: one modern, wide, warm sans-serif for headings, a clean sans for text.
-Must look good in Arabic too.
+Colour: there is no single fixed palette. Each business has its own colour,
+and the page is built from it plus a second colour that pairs with it (a
+two-colour gradient or two flat fields, never one dull flat colour).
+For Automology's own pages use electric blue #3A2EFF with a warm partner
+colour you choose. For a sample business use Damai Family Clinic, blue
+#0F5FA8, with a partner colour you choose.
 
-People shown anywhere must be a mix: Arab, White, Black, Latino, South Asian,
-East Asian, Southeast Asian. Professional, real, not stock-photo smiling.
+Type and interface: clean, Apple-like. A system-style sans-serif like
+Apple's San Francisco, generous spacing, rounded corners, soft depth,
+frosted-glass bars, large clear headings. The dashboard is calm and tidy
+like an Apple app: no clutter, no decorative fonts. Arabic must look equally
+good (right to left).
+
+Phone first: most owners and almost all customers use a phone. Real phone
+proportions, thumb-sized buttons, bottom-reachable actions.
+
+People shown anywhere are a global mix: Arab, White, Black, Latino, South
+Asian, East Asian, Southeast Asian. Real and professional, not stock-photo.
+
+Feeling: premium, modern (2026), warm, simple, confident. Not corporate,
+not techy, no neon, no purple-on-black, no emoji.
 ```
 
 ---
 
 ## Screens
 
-| File | Aspect | Screen prompt |
+Each row: file name, aspect ratio, then the prompt to paste after the
+Master prompt.
+
+### A. Automology's own pages
+
+| File | Aspect | Prompt |
 |---|---|---|
-| `01-landing-desktop.png` | 16:9 | The website's first screen on a laptop. Top bar: the logo (stick figure + "Simple man", small "by Automology" under it), links Pricing and Log in. Left: big headline "Your front desk, answered day and night.", one line under it, a gradient button "Start free" and an outline button "See it live". Right: a low sunset sun as a large gradient circle, and the stick figure standing in front of it, large and faded, one hand raised. |
-| `02-landing-phone.png` | 9:16 | The same first screen on a phone. Logo at the top, headline, buttons, the faded figure and sun filling the lower half. |
-| `03-chat-phone.png` | 9:16 | A clinic's customer chat on a phone, the screen a patient sees. Gradient header with a round avatar of the white stick figure, name "Nadia", "Damai Clinic, replies now". Chat bubbles: agent "Hi, I'm Nadia. Ask me about prices, or I can book you in." Customer "How much is a general consultation?" Agent "It's RM 80 and takes about 20 minutes. Shall I find you a time?" Below: small chips "Prices", "Book a visit", "Hours", and a rounded input "Ask anything" with a gradient microphone button. The stick figure very faded in the chat background. |
-| `04-chat-phone-arabic.png` | 9:16 | The same chat, right to left, all in Gulf Arabic. Checks the type works in Arabic. |
-| `05-chat-phone-portrait.png` | 9:16 | The same chat, but the agent is a realistic professional portrait (a woman receptionist, Southeast Asian, natural light) instead of the stick figure. Calmer, more editorial version of the same brand. |
-| `06-signup-colours-phone.png` | 9:16 | Signup step "Pick your colours" on a phone. A grid of rounded cards, each a two-colour gradient with a small white stick figure and a name (Dusk, Lagoon, Afterglow, Coral reef, Ocean, Mango, Batik, Jade, Rose gold). One card selected. A live preview of the chat header on top in the chosen pair. A button "Continue". |
-| `07-dashboard-desktop.png` | 16:9 | The business owner's dashboard on a laptop. Left sidebar with the logo and sections: Overview, AI employees, Services, Knowledge, Bookings, Settings. Main area: greeting "Good morning, Damai Clinic", four number cards (conversations today, bookings this week, revenue booked, reply time), and a list of today's bookings. Light, airy, the gradient used sparingly. |
-| `08-team-cards-desktop.png` | 16:9 | Dashboard page "AI employees": three cards like company staff ID cards. Each has a gradient band on top with the clinic's logo and name, a round avatar overlapping the band, the agent's name and role (Nadia, Reception / Omar, Dental desk / Maya, HR, staff only), a conversation count, and buttons "Open page", "Copy link", "Website code". |
-| `09-dashboard-phone.png` | 9:16 | The same dashboard on a phone: greeting, the four numbers as a 2x2 grid, today's bookings, a bottom tab bar. |
-| `10-logo.png` | 1:1 | The logo alone on sand: the stick figure in a soft rounded square with the gradient, "Simple man" beside it, "by Automology" small underneath. Then the same logo in white on the gradient. Then the figure alone as an app icon. |
-| `11-background-desktop.png` | 16:9 | A background only, no text, no UI: sand ground, a huge low sunset sun as a soft gradient, the stick figure standing far away on the horizon line, very faded. Calm, a lot of empty space at the top-left for text. |
-| `12-background-phone.png` | 9:16 | The same background for a phone. |
-| `13-portraits.png` | 1:1 | A 3x3 grid of realistic head-and-shoulders portraits for AI receptionists: professional, warm, plain soft backgrounds in the brand gradient colours. One each: Arab man, Arab woman in hijab, White woman, Black man, Latina woman, South Asian man, East Asian woman, Southeast Asian woman, Southeast Asian man. Same lighting and framing for all. |
+| `01-landing-desktop.png` | 16:9 | Landing page first screen on a laptop. Top bar: logo (Simple man figure + "Simple man", small "by Automology"), links "Pricing" and "Log in", a button "Start free". Big headline "Your front desk, answered day and night." One line: "Simple man answers your customers, quotes your real prices and books them into your diary, in English, Malay, Arabic and Chinese." Buttons "Start free" and "See it live". A phone showing a live chat sits in the hero. The giant stamped Simple man fills the background. |
+| `02-landing-phone.png` | 9:16 | The same landing first screen on a phone. |
+| `03-landing-sections.png` | 9:16 | The rest of the landing page on a phone, as one long scroll: how it works in three steps (customer asks, Simple man answers with real prices, it books); a strip of example businesses (clinic, salon, dental, gym); languages (English, Malay, Arabic, Chinese); the agent looks (Simple man or a realistic face); a final call to action; footer. |
+| `04-pricing.png` | 9:16 | Pricing on a phone. Three plans: Trial, Free; Standard, RM 149 a month; Multi-branch, RM 399 a month. Below them an add-on card: "Moving avatar from your photo. One-time fee. First one free to try." Show no price for the add-on. |
+| `05-login-phone.png` | 9:16 | Log in on a phone: the logo, "Welcome back", a field for the access key, a button "Log in", a divider, a button "Continue with Google". The stamp in the background. |
+| `06-signup-1-business.png` | 9:16 | Signup step 1 of 4, "Your business": business name, type of business as large tappable cards (clinic, salon, dental, gym, other), a progress bar with 4 steps (Business, Brand, Services, Hours), button "Continue". |
+| `07-signup-2-brand.png` | 9:16 | Signup step 2 of 4, "Your brand": upload a logo; pick a colour pair from a grid of two-colour cards; choose the agent's look (Simple man, or a realistic face); name the agent. A live preview of their chat page at the top updates as they choose. |
+| `08-signup-3-services.png` | 9:16 | Signup step 3 of 4, "Your services": a list of rows (name, price, minutes) with "Add a service", prefilled examples for a clinic. |
+| `09-signup-4-hours.png` | 9:16 | Signup step 4 of 4, "Opening hours": seven days with open and close times and a closed toggle; button "Create my page". Then a small success moment: the Simple man raises a hand, "Your page is live", with the link and "Copy link". |
 
-Start with 01, 03 and 07. If those three feel right, the rest follow.
+### B. The business's customer-facing pages (in the business's colours)
 
-### Every other visual
-
-These are pictures that get used as they are (after you approve them), not
-rebuilt in code.
-
-| File | Aspect | Screen prompt |
+| File | Aspect | Prompt |
 |---|---|---|
-| `14-share-preview.png` | 16:9 | The image shown when someone pastes the link in WhatsApp. Logo large in the centre on the gradient, the figure with one hand raised, the line "Your AI receptionist". Nothing near the edges; it gets cropped. |
-| `15-email-header.png` | 21:9 | A thin header for booking confirmation emails: sand ground, a soft gradient sun on the right, the small figure, a lot of empty space on the left. No text. |
-| `16-empty-states.png` | 1:1 | A 2x2 grid of four tiny calm scenes with the figure, on sand, no text: waiting by an empty diary (no bookings yet), sitting by a quiet chat bubble (no conversations yet), holding a blank price card (no services yet), one hand raised by a ticked list (all done). |
-| `17-trades.png` | 3:2 | A 3x2 grid, the figure carrying one simple prop each, drawn in the same thick rounded line: a stethoscope (clinic), scissors (salon), a chef's hat (kitchen), a sweatband (gym), a headset (support), a lanyard badge (office). White figure on the gradient. |
-| `18-figure-variants.png` | 4:3 | Four figures side by side, same style: man, woman (a small bun on the head), man in a shemagh and iqal, woman in a hijab. Kept as simple as the original, shapes only. |
-| `19-how-it-works.png` | 21:9 | Three steps for the landing page, left to right, joined by a soft gradient line: a phone with a chat bubble (the customer asks), the figure with a price card (it answers with real prices), a calendar with a tick (it books). No text. |
-| `20-pose-sheet.png` | 21:9 | A row of six poses of the figure on sand, for the animator, evenly spaced, no text: standing still, head tilted listening, hand on chin thinking, one hand forward as if talking, a small happy hop with both feet off the ground, one hand raised in hello. |
+| `10-chat-phone.png` | 9:16 | The customer chat on a phone, opened full screen. Frosted top bar: agent avatar (white Simple man on the business colour), "Nadia", "Damai Family Clinic, replies instantly", a close button. Before the first message, the agent greets in person: larger avatar, "Nadia", "Damai Family Clinic". Messages: agent "Hello! I'm Nadia, the receptionist at Damai Family Clinic. How can I help?" Three quick-question chips: "What are your opening hours?", "How much is a health screening?", "I'd like to book an appointment". Input "Type a message" with a microphone button. The giant stamped Simple man behind the messages. |
+| `11-chat-phone-booking.png` | 9:16 | The same chat mid-booking: the customer asked for a general consultation tomorrow at 3 pm; the agent reads the booking back in a neat card (service, date, time, name, phone, price MYR 77) with "Confirm" and "Change"; then a confirmed state with a small celebration from the Simple man (one hand raised). |
+| `12-chat-phone-arabic.png` | 9:16 | The same chat, right to left, entirely in Gulf Arabic. |
+| `13-chat-phone-face.png` | 9:16 | The same chat where the business chose a realistic agent: a professional portrait of a Southeast Asian woman receptionist instead of the Simple man. A calmer, more editorial version of the same design; the stamp can be softer here. |
+| `14-business-page-phone.png` | 9:16 | The business's public page on a phone, before the chat opens: logo and name, "Open now", headline "Ask us anything", a big "Chat with Nadia" button, quick questions, services and prices list, opening hours, address with a map link. A floating bar at the bottom "Chat with Nadia" that stays while scrolling. |
+| `15-business-page-desktop.png` | 16:9 | The same page on a laptop: introduction on the left; on the right a full field of the business colour with the giant stamp, the agent's portrait card and the chat card floating on it. Services, hours and address below. |
+| `16-website-widget.png` | 16:9 | The chat as a small widget on a clinic's own website: a round launcher button bottom-right, opening into a compact chat panel with the same design. Show the clinic's own (generic) website behind it. |
+| `17-portal-signin.png` | 9:16 | Customer portal sign-in: "See your bookings", enter phone or email, then a 6-digit code screen. |
+| `18-portal-bookings.png` | 9:16 | Customer portal: upcoming bookings as cards (service, date, time), past visits, "Book again". |
+| `19-manage-booking.png` | 9:16 | A single booking opened from a link, no login: the booking details, "Reschedule" (a simple date and time picker) and "Cancel booking". |
+| `20-review.png` | 9:16 | Leave a review after a visit: five large stars, a short comment box, "Send". A thank-you state after. |
+| `21-email-confirmation.png` | 3:4 | Booking confirmation email: business logo, "You're booked", the booking details, buttons "Add to calendar" and "Manage booking", address. A thin stamped header band. |
+
+### C. The owner's dashboard (Apple-clean, calm)
+
+The dashboard has these sections: Overview, AI employees, Services,
+Knowledge, Chats (inbox), Marketing, Automations, Finance, Insights, Team,
+Connections, Settings, Billing, Activity. On a laptop they sit in a left
+sidebar; on a phone, the main ones are a bottom tab bar and the rest a
+"More" sheet. The stamp is not used inside the dashboard, except faintly on
+the Overview header.
+
+| File | Aspect | Prompt |
+|---|---|---|
+| `22-dashboard-overview-desktop.png` | 16:9 | Overview on a laptop: sidebar with the logo and all sections; greeting "Good morning, Damai Family Clinic"; four number cards (conversations today, bookings this week, revenue booked, average reply time); today's bookings list; the latest chats; the signed-in role shown in the sidebar ("Owner"). |
+| `23-dashboard-overview-phone.png` | 9:16 | The same overview on a phone: greeting, the four numbers as a 2x2 grid, today's bookings, bottom tab bar (Overview, Chats, AI employees, Services, More). |
+| `24-ai-employees.png` | 16:9 | AI employees: cards like company staff ID cards. Each card has a two-colour band with the clinic's logo and name, a round avatar overlapping the band, name and role (Nadia, Reception, main / Farah, Dental desk / Maya, HR, staff only), a conversation count, buttons "Open page", "Copy link", "Website code", and small links "WhatsApp", "Call", "Change look". A button "Hire an AI employee". |
+| `25-ai-employee-look.png` | 9:16 | Changing an agent's look on a phone: three choices, Simple man, a realistic face from a gallery of diverse portraits, or "From your photo" marked as a paid add-on with first try free. Simple man options: man, woman, man in shemagh and iqal, woman in hijab. A "Movement" switch. A live preview. |
+| `26-hire-agent.png` | 9:16 | Hiring a new AI employee: pick a role (receptionist, customer support, HR, payroll, finance), marked public or staff only; name it; for staff-only roles, a box "What should it know?". |
+| `27-services.png` | 16:9 | Services and prices: an editable table (name, description, price, minutes), add and edit inline, a note "Your AI quotes these exactly." |
+| `28-knowledge.png` | 16:9 | Knowledge: typed notes and uploaded documents the agent learns from, with a size meter. |
+| `29-chats-inbox.png` | 16:9 | Chats inbox: conversation list on the left (customer, last message, time, which agent), the open conversation on the right, a "Take over" button so a staff member can reply, and a note when an agent handed over to a colleague. |
+| `30-chats-phone.png` | 9:16 | The inbox on a phone: list, then a tapped conversation full screen. |
+| `31-marketing.png` | 16:9 | Marketing: scheduled social posts with platforms, status and reach. |
+| `32-automations.png` | 16:9 | Automations: switch cards such as "Reminder the day before", "Ask for a review after the visit", "Win back customers after 90 days", each with an on/off switch. |
+| `33-finance.png` | 16:9 | Finance: paid and unpaid totals, invoice list with status. |
+| `34-insights.png` | 16:9 | Insights: charts of conversations, bookings and busiest hours; most asked questions. |
+| `35-team.png` | 16:9 | Team: staff with roles (owner, manager, staff, viewer) and their own access keys; practitioners who can be booked. |
+| `36-connections.png` | 16:9 | Connections: cards for WhatsApp Business, Google Calendar, Instagram, Google Business, each with status and "Connect". |
+| `37-settings.png` | 9:16 | Settings on a phone: business details, logo, colour pair picker (grid of two-colour cards), page style (Simple man style or realistic style) with a preview, opening hours, custom domain, owner key. |
+| `38-billing.png` | 9:16 | Billing: current plan, usage, the three plans, the avatar add-on. |
+| `39-activity.png` | 16:9 | Activity log: who changed what and when, in a clean list. |
+
+### D. Multi-business views
+
+| File | Aspect | Prompt |
+|---|---|---|
+| `40-group-branches.png` | 16:9 | A group with several branches: each branch as a card with its numbers, and totals across all branches. |
+| `41-agency.png` | 16:9 | A reseller (agency) dashboard: its own logo instead of Automology's, its client businesses as cards, and its branding settings. |
+| `42-master.png` | 16:9 | Platform admin view for Automology: all businesses, signups, usage, health. |
+
+### E. Brand pieces
+
+| File | Aspect | Prompt |
+|---|---|---|
+| `43-logo.png` | 1:1 | The logo: the Simple man figure in a rounded square, "Simple man" beside it, "by Automology" small underneath. Versions: on white, in white on colour, figure alone as an app icon. |
+| `44-stamp-backgrounds.png` | 16:9 | A sheet of six background panels in different colour fields, each with the giant rough-edged Simple man stamp cropped differently: standing, hand raised, head only, from the side edge. No text. |
+| `45-figure-variants.png` | 4:3 | Four Simple men side by side: man, woman (small bun), man in shemagh and iqal, woman in hijab. |
+| `46-trades.png` | 3:2 | The Simple man with one simple prop each: stethoscope (clinic), scissors (salon), chef's hat (restaurant), sweatband (gym), headset (support), lanyard badge (office). |
+| `47-pose-sheet.png` | 21:9 | Six poses for the animator, no text: standing still, head tilted listening, hand to chin thinking, one hand forward talking, small happy hop, one hand raised in hello. No dancing. |
+| `48-empty-states.png` | 1:1 | Four small empty-state scenes: no bookings yet, no chats yet, no services yet, all done. |
+| `49-portraits.png` | 1:1 | A 3x3 grid of realistic head-and-shoulders portraits for agents: Arab man, Arab woman in hijab, White woman, Black man, Latina woman, South Asian man, East Asian woman, Southeast Asian woman, Southeast Asian man. Same light and framing. |
+| `50-share-preview.png` | 16:9 | The picture shown when a link is shared in WhatsApp: logo, the stamp, "Your AI receptionist". Nothing near the edges. |
+| `51-system-states.png` | 9:16 | Loading, "page not found" and "something went wrong" screens, each with the Simple man and one helpful button. |
 
 ---
 
 ## Animation
 
-Nano Banana makes still images only. Three tools, three jobs:
+Gemini makes stills. For movement:
 
-**The Simple man: Rive** (rive.app). The figure has moods (listening,
-thinking, speaking, booked) that change while the customer chats. Rive is made
-for exactly that: the animator builds the poses once, the website tells it
-which mood to show, and it blends between them smoothly. The file is a few
-kilobytes, so the phone page stays fast. Lottie (After Effects) would also
-work but only plays fixed clips; it can't move smoothly from "thinking" to
-"speaking" the moment a reply arrives. Check Rive's current plans before
-starting; I don't know whether the free plan allows export.
+- **The Simple man's moods** (listening, thinking, speaking, a hop when a
+  booking is made, a raised hand): **Rive**, built from `47-pose-sheet.png`.
+  The `.riv` file plugs into the site; Claude wires it.
+- **A slowly moving background** for the landing page on laptops: **Veo** in
+  Gemini, from one of the stamp backgrounds, as a short silent loop.
+- **Interface movement** (sheets sliding, bubbles appearing, buttons):
+  Claude builds this in code.
 
-What to hand a Rive animator (or do yourself), so it plugs straight in:
+Rive file setup, to hand to whoever animates:
 
 ```
 File:           simple-man.riv
 Artboard:       SimpleMan, 120 x 172, figure standing on the bottom edge
 State machine:  Main
-Inputs:
-  listening   boolean   head tilts, still body
-  thinking    boolean   hand to chin, slow
-  speaking    boolean   one hand gently forward and back
-  booked      trigger   one small hop, then a hand raised, then back to idle
-  hello       trigger   one hand raised once, then rest
-  still       boolean   no idle movement at all (the owner's setting)
-  woman / shemagh / hijab        booleans, swap the head shapes
-  prop        number    0 none, 1 stethoscope, 2 scissors, 3 chef's hat,
-                        4 sweatband, 5 headset, 6 badge
-Idle:           barely moving: a slow breath, nothing else.
-Rules:          never dances; nothing loops faster than 3 seconds;
-                one colour, set from the website (Rive data binding, a
-                colour property called ink).
+Inputs:         listening, thinking, speaking (booleans)
+                booked, hello (triggers)
+                still (boolean: no movement at all)
+                woman, shemagh, hijab (booleans)
+                prop (number: 0 none, 1 stethoscope, 2 scissors,
+                      3 chef's hat, 4 sweatband, 5 headset, 6 badge)
+Idle:           a slow breath only
+Rules:          never dances; one colour set from the website
+                (data binding, a colour property called ink)
 ```
 
-Use `20-pose-sheet.png` as its storyboard. Put the finished `.riv` in
-`out/` and Claude wires it in place of today's code-drawn figure.
-
-**Background movement: Veo** (in Gemini, same place as Nano Banana). Give it
-`11-background-desktop.png` and ask: "A seamless 8 second loop. The sun sinks
-very slightly, the light shifts warmer, the figure does not move. No camera
-movement." Use it only on the landing page and only on a laptop. On phones it
-costs data and battery for little gain, so phones get the still image.
-
-**Everything else that moves** (buttons, the chat sheet sliding up, bubbles
-appearing, cards): Claude does this in code. It has to react to taps and
-follow the phone's "reduce motion" setting, which no design tool exports.
-
----
-
-## What Claude does with them
-
-- Takes the colours, spacing, corner shapes and mood from your picks and
-  builds them as real pages, phone first.
-- Picks the closest real fonts with Arabic support and shows them in the live
-  page, not as a font list.
-- Uses 11, 12 and 13 as actual image files on the site (after you approve
-  them), because those are pictures, not layout.
-- Ignores any wording in the images. Real wording comes from the product.
-
-Check before using any portrait commercially: Google's terms for images you
-generate. Nothing generated here may imitate a real person or another brand.
+Check Rive's current plans before starting; whether the free plan exports
+is not confirmed. Check Google's terms before using generated portraits
+commercially, and nothing generated may imitate a real person or brand.
