@@ -46,6 +46,29 @@ Habits that get much better results:
 8. **Don't upload Zumana's logo.** Describe what you like about it (the
    prompts do), so the result is ours and not a copy.
 
+### Gemini's "brand style" (use it once the mascot is approved)
+
+Gemini can save a brand style and apply it to every later image, which does
+the style-card job for you. Create it after Phase 1, from the approved
+mascot, not before. Name it `simple-man`. In its details, paste:
+
+```
+Simple man by Automology: an AI receptionist for clinics and salons.
+Mascot: the attached Simple man, used exactly as drawn. Never dances, no
+face, no clothes, no 3D, one flat colour.
+Signature: the mascot as a huge rough-edged stamp, cropped by the edges,
+one shade off a bold colour field behind it, tone-on-tone.
+Colours: Automology electric blue #3A2EFF with a warm partner colour; on a
+business's own pages, that business's colour plus a partner colour.
+Type and interface: clean Apple-like sans-serif, generous space, rounded
+corners, frosted-glass bars, calm. Arabic must look as good as English.
+Phone first. People shown are a global mix.
+```
+
+Then each screen becomes: "Create **a phone app screen** in **@simple-man**
+with" followed by the screen prompt from the tables below. The Master prompt
+is no longer needed while the brand style is selected.
+
 ## How to use, per screen
 
 1. New Gemini chat (Nano Banana Pro if you have it).
