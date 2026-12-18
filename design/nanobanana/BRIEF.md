@@ -66,8 +66,9 @@ Phone first. People shown are a global mix.
 ```
 
 Then each screen becomes: "Create **a phone app screen** in **@simple-man**
-with" followed by the screen prompt from the tables below. The Master prompt
-is no longer needed while the brand style is selected.
+with" followed by the screen prompt from the tables below. If results drift
+from the brand (plain stick figure, wrong mood), paste the Master prompt as
+well; how much the saved style carries on its own has not been tested.
 
 ## How to use, per screen
 
