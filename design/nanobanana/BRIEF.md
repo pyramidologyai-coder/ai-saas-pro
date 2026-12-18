@@ -12,11 +12,11 @@ Work in three phases. Each phase produces one approved image that every
 later prompt carries, so the whole product comes out as one family instead
 of 51 unrelated pictures.
 
-**Phase 1: the Simple man himself (do this first).** Today's figure only
-stands. What makes Zumana's mark work is the shape: drawn in one confident
-gesture, caught in motion, with character in the stroke. Run the
-**Mascot prompt** below until one figure feels alive. Save it as
-`out/00-mascot.png`. It replaces `refs/` in every later chat.
+**Phase 1: make the Simple man (do this first).** Today's figure only
+stands. What makes Zumana's mark work is the shape: drawn with character,
+caught in motion. The aim is that energy in something new and classy that
+is ours. Run the four **Mascot prompts** below. The result,
+`out/00-mascot.png`, replaces `refs/` in every later chat.
 
 **Phase 2: the style anchor.** Make screen 10 (the phone chat) with the
 new figure. Iterate until it is right, save it, and attach it to every
@@ -83,37 +83,78 @@ well; how much the saved style carries on its own has not been tested.
 
 ---
 
-## Mascot prompt (Phase 1)
+## Mascot prompts (Phase 1: making the Simple man)
 
-Attach both `refs/` images, then paste:
+The aim: inspired by the energy of beach-club marks, but new and classy,
+ours alone. Work in four rounds in one Gemini chat, so it remembers what
+you picked. Attach `refs/simple-man.png` only in round 1, as the starting
+point, not as something to copy.
+
+### Round 1: six different directions
 
 ```
-Redesign this stick figure into a brand mascot called "Simple man", for an
-AI receptionist product. Keep the same anatomy: one round head and five
-strokes (body, two arms, two legs), so it stays instantly simple.
+I am creating a brand mascot called "Simple man" for "Simple man by
+Automology", an AI receptionist for clinics and salons. The attached stick
+figure is only a starting point. I want something new, classy and
+timeless that nobody else owns: think of a mark that could sit on a
+luxury hotel door as easily as on a phone app.
 
-What to change: it must have character and life in its shape. Draw it as
-if with one confident brush or marker gesture per limb: strokes that taper
-and swell, slightly dry or rough edges, a head that is a bold ink blot
-rather than a perfect circle, a little asymmetry. Catch it in motion, with
-a clear line of action through the body: leaning in to greet someone,
-striding forward with a hand raised, an open welcoming gesture, a light
-step off the ground. Warm, friendly, confident, a host welcoming you in.
+It must stay a simple human figure: a head and a few strokes for body,
+arms and legs, so it can greet, listen and point. No face, no clothes, no
+cartoon eyes, no 3D, one flat colour. It never dances.
 
-It must never dance. No face, no clothes, no cartoon eyes, no 3D, no
-gradients inside the figure. One flat colour. It must still read clearly
-at 24 pixels as an app icon and look powerful blown up huge as a cropped
-background mark.
-
-Show 6 different versions in a 2x3 grid on a plain warm background, each a
-different pose and brush character, with no text.
+Show six different directions in a 2x3 grid, all in black on warm white,
+no text:
+1. Brush gesture: each limb one confident ink-brush stroke, tapering and
+   swelling, rough dry edges, caught mid-motion greeting someone.
+2. One line: the whole figure drawn as a single unbroken elegant line,
+   like a master's line drawing, one hand raised.
+3. Pictogram: built from a circle and bars of different weights, precise
+   and architectural, like a timeless public sign, leaning slightly
+   forward to welcome.
+4. Negative space: the figure cut out of a rounded square or a speech
+   bubble, so the logo and the chat idea are one shape.
+5. Carved: hand-cut like a woodblock or a Balinese carving, slightly
+   irregular, warm and crafted, arms open.
+6. Monogram: the figure's pose also reads as a letter S, subtly.
 ```
 
-Then: pick the best, ask for 4 variations of it, pick again. Finally ask:
-"Now show the chosen figure as a logo: the figure plus the words 'Simple
-man' and small 'by Automology', in 3 layouts, plus the figure alone as an
-app icon." Save the figure as `out/00-mascot.png` and the logo as
-`out/43-logo.png`.
+### Round 2: go deeper on the two you like
+
+```
+I like number X and number Y. Show four new variations of each in a 2x4
+grid: different poses and stroke character, same direction. Keep them
+classy and simple.
+```
+
+### Round 3: test the favourite
+
+```
+Take this one [describe or attach it]. Show it in a grid:
+- tiny, as a 64 pixel app icon on a white rounded square
+- huge and cropped, as a background mark one shade off a deep blue field
+- in white on electric blue #3A2EFF
+- in five poses: standing, listening (head tilted), thinking (hand to
+  chin), talking (one hand forward), hello (one hand raised)
+- with a shemagh and iqal, and with a hijab, as simple shapes
+```
+
+A good mascot passes all of these: readable tiny, striking huge, still
+itself in every pose. If it fails one, go back to round 2. (Directions 4
+and 6 are beautiful logos but hard to pose, which matters for the
+animation.)
+
+### Round 4: the logo
+
+```
+Now the logo: this figure with the words "Simple man" and, smaller,
+"by Automology". Show three layouts (side by side, stacked, figure inside
+a rounded square), each on white and on electric blue #3A2EFF.
+```
+
+Save the figure alone as `out/00-mascot.png`, the five poses as
+`out/00-mascot-poses.png`, and the logo as `out/43-logo.png`. Then set up
+Gemini's brand style (below) with `00-mascot.png`.
 
 ---
 
