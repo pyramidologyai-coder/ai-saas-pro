@@ -265,8 +265,39 @@ export async function POST(req: NextRequest) {
       console.error("colleagues failed:", e?.message ?? e);
     }
 
+    // Does the business already know this person? If so, tell the agent in one
+    // line, so a regular is greeted as one rather than as a stranger. Public
+    // agents only — an internal agent is not talking to a customer. It returns a
+    // last visit to greet from, never a record to quote.
+    let recall = "";
+    if (employee.audience === "public") {
+      try {
+        const { data: rc } = await db.rpc("customer_recall", {
+          p_tenant_slug: slug, p_session: session,
+        });
+        const c = rc as any;
+        if (c?.seen) {
+          const when = c.last_when ? formatWhen(c.last_when, tenant.timezone) : null;
+          recall =
+            `\n\nRETURNING CUSTOMER. You have helped this person before` +
+            (c.name ? `, ${c.name}` : "") +
+            `. Last time it was ${c.last_service ?? "a visit"}${when ? ` on ${when}` : ""} ` +
+            `(${c.visits} on record). Greet them as a regular if it fits naturally; ` +
+            `never recite details they did not ask for.`;
+        }
+      } catch (e: any) {
+        console.error("recall failed:", e?.message ?? e);
+      }
+    }
+
+    // The actions a public agent can take, named at runtime so every public
+    // agent has them without a template rebuild — the same way handover and the
+    // dialect note are added. Internal agents do not serve customers, so they
+    // never get these.
+    const actions = employee.audience === "public" ? ACTIONS : "";
+
     const result = await askModel({
-      system: `${employee.compiled_prompt}\n\nToday is ${today}.${briefing}${colleagues}${DIALECT}`,
+      system: `${employee.compiled_prompt}\n\nToday is ${today}.${briefing}${colleagues}${recall}${actions}${DIALECT}`,
       messages: [...turns, { role: "user", content: message }],
     });
     const latencyMs = Date.now() - started;
@@ -315,7 +346,8 @@ export async function POST(req: NextRequest) {
 
     // Someone who talks about booking and then drifts off is a near miss the
     // business never hears about. Record what we had, so it can be followed up.
-    if (!BOOK_TAG.test(reply) && /book|appointment|slot|reserve|temujanji/i.test(message)) {
+    if (!BOOK_TAG.test(reply) && !RESCHEDULE_TAG.test(reply) && !CANCEL_TAG.test(reply)
+        && !LEAD_TAG.test(reply) && /book|appointment|slot|reserve|temujanji/i.test(message)) {
       db.rpc("note_booking_attempt", {
         p_tenant_slug: slug,
         p_conversation_id: conversation.id,
@@ -386,6 +418,73 @@ export async function POST(req: NextRequest) {
       } else {
         reply = bookingFailureMessage(r?.reason);
       }
+    }
+
+    // Reschedule an existing appointment, in the conversation. The tag is
+    // stripped; reschedule_in_chat finds the booking (this chat, or the phone
+    // given) and reuses every 0030 guard. On "multiple" or "no_booking" the reply
+    // is replaced with the one question that unblocks it, since the model wrote
+    // its line before it knew.
+    const resched = reply.match(RESCHEDULE_TAG);
+    if (resched) {
+      reply = reply.replace(RESCHEDULE_TAG, "").trim();
+      const { data: rr } = await db.rpc("reschedule_in_chat", {
+        p_tenant_slug: slug,
+        p_conversation_id: conversation.id,
+        p_new_local: (resched[1] ?? "").trim(),
+        p_phone: (resched[2] ?? "").trim() || null,
+      });
+      const r = rr as any;
+      if (r?.ok) {
+        const line = `Done — I've moved it to ${r.when}.`;
+        reply = reply ? `${reply}\n\n${line}` : line;
+      } else {
+        reply = changeFailureMessage(r?.reason, r?.options);
+      }
+    }
+
+    // Cancel an existing appointment — same lookup, same guards. Skipped if a
+    // reschedule already ran this turn, so one turn never does both.
+    const cancelTag = !resched ? reply.match(CANCEL_TAG) : null;
+    if (cancelTag) {
+      reply = reply.replace(CANCEL_TAG, "").trim();
+      const { data: cr } = await db.rpc("cancel_in_chat", {
+        p_tenant_slug: slug,
+        p_conversation_id: conversation.id,
+        p_phone: (cancelTag[1] ?? "").trim() || null,
+        p_reason: (cancelTag[2] ?? "").trim() || null,
+      });
+      const r = cr as any;
+      if (r?.ok) {
+        const line = `That's cancelled for you, and the slot is free again. Hope to see you another time.`;
+        reply = reply ? `${reply}\n\n${line}` : line;
+      } else {
+        reply = changeFailureMessage(r?.reason, r?.options);
+      }
+    }
+
+    // Take a message / callback when the agent cannot finish something itself and
+    // it is not an emergency. A conversation that would have drifted off becomes a
+    // follow-up the owner sees.
+    const leadTag = reply.match(LEAD_TAG);
+    if (leadTag) {
+      reply = reply.replace(LEAD_TAG, "").trim();
+      const { data: lr } = await db.rpc("capture_lead", {
+        p_tenant_slug: slug,
+        p_conversation_id: conversation.id,
+        p_name: (leadTag[1] ?? "").trim() || null,
+        p_phone: (leadTag[2] ?? "").trim() || null,
+        p_topic: (leadTag[3] ?? "").trim() || null,
+      });
+      const r = lr as any;
+      if (r?.ok) {
+        const line = `Thanks — I've passed this to the team and someone will get back to you.`;
+        reply = reply ? `${reply}\n\n${line}` : line;
+      } else if (r?.reason === "no_contact") {
+        const line = `Could I take a phone number so someone can call you back?`;
+        reply = reply ? `${reply}\n\n${line}` : line;
+      }
+      // other failures: leave the agent's own words, nothing was recorded
     }
 
     // ── 8 · Persist ─────────────────────────────────────────────────────────
@@ -459,6 +558,14 @@ const BOOK_TAG = /\[\[BOOK\s+service="([^"]*)"\s+when="([^"]*)"\s+name="([^"]*)"
 // target and enforces the public→internal rule; the model only names a slug.
 const HANDOVER_TAG = /\[\[HANDOVER\s+to="([^"]*)"(?:\s+reason="([^"]*)")?\s*\]\]/i;
 
+// The three in-chat actions beyond booking (0056). The server finds the booking
+// and executes; the model only names a new time, a phone, a reason. All fields
+// but the new time (reschedule) are optional, so a tag with only what the agent
+// has still parses.
+const RESCHEDULE_TAG = /\[\[RESCHEDULE\s+when="([^"]*)"(?:\s+phone="([^"]*)")?\s*\]\]/i;
+const CANCEL_TAG = /\[\[CANCEL(?:\s+phone="([^"]*)")?(?:\s+reason="([^"]*)")?\s*\]\]/i;
+const LEAD_TAG = /\[\[LEAD(?:\s+name="([^"]*)")?(?:\s+phone="([^"]*)")?(?:\s+topic="([^"]*)")?\s*\]\]/i;
+
 function parseHandoverTag(text: string): { to: string; reason: string } | null {
   const m = text.match(HANDOVER_TAG);
   if (!m || !m[1]?.trim()) return null;
@@ -506,6 +613,37 @@ function bookingFailureMessage(reason?: string): string {
       return "I couldn't match that to one of our services. Which one did you want?";
     default:
       return "I couldn't complete that booking. Let me get a colleague to help — someone will follow up shortly.";
+  }
+}
+
+/** Why a reschedule or cancel couldn't go through, turned into one plain line
+ *  the agent says back. "multiple" and "no_booking" are this file's own; the rest
+ *  come straight from reschedule_by_token / cancel_by_token (0030). */
+function changeFailureMessage(reason?: string, options?: string): string {
+  switch (reason) {
+    case "no_booking":
+      return "I can't see an upcoming appointment to change from here. What phone number was it booked under?";
+    case "multiple":
+      return `You've a few coming up${options ? `: ${options}` : ""}. Which one did you mean?`;
+    case "too_late":
+      return "It's too close to the appointment to change it online now — please give us a call and we'll sort it out.";
+    case "closed_that_day":
+    case "outside_hours":
+      return "We're closed then — could you pick a time within our opening hours?";
+    case "too_soon":
+      return "That's a little too soon — could you choose a slightly later time?";
+    case "fully_booked":
+      return "We're fully booked at that time. Would another slot work?";
+    case "slot_taken":
+      return "That slot was just taken, sorry. Would another time work?";
+    case "bad_datetime":
+      return "I didn't quite catch the new time — which day and time would you like?";
+    case "already_cancelled":
+      return "That appointment is already cancelled.";
+    case "already_completed":
+      return "That appointment has already taken place.";
+    default:
+      return "I couldn't make that change — let me get a colleague to help, someone will follow up shortly.";
   }
 }
 
@@ -617,6 +755,29 @@ function extractEmail(text: string): string | null {
  * below are what the model was missing; each list is the handful of everyday
  * words that give a dialect away, and the instruction is to answer with them.
  */
+/**
+ * The actions a public agent may take, added to its prompt at runtime (not baked
+ * into each sector template) so every public agent gains them at once and the
+ * wording can be fixed in one place. The booking tag itself stays in the sector
+ * templates; this is everything beyond it.
+ */
+const ACTIONS =
+  "\n\nACTIONS YOU CAN TAKE. You carry these out by ending your reply with a tag " +
+  "on its own line. Never write a tag's name as a word and never show a tag to the " +
+  "customer — reply naturally, then add the tag once you have what it needs. " +
+  "Confirm the details back first, the same way you do before booking.\n" +
+  "- Move an existing appointment to a new time:\n" +
+  "  [[RESCHEDULE when=\"YYYY-MM-DDTHH:MM\" phone=\"their number if they gave one\"]]\n" +
+  "- Cancel an appointment they no longer want:\n" +
+  "  [[CANCEL phone=\"their number if they gave one\" reason=\"short reason if they gave one\"]]\n" +
+  "- Take a message when you cannot finish something and it is not urgent — get a " +
+  "name and a number first:\n" +
+  "  [[LEAD name=\"...\" phone=\"...\" topic=\"what it is about\"]]\n" +
+  "For a change or cancellation the system finds their booking from this chat. If " +
+  "it cannot, it will tell you to ask which phone number the booking was made under " +
+  "— ask, then add the tag again with phone set. Never claim an appointment was " +
+  "moved or cancelled unless you have added the tag for it.";
+
 const DIALECT =
   "\n\nLANGUAGE. Answer in the language and the variety the customer writes in. " +
   "If they write Arabic in a dialect, reply in that same dialect, plainly, using " +
