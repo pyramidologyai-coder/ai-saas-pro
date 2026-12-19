@@ -310,8 +310,23 @@ pages here, so it touches several of the pages above.
 
 ## Connections & infrastructure
 
-- 🔑 **Payments (Stripe)** — not connected. Needs `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET`, then wire + test a subscription. **(M)**
-- 🔑 **Email deliverability** — key set, sending domain unverified → spam. Needs DNS on Cloudflare set to "DNS only". **(M, partner's Cloudflare)**
+- ✅ **Payments (Stripe)** — connected and verified live end-to-end (19 Dec, test
+  mode). See the detailed note higher up.
+- 🔑 **Email deliverability** — key set, sending domain unverified → spam.
+  Diagnosed 19 Dec: Resend has **two subdomains, both "Failed"** —
+  `support.automology.com` and `contact.automology.com` — because their DNS
+  records were never added. Plan: use **`support.automology.com`**, set
+  `EMAIL_FROM = Automology <hello@support.automology.com>`. Sending needs three
+  records in the `automology.com` Cloudflare zone, all **DNS Only (grey cloud)** —
+  two are **CNAME** (`rsend.support` → `rsend-apne1.forge.rmta.net`,
+  `send.support` → `send.forge.rmta.net`) so proxying would break them — plus the
+  DKIM TXT at `resend._domainkey.support` (`p=…` from the Resend page). Skip the
+  MX "receiving" record (not needed for sending, and it conflicts). Root
+  `automology.com` carries `v=spf1 -all` and an unrelated inbound MX to
+  twsolutions — leave both; Resend sends via the subnub so they don't matter.
+  **Blocked: Tarek's current Cloudflare login has no edit rights on the
+  `automology.com` zone.** Needs the owning account, or a Member invite with DNS
+  edit. ~5 min once in. **(M, partner's Cloudflare)**
 - 🔑 **Supabase paid upgrade** — free tier pauses when idle (caused the 3-week blackout). **(S)**
 - ⚠️ **Automations run once/day** on Vercel Hobby; external scheduler is the free workaround. **(S)**
 - ⬜ **Error monitoring** — failures are currently silent. **(M)**
