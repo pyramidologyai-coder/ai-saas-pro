@@ -27,12 +27,17 @@ artifact, "Automology — Where We Are".
   needs a provider pick + key + per-use cost — teed up for Tarek, not built.
   Voice output is audio on the device, so it can't be auto-verified — Tarek to
   listen on his phone.
-- ⏳ **Stripe is code-complete, waiting only on keys.** `/api/billing` (Checkout)
-  and `/api/billing/webhook` (HMAC-verified, replay-protected, maps the four
-  key events to subscription status) are done and correct. `/api/health` still
-  shows payments + stripe_webhook "missing". Set `STRIPE_SECRET_KEY` and
-  `STRIPE_WEBHOOK_SECRET` in Vercel and it works — no code change. Can verify
-  end-to-end with Stripe test keys + a test card once they're in.
+- ✅ **Stripe is live and verified end-to-end (19 Dec 2026, test mode).**
+  `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` set in Vercel; `/api/health`
+  reports payments + stripe_webhook "set". Ran a real test checkout against
+  `sunrise-hair` (card 4242): `checkout.session.completed` reached the webhook,
+  the signature verified against the `whsec_`, and `set_subscription` flipped the
+  row `trialing` → `active` with `provider_customer` + `provider_sub` stored. No
+  code change was needed — it was always a keys problem.
+  One cosmetic gap: `subscriptions.amount` stays null on the initial `completed`
+  event (the event carries no price); it would fill on a later
+  `customer.subscription.updated`. Patch the webhook to store amount on
+  completion if we want it tidy — not blocking.
 - ✅ **Team view cards** (commit 39e3686): each AI employee in the dashboard
   is a staff card with the business's logo, a two-colour band, and open page,
   copy link, website code, WhatsApp and call (from `lib/reach.ts`). Internal
