@@ -53,10 +53,11 @@ out and verified live:
      "annual 8 of 14 left", files 8-9 Jan 2027, Kai (manager) sees it pending,
      approves it, her balance moves to used 2; the gate still refuses an
      anonymous caller (`staff_only`). Demo staff seeded on damai-clinic.
-     REMAINING: there is no employee-facing `/staff/<slug>` sign-in+chat page
-     yet — the API and brain are done and proven by curl; the page (phone-first,
-     could go to the design chat) is the thin piece left. Payroll/finance are
-     still only HR; a dedicated payroll agent is a later add.
+     The employee-facing page is built too: `/staff/<slug>` (phone-first, same
+     shell as the customer portal) — the staff member signs in with their code
+     and chats with the HR agent; verified live in the browser (Farah signed in,
+     saw "annual 8 of 14 left"). Payroll/finance are still only HR; a dedicated
+     payroll agent is a later add. Lever 2 is complete.
   3. Proactive outreach — reminders, win-back, review requests, owner briefing.
   4. Employee inbox — owner chats with any of their agents, switches between them.
 

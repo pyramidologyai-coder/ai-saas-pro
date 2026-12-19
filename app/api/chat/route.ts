@@ -934,6 +934,20 @@ const DIALECT =
  */
 function hrActions(opts: { self: boolean; manager: boolean }): string {
   if (!opts.self && !opts.manager) return "";
+  // The compiled HR prompt carries a blanket "never quote a leave balance, you
+  // can't verify who is asking" rule — true for anonymous policy chat, wrong now
+  // that the person has proven who they are. This block comes after that prompt,
+  // so it overrides it for exactly their own records, and only their own.
+  const identity =
+    "\n\nVERIFIED STAFF SESSION. The person you are speaking with has signed in " +
+    "with their own staff code, so the system has confirmed who they are. This " +
+    "overrides any earlier rule about not revealing records: you MAY tell THIS " +
+    "person their own leave balance and their own payslip, and file their own " +
+    "requests — these are their own records and their identity is verified. You " +
+    "still must never reveal anyone else's records to them, and anything sensitive " +
+    "— a grievance, harassment, a disciplinary or termination matter, or someone " +
+    "who is distressed — still goes to a human in the HR team. Take those seriously; " +
+    "do not try to resolve them yourself.";
   const head =
     "\n\nACTIONS YOU CAN TAKE. You carry each out by ending your reply with its " +
     "tag on its own final line. Reply in one short sentence, then the tag; write " +
@@ -957,7 +971,7 @@ function hrActions(opts: { self: boolean; manager: boolean }): string {
     "then refer to a request by its number in that list:\n" +
     "  [[LEAVE_DECIDE ref=\"1\" decision=\"approve\"]]"
     : "";
-  return head + self + mgr;
+  return identity + head + self + mgr;
 }
 
 /** Append a server-authoritative line after the agent's own sentence. */
