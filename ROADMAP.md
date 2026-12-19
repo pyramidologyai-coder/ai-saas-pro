@@ -37,8 +37,26 @@ out and verified live:
      Also hardened a Gemini reasoning-leak: thought parts are dropped in
      `lib/llm.ts`, the chat route strips any stray tag fragment, and the action
      instruction now resolves the date and confirms before emitting the tag.
-  2. Make HR/payroll/finance real — staff identity + a records layer so they
-     answer a real leave balance, file a request, show a payslip. **Next.**
+  2. **Make HR real — DONE, verified live 20 Dec.** The HR agent was a policy
+     FAQ with nothing behind it. Now a staff member signs in with their own
+     access code (`/api/staff/login`, a signed staff cookie mirroring the tenant
+     one, `lib/auth.ts`) and the HR agent acts on real records, same
+     tag -> validate -> execute contract as booking (schema `db/0057_hr_records.sql`):
+     tells them their own leave balance; files a leave request (capped at what
+     remains, owner alerted via outbox); reads back a payslip. An owner/manager
+     on the same agent gets the team view and approves or declines a pending
+     request by its number — approval is the only path that moves days into
+     "used", in the same statement that flips the status. The staff id comes
+     from the session, never the model, so nobody reads a colleague's balance.
+     The gate at the top of the chat route now opens for a signed-in staff
+     member too. Verified end to end on the deployment: Farah (staff) sees
+     "annual 8 of 14 left", files 8-9 Jan 2027, Kai (manager) sees it pending,
+     approves it, her balance moves to used 2; the gate still refuses an
+     anonymous caller (`staff_only`). Demo staff seeded on damai-clinic.
+     REMAINING: there is no employee-facing `/staff/<slug>` sign-in+chat page
+     yet — the API and brain are done and proven by curl; the page (phone-first,
+     could go to the design chat) is the thin piece left. Payroll/finance are
+     still only HR; a dedicated payroll agent is a later add.
   3. Proactive outreach — reminders, win-back, review requests, owner briefing.
   4. Employee inbox — owner chats with any of their agents, switches between them.
 
