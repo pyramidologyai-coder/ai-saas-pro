@@ -18,6 +18,30 @@ table, is in `docs/STATUS_2026-12-06.md`. A 16-slide deck telling the same
 story (problem, solution, market, honest opinion) was published as a Claude
 artifact, "Automology — Where We Are".
 
+**Depth programme — "make it worth paying for" (started 19 Dec 2026)**
+Tarek's call: the product felt level-1 (agents answer, they don't *do*). Audited
+and confirmed — only the public agent (booking) and the owner assistant (figures
++ confirm) took any real action; HR/payroll/finance were FAQ personas with no
+identity, no records, no actions. Containment is strong though: verified live
+that a public agent refuses out-of-scope, won't leak another business, and
+resists prompt injection. Four levers agreed, to build one by one, each rolled
+out and verified live:
+  1. **Real agent actions — DONE, verified live 19 Dec.** Public agents can now,
+     on the same tag→validate→execute contract as booking (0056):
+     reschedule an appointment in chat, cancel one, capture a lead/callback with
+     an owner alert, and recall a returning customer by name. Reschedule/cancel
+     reuse the 0030 token functions, so every guard still holds. Verified
+     end-to-end on the deployment: booked → moved (DB row + rescheduled_from) →
+     cancelled; lead row created on a single-agent clinic (a multi-agent one
+     correctly hands over to a colleague instead); recall returns the last visit.
+     Also hardened a Gemini reasoning-leak: thought parts are dropped in
+     `lib/llm.ts`, the chat route strips any stray tag fragment, and the action
+     instruction now resolves the date and confirms before emitting the tag.
+  2. Make HR/payroll/finance real — staff identity + a records layer so they
+     answer a real leave balance, file a request, show a payslip. **Next.**
+  3. Proactive outreach — reminders, win-back, review requests, owner briefing.
+  4. Employee inbox — owner chats with any of their agents, switches between them.
+
 **Done this week**
 - ✅ **Voice polish** (free/browser path): phone numbers are now read out in
   small digit groups ("plus six zero, three, …") instead of as one enormous
