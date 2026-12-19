@@ -544,7 +544,11 @@ export async function POST(req: NextRequest) {
           p_end: (lreq[2] ?? "").trim() || null,
           p_note: (lreq[4] ?? "").trim() || null,
         });
-        reply = appendLine(reply, formatLeaveFiled(data));
+        // On failure, replace the agent's optimistic "submitted" line with the
+        // reason — appending would leave the reply contradicting itself.
+        reply = (data as any)?.ok
+          ? appendLine(reply, formatLeaveFiled(data))
+          : formatLeaveFiled(data);
       }
 
       const pslip = hrStaffId ? reply.match(PAYSLIP_TAG) : null;
@@ -582,7 +586,10 @@ export async function POST(req: NextRequest) {
             p_decision: (dec[2] ?? "approve").trim(),
             p_decider: hrStaffId,
           });
-          reply = appendLine(reply, formatDecision(data, target.who));
+          // Replace on failure for the same reason as a leave request.
+          reply = (data as any)?.ok
+            ? appendLine(reply, formatDecision(data, target.who))
+            : formatDecision(data, target.who);
         }
       }
     }
@@ -962,7 +969,7 @@ function formatBalance(data: any): string {
   if (!data?.ok) return "I can't read your leave balance just now.";
   const rows = (data.balances ?? []) as any[];
   if (rows.length === 0) {
-    return "I don't have a leave balance on file for you — your manager can set one up.";
+    return "There's no leave balance on file for you yet — your manager can set one up.";
   }
   const parts = rows.map(r => {
     const left = `${r.remaining} of ${r.entitlement} day${r.entitlement === 1 ? "" : "s"} left`;
@@ -983,7 +990,7 @@ function formatLeaveFiled(data: any): string {
       return `That's more than you have left — you've ${data.remaining} day${data.remaining === 1 ? "" : "s"} ` +
         `of ${data.type} leave remaining.`;
     case "no_balance":
-      return `You don't have a ${data.type} leave balance on file — your manager can set one up.`;
+      return `There's no ${data.type} leave balance on file for you this year — your manager can set one up.`;
     case "in_the_past":
       return "That start date has already passed — which dates did you mean?";
     case "bad_dates":
