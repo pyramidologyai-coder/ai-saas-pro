@@ -103,7 +103,13 @@ async function askGemini(opts: {
     throw new Error(`gemini returned no usable text (${cand?.finishReason ?? "empty"})`);
   }
 
+  // A reasoning-style flash model can return its thinking as its own part
+  // (p.thought === true). That is working-out, not the answer, and it must never
+  // reach the customer — on an uncertain turn (a vague "next Tuesday") it will
+  // otherwise spill a paragraph of deliberation, and a half-formed [[tag]] with
+  // it. Keep only the real answer parts.
   const text = (cand.content?.parts ?? [])
+    .filter((p: any) => !p.thought)
     .map((p: any) => p.text ?? "")
     .join("")
     .trim();

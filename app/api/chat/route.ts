@@ -487,6 +487,20 @@ export async function POST(req: NextRequest) {
       // other failures: leave the agent's own words, nothing was recorded
     }
 
+    // Safety net. By here every tag we understand has been consumed and stripped.
+    // Anything bracketed that remains is a tag the model malformed, duplicated, or
+    // was cut off mid-way through — never something the customer should see. Remove
+    // a complete leftover, an unclosed one running to the end, and an orphan tail
+    // (a "...]]" with no opening "[[", from a reply that began mid-tag).
+    reply = reply.replace(/\[\[[\s\S]*?\]\]/g, "").replace(/\[\[[\s\S]*$/, "").trim();
+    if (!reply.includes("[[") && reply.includes("]]")) {
+      reply = reply.slice(reply.indexOf("]]") + 2).trim();
+    }
+    // If stripping leaves nothing usable, don't send an empty bubble.
+    if (!reply) {
+      reply = "Sorry — could you say that once more?";
+    }
+
     // ── 8 · Persist ─────────────────────────────────────────────────────────
     // Before returning. If the browser drops the response, this must survive.
     await db.from("messages").insert([
@@ -762,13 +776,16 @@ function extractEmail(text: string): string | null {
  * templates; this is everything beyond it.
  */
 const ACTIONS =
-  "\n\nACTIONS YOU CAN TAKE. You carry these out by ending your reply with a tag " +
-  "on its own line. Never write a tag's name as a word and never show a tag to the " +
-  "customer — reply naturally, then add the tag once you have what it needs. " +
-  "Confirm the details back first, the same way you do before booking.\n" +
-  "- Move an existing appointment to a new time:\n" +
+  "\n\nACTIONS YOU CAN TAKE (beyond booking). You carry each out by ending your " +
+  "reply with its tag on its own final line. Reply in one short sentence, then the " +
+  "tag. Write nothing after the tag. Never show a tag, or anything in double square " +
+  "brackets, to the customer, and never show your working — give the answer, not " +
+  "your reasoning. Resolve any day they give (\"tomorrow\", \"next Tuesday\") to a " +
+  "real calendar date from \"Today is ...\" above, exactly as you do for a booking.\n" +
+  "- Move an existing appointment. First say the new day and time back and wait for " +
+  "a yes; then, on the next turn:\n" +
   "  [[RESCHEDULE when=\"YYYY-MM-DDTHH:MM\" phone=\"their number if they gave one\"]]\n" +
-  "- Cancel an appointment they no longer want:\n" +
+  "- Cancel an appointment they confirm they no longer want:\n" +
   "  [[CANCEL phone=\"their number if they gave one\" reason=\"short reason if they gave one\"]]\n" +
   "- Take a message when you cannot finish something and it is not urgent — get a " +
   "name and a number first:\n" +
