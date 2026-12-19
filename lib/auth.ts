@@ -11,6 +11,11 @@
 
 export const AUTH_COOKIE = "automology_auth";
 export const TENANT_COOKIE = "automology_tenant";
+// An individual staff member's session, set when they sign in with their own
+// access code (see /api/staff/login). Distinct from the tenant cookie, which is
+// the business as a whole: this one carries which person it is, so an internal
+// HR agent can answer "my leave" for exactly them and no one else.
+export const STAFF_COOKIE = "automology_staff";
 
 /** SHA-256 hex. Works in the Edge runtime and in Node. */
 export async function tokenFor(secret: string): Promise<string> {
@@ -101,6 +106,32 @@ async function hmacHex(secret: string, message: string): Promise<string> {
 /** The signature written into a tenant, agency or org cookie at login. */
 export async function signSession(slug: string, role: string): Promise<string> {
   return hmacHex(process.env.DASHBOARD_PASSWORD ?? "", `sess:v1:${slug}:${role}`);
+}
+
+/* ── staff sessions ──────────────────────────────────────────────────────────
+ * The same HMAC scheme as the tenant cookie, but binding a person, not a
+ * business. The cookie is `slug:staffId:role:sig`, sig keyed by the master
+ * password over all three — so the staffId cannot be swapped for a colleague's
+ * without invalidating the signature. The access code is proven once at login
+ * (staff_identify in the database) and never stored in the cookie. Keyed on
+ * DASHBOARD_PASSWORD for the same reason as the tenant cookie: rotating it signs
+ * everyone out rather than leaving a second secret that could sit unset. */
+export async function signStaff(slug: string, staffId: string, role: string): Promise<string> {
+  return hmacHex(process.env.DASHBOARD_PASSWORD ?? "", `staff:v1:${slug}:${staffId}:${role}`);
+}
+
+/** The trusted staff identity in a staff cookie, or null if absent or forged. */
+export async function verifiedStaff(
+  req: { cookies: { get(name: string): { value: string } | undefined } },
+): Promise<{ slug: string; staffId: string; role: string } | null> {
+  const cookie = req.cookies.get(STAFF_COOKIE)?.value;
+  if (!cookie) return null;
+  const parts = cookie.split(":");
+  if (parts.length < 4) return null;         // slug:staffId:role:sig
+  const [slug, staffId, role, sig] = parts;
+  if (!slug || !staffId || !role || !sig) return null;
+  const expected = await signStaff(slug, staffId, role);
+  return safeEqual(sig, expected) ? { slug, staffId, role } : null;
 }
 
 /** The trusted slug and role in a tenant cookie, or null if absent or forged. */

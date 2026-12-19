@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { sendEmail, bookingEmail, alertEmail } from "@/lib/email";
 import { askModel } from "@/lib/llm";
-import { verifiedScope } from "@/lib/auth";
+import { verifiedScope, verifiedStaff } from "@/lib/auth";
 
 const MAX_CHARS = 2000;
 const COST_CAP_USD = 0.40;
@@ -104,16 +104,23 @@ export async function POST(req: NextRequest) {
 
     if (!employee) return NextResponse.json({ error: "no_agent" }, { status: 503 });
 
+    // Who is asking, verified. The business session (master, or a signed tenant
+    // cookie) is the owner/manager; a staff cookie is one named employee signed
+    // in with their own code. Both are read here so the gate and the HR actions
+    // below agree on a single notion of identity.
+    const scope = await verifiedScope(req);
+    const staffSession = await verifiedStaff(req);
+    const staffHere = staffSession && staffSession.slug === slug ? staffSession : null;
+    const ownerSession = scope.master || scope.slug === slug;
+
     // THE GATE. An internal agent knows staff-only material — HR policy,
     // payroll process, finance rules. It must never answer an anonymous
-    // visitor, whatever the origin check said.
+    // visitor, whatever the origin check said. A business session (owner) or a
+    // staff member signed in to this same business may reach it; nobody else. A
+    // slug prefix on an unsigned cookie is not proof — both checks are of a
+    // signature only the server can produce.
     if (employee.audience === "internal") {
-      // Verify the session — a slug prefix on an unsigned cookie is not proof.
-      // ownsThis holds only for the checked master cookie or a signed tenant
-      // cookie for this same business.
-      const scope = await verifiedScope(req);
-      const ownsThis = scope.master || scope.slug === slug;
-      if (!ownsThis) {
+      if (!ownerSession && !staffHere) {
         console.warn(`blocked anonymous access to internal agent "${employee.slug}" (${slug})`);
         return NextResponse.json({ error: "staff_only" }, { status: 403 });
       }
@@ -249,7 +256,7 @@ export async function POST(req: NextRequest) {
     // the query never returns an internal agent, so a public agent is not even
     // aware they exist and cannot be argued into naming one.
     let colleagues = "";
-    try {
+    if (employee.audience === "public") try {
       const { data: mates } = await db.rpc("public_colleagues", { p_agent_id: employee.id });
       const list = (mates as any[]) ?? [];
       if (list.length > 0) {
@@ -296,8 +303,34 @@ export async function POST(req: NextRequest) {
     // never get these.
     const actions = employee.audience === "public" ? ACTIONS : "";
 
+    // Internal HR agent: the staff-facing actions, shaped by who is asking. A
+    // signed-in employee gets their own balance, requests and payslip; an
+    // owner/manager also gets the team view and can decide a pending request.
+    // The staff id comes from the session here and is passed to the functions
+    // server-side — the model never sees it, the same contract as a booking id.
+    const hrSector = employee.audience === "internal" && (employee as any).sector_id === "hr";
+    const hrStaffId = staffHere ? staffHere.staffId : null;
+    const hrManager = scope.master
+      || (ownerSession && (scope.role === "owner" || scope.role === "manager"))
+      || (!!staffHere && (staffHere.role === "owner" || staffHere.role === "manager"));
+    let hrBlock = "";
+    if (hrSector) {
+      let who = "";
+      if (hrStaffId) {
+        const { data: me } = await db.from("staff").select("name").eq("id", hrStaffId).maybeSingle();
+        const name = (me as any)?.name;
+        who = `\n\nYou are speaking with ${name ? name : "a member of staff"}` +
+              `${hrManager ? " (a manager)" : ""}.`;
+      } else if (hrManager) {
+        who = "\n\nYou are speaking with the business owner or a manager. They are not " +
+              "signed in as an individual, so you cannot read one person's own balance or " +
+              "payslip — use the team view.";
+      }
+      hrBlock = who + hrActions({ self: !!hrStaffId, manager: hrManager });
+    }
+
     const result = await askModel({
-      system: `${employee.compiled_prompt}\n\nToday is ${today}.${briefing}${colleagues}${recall}${actions}${DIALECT}`,
+      system: `${employee.compiled_prompt}\n\nToday is ${today}.${briefing}${colleagues}${recall}${actions}${hrBlock}${DIALECT}`,
       messages: [...turns, { role: "user", content: message }],
     });
     const latencyMs = Date.now() - started;
@@ -339,14 +372,15 @@ export async function POST(req: NextRequest) {
     // resolution, and the detector, which matches "colleague", would otherwise
     // fire on the model's own handover wording and overwrite the introduction
     // to the new agent with a generic "someone will follow up".
-    if (!handedOver && needsHuman(message, reply)) {
+    if (employee.audience === "public" && !handedOver && needsHuman(message, reply)) {
       await openEscalation(db, tenant.id, conversation.id, "agent_requested", "agent", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#1D6A8C", origin: req.nextUrl.origin, message });
       reply = "Let me get a colleague to help with this — someone will follow up with you shortly.";
     }
 
     // Someone who talks about booking and then drifts off is a near miss the
     // business never hears about. Record what we had, so it can be followed up.
-    if (!BOOK_TAG.test(reply) && !RESCHEDULE_TAG.test(reply) && !CANCEL_TAG.test(reply)
+    if (employee.audience === "public"
+        && !BOOK_TAG.test(reply) && !RESCHEDULE_TAG.test(reply) && !CANCEL_TAG.test(reply)
         && !LEAD_TAG.test(reply) && /book|appointment|slot|reserve|temujanji/i.test(message)) {
       db.rpc("note_booking_attempt", {
         p_tenant_slug: slug,
@@ -487,6 +521,72 @@ export async function POST(req: NextRequest) {
       // other failures: leave the agent's own words, nothing was recorded
     }
 
+    // ── HR actions (internal HR agent only) ───────────────────────────────────
+    // Same contract: the model names the action with a tag, the server runs it
+    // with the staff id taken from the session, and the authoritative result is
+    // appended as one plain line. Self-service tags only fire with a signed-in
+    // staff id; the team tags only for an owner/manager. A tag for an action the
+    // caller isn't entitled to is left for the safety net to strip, never run.
+    if (hrSector) {
+      if (hrStaffId && /\[\[LEAVE_BALANCE\]\]/i.test(reply)) {
+        reply = reply.replace(/\[\[LEAVE_BALANCE\]\]/i, "").trim();
+        const { data } = await db.rpc("staff_leave_balance", { p_staff_id: hrStaffId });
+        reply = appendLine(reply, formatBalance(data));
+      }
+
+      const lreq = hrStaffId ? reply.match(LEAVE_REQUEST_TAG) : null;
+      if (lreq) {
+        reply = reply.replace(LEAVE_REQUEST_TAG, "").trim();
+        const { data } = await db.rpc("file_leave_request", {
+          p_staff_id: hrStaffId,
+          p_type: (lreq[3] ?? "").trim() || null,
+          p_start: (lreq[1] ?? "").trim(),
+          p_end: (lreq[2] ?? "").trim() || null,
+          p_note: (lreq[4] ?? "").trim() || null,
+        });
+        reply = appendLine(reply, formatLeaveFiled(data));
+      }
+
+      const pslip = hrStaffId ? reply.match(PAYSLIP_TAG) : null;
+      if (pslip) {
+        reply = reply.replace(PAYSLIP_TAG, "").trim();
+        const { data } = await db.rpc("staff_payslip", {
+          p_staff_id: hrStaffId, p_period: (pslip[1] ?? "").trim() || null,
+        });
+        reply = appendLine(reply, formatPayslip(data));
+      }
+
+      if (hrManager && /\[\[TEAM_LEAVE\]\]/i.test(reply)) {
+        reply = reply.replace(/\[\[TEAM_LEAVE\]\]/i, "").trim();
+        const { data } = await db.rpc("team_leave_overview", { p_slug: slug });
+        reply = appendLine(reply, formatTeamLeave(data));
+      }
+
+      const dec = hrManager ? reply.match(LEAVE_DECIDE_TAG) : null;
+      if (dec) {
+        reply = reply.replace(LEAVE_DECIDE_TAG, "").trim();
+        // The ref is a position in the pending list the agent was just shown. We
+        // re-fetch that list (same created_at order) and take the Nth, so no
+        // request id ever reaches the model and the ordering can't drift.
+        const { data: ov } = await db.rpc("team_leave_overview", { p_slug: slug });
+        const pending = ((ov as any)?.pending ?? []) as any[];
+        const idx = parseInt((dec[1] ?? "").trim(), 10) - 1;
+        const target = Number.isInteger(idx) && idx >= 0 ? pending[idx] : null;
+        if (!target) {
+          reply = appendLine(reply, "I couldn't match that to a pending request — let me show the list again.");
+          const { data: again } = await db.rpc("team_leave_overview", { p_slug: slug });
+          reply = appendLine(reply, formatTeamLeave(again));
+        } else {
+          const { data } = await db.rpc("decide_leave_request", {
+            p_request_id: target.id,
+            p_decision: (dec[2] ?? "approve").trim(),
+            p_decider: hrStaffId,
+          });
+          reply = appendLine(reply, formatDecision(data, target.who));
+        }
+      }
+    }
+
     // Safety net. By here every tag we understand has been consumed and stripped.
     // Anything bracketed that remains is a tag the model malformed, duplicated, or
     // was cut off mid-way through — never something the customer should see. Remove
@@ -579,6 +679,13 @@ const HANDOVER_TAG = /\[\[HANDOVER\s+to="([^"]*)"(?:\s+reason="([^"]*)")?\s*\]\]
 const RESCHEDULE_TAG = /\[\[RESCHEDULE\s+when="([^"]*)"(?:\s+phone="([^"]*)")?\s*\]\]/i;
 const CANCEL_TAG = /\[\[CANCEL(?:\s+phone="([^"]*)")?(?:\s+reason="([^"]*)")?\s*\]\]/i;
 const LEAD_TAG = /\[\[LEAD(?:\s+name="([^"]*)")?(?:\s+phone="([^"]*)")?(?:\s+topic="([^"]*)")?\s*\]\]/i;
+
+// Internal HR agent tags (0057). The model names the action; the server runs it
+// with the staff id from the session. All attributes but the request start date
+// are optional, so a tag with only what the agent has still parses.
+const LEAVE_REQUEST_TAG = /\[\[LEAVE_REQUEST\s+from="([^"]*)"(?:\s+to="([^"]*)")?(?:\s+type="([^"]*)")?(?:\s+note="([^"]*)")?\s*\]\]/i;
+const PAYSLIP_TAG = /\[\[PAYSLIP(?:\s+month="([^"]*)")?\s*\]\]/i;
+const LEAVE_DECIDE_TAG = /\[\[LEAVE_DECIDE\s+ref="([^"]*)"(?:\s+decision="([^"]*)")?\s*\]\]/i;
 
 function parseHandoverTag(text: string): { to: string; reason: string } | null {
   const m = text.match(HANDOVER_TAG);
@@ -807,3 +914,132 @@ const DIALECT =
   "If they write formal Arabic, or you cannot tell, use simple Modern Standard " +
   "Arabic. If they mix Malay and English, mix the same way. Prices, times, dates " +
   "and names stay exact in every language.";
+
+
+// ─── HR actions (internal HR agent) ──────────────────────────────────────────
+
+/**
+ * The staff-facing actions, built for the person in front of the agent: an
+ * employee gets their own records; an owner or manager also gets the team view
+ * and can decide a request. Added at runtime like ACTIONS, so the HR agent gains
+ * them without a template rebuild, and so an employee is never even shown the
+ * manager-only tags to argue over.
+ */
+function hrActions(opts: { self: boolean; manager: boolean }): string {
+  if (!opts.self && !opts.manager) return "";
+  const head =
+    "\n\nACTIONS YOU CAN TAKE. You carry each out by ending your reply with its " +
+    "tag on its own final line. Reply in one short sentence, then the tag; write " +
+    "nothing after it. Never show a tag, or anything in double square brackets, to " +
+    "the person, and never show your working. Resolve any day they give " +
+    "(\"next Monday\", \"the 5th\") to a real calendar date from \"Today is ...\" above. " +
+    "Never claim an action was done unless you have added its tag.";
+  const self = opts.self ?
+    "\n- Tell them their own leave balance:\n" +
+    "  [[LEAVE_BALANCE]]\n" +
+    "- File a leave request for them. Get the dates first; types are annual, sick " +
+    "or unpaid (default annual):\n" +
+    "  [[LEAVE_REQUEST from=\"YYYY-MM-DD\" to=\"YYYY-MM-DD\" type=\"annual\" note=\"short reason if any\"]]\n" +
+    "- Show them a payslip. A month like 2026-11, or leave month out for the latest:\n" +
+    "  [[PAYSLIP month=\"YYYY-MM\"]]"
+    : "";
+  const mgr = opts.manager ?
+    "\n- Show the team's leave — requests waiting on a decision, and approved time off:\n" +
+    "  [[TEAM_LEAVE]]\n" +
+    "- Approve or decline a pending request. First show the list with [[TEAM_LEAVE]], " +
+    "then refer to a request by its number in that list:\n" +
+    "  [[LEAVE_DECIDE ref=\"1\" decision=\"approve\"]]"
+    : "";
+  return head + self + mgr;
+}
+
+/** Append a server-authoritative line after the agent's own sentence. */
+function appendLine(reply: string, line: string): string {
+  return reply ? `${reply}\n\n${line}` : line;
+}
+
+function formatBalance(data: any): string {
+  if (!data?.ok) return "I can't read your leave balance just now.";
+  const rows = (data.balances ?? []) as any[];
+  if (rows.length === 0) {
+    return "I don't have a leave balance on file for you — your manager can set one up.";
+  }
+  const parts = rows.map(r => {
+    const left = `${r.remaining} of ${r.entitlement} day${r.entitlement === 1 ? "" : "s"} left`;
+    const pending = Number(r.pending) > 0 ? ` (${r.pending} pending approval)` : "";
+    return `${r.type} ${left}${pending}`;
+  });
+  return `Your leave this year: ${parts.join("; ")}.`;
+}
+
+function formatLeaveFiled(data: any): string {
+  if (data?.ok) {
+    const span = data.start === data.end ? data.start : `${data.start} to ${data.end}`;
+    return `Done — I've put in your request for ${data.days} day${data.days === 1 ? "" : "s"} ` +
+      `${data.type} leave, ${span}. Your manager will confirm it.`;
+  }
+  switch (data?.reason) {
+    case "exceeds_balance":
+      return `That's more than you have left — you've ${data.remaining} day${data.remaining === 1 ? "" : "s"} ` +
+        `of ${data.type} leave remaining.`;
+    case "no_balance":
+      return `You don't have a ${data.type} leave balance on file — your manager can set one up.`;
+    case "in_the_past":
+      return "That start date has already passed — which dates did you mean?";
+    case "bad_dates":
+      return "I didn't catch those dates — which day to which day?";
+    default:
+      return "I couldn't file that request just now.";
+  }
+}
+
+function formatPayslip(data: any): string {
+  if (data?.ok) {
+    return `Your ${data.period} payslip: gross ${data.currency} ${data.gross}, ` +
+      `deductions ${data.currency} ${data.deductions}, net ${data.currency} ${data.net}.`;
+  }
+  if (data?.reason === "none") return "I don't have a payslip on file for that period.";
+  return "I can't read your payslip just now.";
+}
+
+function formatTeamLeave(data: any): string {
+  if (!data?.ok) return "I can't read the team's leave just now.";
+  const pending = (data.pending ?? []) as any[];
+  const upcoming = (data.upcoming ?? []) as any[];
+  const lines: string[] = [];
+  if (pending.length) {
+    lines.push("Waiting on you:");
+    pending.forEach((p, i) => {
+      const span = p.start === p.end ? p.start : `${p.start} to ${p.end}`;
+      lines.push(`${i + 1}. ${p.who} — ${p.days} day${p.days === 1 ? "" : "s"} ${p.type}, ${span}` +
+        `${p.note ? ` (${p.note})` : ""}`);
+    });
+  }
+  if (upcoming.length) {
+    lines.push(pending.length ? "\nApproved and coming up:" : "Approved and coming up:");
+    upcoming.forEach(u => {
+      const span = u.start === u.end ? u.start : `${u.start} to ${u.end}`;
+      lines.push(`- ${u.who}, ${u.days} day${u.days === 1 ? "" : "s"} ${u.type}, ${span}`);
+    });
+  }
+  if (!lines.length) return "No leave requests are waiting, and no approved leave is coming up.";
+  return lines.join("\n");
+}
+
+function formatDecision(data: any, who?: string): string {
+  const name = who ? ` for ${who}` : "";
+  if (data?.ok) {
+    if (data.status === "approved") {
+      return `Approved${name} — ${data.days} day${data.days === 1 ? "" : "s"} booked and the balance updated.`;
+    }
+    return `Declined${name}.`;
+  }
+  switch (data?.reason) {
+    case "already_decided":
+      return `That one has already been ${data.status}.`;
+    case "not_found":
+      return "I couldn't find that request.";
+    default:
+      return "I couldn't record that decision just now.";
+  }
+}
