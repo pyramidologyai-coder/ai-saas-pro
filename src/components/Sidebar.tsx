@@ -17,6 +17,7 @@ import {
   Briefcase,
   Megaphone,
   Bot,
+  Library,
   Building2,
   Wallet,
   UserCog,
@@ -178,6 +179,7 @@ const Sidebar = () => {
       { id: 'agency_plans', icon: CreditCard, label: 'إدارة الباقات والأسعار', href: '/admin/agency-plans' }
     ] : []),
     { id: 'services', icon: Briefcase, label: sidebarLabels.services, href: '/services' },
+    { id: 'knowledge', icon: Library, label: 'قاعدة المعرفة (AI)', href: '/knowledge' },
     { id: 'bookings', icon: Calendar, label: sidebarLabels.bookings, href: '/bookings' },
     { id: 'messages', icon: MessageSquare, label: t.messages, href: '/messages' },
     { id: 'automations', icon: Bot, label: 'الرسائل التلقائية', href: '/automations' },
@@ -239,6 +241,7 @@ const Sidebar = () => {
       { icon: Home,          label: 'الرئيسية',               href: '/admin' },
       { icon: TrendingUp,    label: 'التحليل المالي',          href: '/admin/financial' },
       { icon: Heart,         label: 'الخدمات الطبية',          href: '/services' },
+      { icon: Library,       label: 'قاعدة المعرفة (AI)',      href: '/knowledge' },
       { icon: Calendar,      label: 'الحجوزات والكشوفات',      href: '/bookings' },
       { icon: Users,         label: 'المرضى',                  href: '/customers' },
       { icon: UserCheck,     label: 'الأطباء والتخصصات',       href: '/team' },
@@ -254,6 +257,7 @@ const Sidebar = () => {
       { icon: Home,          label: 'الرئيسية',               href: '/admin' },
       { icon: TrendingUp,    label: 'التحليل المالي',          href: '/admin/financial' },
       { icon: BookOpen,      label: 'قائمة الطعام',           href: '/services' },
+      { icon: Library,       label: 'قاعدة المعرفة (AI)',      href: '/knowledge' },
       { icon: ShoppingBag,   label: 'الطلبات',                href: '/bookings' },
       { icon: Users,         label: 'الزبائن',                href: '/customers' },
       { icon: Users2,        label: 'طاقم العمل',             href: '/team' },
@@ -269,6 +273,7 @@ const Sidebar = () => {
       { icon: Home,          label: 'الرئيسية',               href: '/admin' },
       { icon: TrendingUp,    label: 'التحليل المالي',          href: '/admin/financial' },
       { icon: Sparkles,      label: 'الخدمات',                href: '/services' },
+      { icon: Library,       label: 'قاعدة المعرفة (AI)',      href: '/knowledge' },
       { icon: Calendar,      label: 'المواعيد',               href: '/bookings' },
       { icon: Users,         label: 'العميلات',               href: '/customers' },
       { icon: Users2,        label: 'فريق الصالون',           href: '/team' },
@@ -284,6 +289,7 @@ const Sidebar = () => {
       { icon: Home,          label: 'الرئيسية',               href: '/admin' },
       { icon: TrendingUp,    label: 'التحليل المالي',          href: '/admin/financial' },
       { icon: Building2,     label: 'العقارات المتاحة',        href: '/services' },
+      { icon: Library,       label: 'قاعدة المعرفة (AI)',      href: '/knowledge' },
       { icon: Calendar,      label: 'مواعيد المعاينات',       href: '/bookings' },
       { icon: Users,         label: 'العملاء المستثمرين',     href: '/customers' },
       { icon: UserCheck,     label: 'الوكلاء العقاريين',      href: '/team' },
@@ -299,6 +305,7 @@ const Sidebar = () => {
       { icon: Home,          label: 'الرئيسية',               href: '/admin' },
       { icon: TrendingUp,    label: 'التحليل المالي',          href: '/admin/financial' },
       { icon: Tag,           label: 'المنتجات',               href: '/services' },
+      { icon: Library,       label: 'قاعدة المعرفة (AI)',      href: '/knowledge' },
       { icon: Package,       label: 'الطلبات',                href: '/bookings' },
       { icon: Users,         label: 'المشترين',               href: '/customers' },
       { icon: Users2,        label: 'فريق المتجر',            href: '/team' },
@@ -314,6 +321,7 @@ const Sidebar = () => {
       { icon: Home,          label: 'الرئيسية',               href: '/admin' },
       { icon: TrendingUp,    label: 'التحليل المالي',          href: '/admin/financial' },
       { icon: Car,           label: 'السيارات المتاحة',        href: '/services' },
+      { icon: Library,       label: 'قاعدة المعرفة (AI)',      href: '/knowledge' },
       { icon: Calendar,      label: 'مواعيد التجربة',         href: '/bookings' },
       { icon: Users,         label: 'المشترين',               href: '/customers' },
       { icon: Users2,        label: 'فريق المبيعات',          href: '/team' },
@@ -345,6 +353,7 @@ const Sidebar = () => {
         if (item.href === '/settings') return permissions.role === 'admin';
         if (item.href === '/admin/financial') return permissions.financial;
         if (item.href === '/services') return permissions.services;
+        if (item.href === '/knowledge') return permissions.services;
         if (item.href === '/bookings') return permissions.bookings;
         if (item.href === '/customers') return permissions.customers;
         if (item.href === '/team') return permissions.team;
@@ -358,7 +367,7 @@ const Sidebar = () => {
     } else {
       // 2. Safe loading state: Hide sensitive pages until permissions are loaded
       const sensitive = [
-        '/users', '/settings', '/admin/financial', '/services', '/bookings', 
+        '/users', '/settings', '/admin/financial', '/services', '/knowledge', '/bookings', 
         '/customers', '/team', '/messages', '/automations', '/marketing', 
         '/branches', '/billing'
       ];
