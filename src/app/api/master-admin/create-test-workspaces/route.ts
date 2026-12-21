@@ -1,16 +1,13 @@
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
 import { createClient } from '@supabase/supabase-js';
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { createClient as createServerSupabase } from '@/utils/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const supabase = createRouteHandlerClient({
-      cookies: () => cookieStore as any
-    });
+    // Cookie-bound, RLS-scoped client (same @supabase/ssr helper as the rest of the app)
+    const supabase = await createServerSupabase();
 
     // 1. Authenticate caller
     const { data: { user }, error: authError } = await supabase.auth.getUser();
