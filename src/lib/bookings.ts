@@ -10,14 +10,20 @@ export interface BookingData {
   source: 'whatsapp' | 'instagram' | 'facebook' | 'web';
 }
 
+/** Escape LIKE/ILIKE wildcards so a name cannot act as a pattern. */
+const likeLiteral = (s: string) => s.replace(/[\\%_]/g, m => `\\${m}`);
+
 export const createBooking = async (data: BookingData, db: SupabaseClient) => {
   try {
+    // bookings.customer_phone is NOT NULL: fail fast instead of a silent insert error.
+    if (!data.customer_phone) throw new Error('customer_phone is required');
+
     // 1. Find the service ID from the name (fuzzy match or simple search)
     const { data: services } = await db
       .from('items')
       .select('id')
       .eq('tenant_id', data.tenant_id)
-      .ilike('name', `%${data.service_name}%`)
+      .ilike('name', `%${likeLiteral(data.service_name)}%`)
       .limit(1);
 
     const serviceId = services?.[0]?.id;
@@ -29,7 +35,7 @@ export const createBooking = async (data: BookingData, db: SupabaseClient) => {
         .from('team_members')
         .select('id')
         .eq('tenant_id', data.tenant_id)
-        .ilike('name', `%${data.provider_name}%`)
+        .ilike('name', `%${likeLiteral(data.provider_name)}%`)
         .limit(1);
       
       teamMemberId = members?.[0]?.id || null;
@@ -45,6 +51,7 @@ export const createBooking = async (data: BookingData, db: SupabaseClient) => {
         customer_name: data.customer_name,
         customer_phone: data.customer_phone,
         booking_time: data.booking_time,
+        service_name: data.service_name,
         source: data.source,
         status: 'pending',
         ai_handled: true
@@ -55,7 +62,7 @@ export const createBooking = async (data: BookingData, db: SupabaseClient) => {
     if (error) throw error;
     return booking;
   } catch (error) {
-    console.error('Error creating booking:', error);
+    console.error('Error creating booking:', (error as { code?: string; message?: string })?.code || (error as Error)?.message);
     return null;
   }
 };

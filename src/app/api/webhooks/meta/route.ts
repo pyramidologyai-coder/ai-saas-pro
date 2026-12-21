@@ -46,7 +46,10 @@ export async function POST(req: Request) {
 
     if (appSecret) {
       const expectedSignature = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
-      if (signature !== expectedSignature) {
+      const given = Buffer.from(signature);
+      const expected = Buffer.from(expectedSignature);
+      // Constant-time comparison: a plain !== leaks how many leading bytes matched.
+      if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
         // GHOST DEFENDER: Trap Triggered (Webhook Spoofing Attempt)
         return GhostDefender.triggerTrap(ip, 'WEBHOOK_SPOOFING_ATTEMPT', 'Invalid X-Hub-Signature-256');
       }
@@ -138,6 +141,7 @@ export async function POST(req: Request) {
         const { data: recentMessages } = await supabaseAdmin
           .from('messages')
           .select('id')
+          .eq('tenant_id', tenant.id)   // BOLA: the same phone can message several tenants
           .eq('session_id', from)
           .eq('sender', 'incoming')
           .eq('text', text)
@@ -156,18 +160,21 @@ export async function POST(req: Request) {
           text: text
         });
 
-        // 3. Fetch History (last 60 messages)
+        // 3. Fetch History — scoped to THIS tenant. Without the tenant filter a
+        //    customer who messages two businesses would leak one business's
+        //    conversation into the other's prompt.
         const { data: historyData } = await supabaseAdmin
           .from('messages')
           .select('sender, text')
+          .eq('tenant_id', tenant.id)
           .eq('session_id', from)
           .order('created_at', { ascending: false })
-          .limit(60);
+          .limit(20);
         
         const history = (historyData || []).reverse();
 
         // 4. Process with AI
-        const aiResponse = await processIncomingMessage(text, tenant.id, history, from, supabaseAdmin);
+        const aiResponse = await processIncomingMessage(text, tenant.id, history, from, supabaseAdmin, { channel: 'whatsapp' });
 
         // 4. Send Message back to WhatsApp FIRST so the user doesn't wait
         console.log(`[Webhook] Enqueuing reply to ***${String(from).slice(-4)}`);
@@ -241,7 +248,8 @@ export async function POST(req: Request) {
         // =========================================================================
 
         // 6. If Booking or Order detected, insert into DB
-        if ((aiResponse.intent === 'book' || aiResponse.intent === 'order') && aiResponse.bookings && aiResponse.bookings.length > 0) {
+        // Bookings arrive already validated by the agent (real service, future time, within window).
+        if (!aiResponse.emergency && (aiResponse.intent === 'book' || aiResponse.intent === 'order') && aiResponse.bookings && aiResponse.bookings.length > 0) {
           for (const bookingData of (aiResponse.bookings || [])) {
             if (!bookingData.bookingTime) continue;
 
@@ -357,15 +365,17 @@ export async function POST(req: Request) {
           }
         }
 
-        // 7. If Cancel detected, delete it
-        if (aiResponse.intent === 'cancel') {
-          // Find the customer's upcoming booking
+        // 7. If Cancel detected, cancel only the customer's NEXT booking.
+        //    (Previously every upcoming booking was deleted on a single classification.)
+        if (aiResponse.intent === 'cancel' && !aiResponse.emergency) {
           const { data: bookingsToCancel } = await supabaseAdmin
             .from('bookings')
             .select('*')
             .eq('tenant_id', tenant.id)
             .eq('customer_phone', from)
-            .gte('booking_time', new Date().toISOString());
+            .gte('booking_time', new Date().toISOString())
+            .order('booking_time', { ascending: true })
+            .limit(1);
 
           if (bookingsToCancel && bookingsToCancel.length > 0) {
             for (const booking of bookingsToCancel) {
@@ -392,7 +402,7 @@ export async function POST(req: Request) {
                 }
               }
               // Delete from Supabase
-              await supabaseAdmin.from('bookings').delete().eq('id', booking.id);
+              await supabaseAdmin.from('bookings').delete().eq('id', booking.id).eq('tenant_id', tenant.id);
             }
           }
         }

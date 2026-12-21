@@ -14,12 +14,13 @@ we can screen-share to prospects.
 | Thing | State |
 |---|---|
 | Database schema (11 tables) | ✅ Written, not yet run |
-| Agent compiler (Python) | ✅ Working, measured |
-| Agent compiler (TypeScript) | ⬜ To port |
-| Chat API route | ⬜ Skeleton only |
-| Chat widget | ⬜ Not started |
-| Dashboard | ⬜ Not started |
-| Golden test set | ⬜ Template only |
+| Agent compiler (Python) | ✅ v2 — schema-validated, tenant allow-list, leak lint, 17 tests |
+| Sector patches | ✅ clinic, salon, restaurant, real_estate, ecommerce, automotive (+ generic fallback) |
+| Live chatbot uses compiled agent | ✅ via `src/lib/agent/sector-packs.generated.json` (no TS compiler port needed) |
+| Knowledge base | ✅ Table + RLS (migration not yet applied), `/knowledge` dashboard page, lexical retrieval |
+| Chat API route (web + WhatsApp) | ✅ Emergency guard, booking validation, signed web sessions |
+| Chat widget | ⬜ Not in this repo — must store the `sessionId` the API returns |
+| Golden test set | ⬜ Template only — not yet run against the new prompt |
 | Paying customer | ⬜ None |
 
 Anything not in this table does not exist. If you find a document describing a
@@ -53,6 +54,29 @@ Run `python scripts/compile.py --agent AGENT-001 --diff clinic salon`:
 - A tenant **cannot** switch off a safety rule (tested with a hostile config)
 
 ---
+
+## Agents, chatbot and knowledge base — how they connect
+
+```
+agents/AGENT-001-receptionist.md  ─┐
+agents/sectors/<sector>.yaml       ├─ python3 scripts/compile.py --emit-runtime
+schemas/*.schema.json (validation) ─┘          │
+                                               ▼
+              src/lib/agent/sector-packs.generated.json   (committed, never hand-edited)
+                                               │
+ tenants / items / team / bookings  ──┐        ▼
+ knowledge_base_entries (top-k)     ──┴─► src/lib/ai-agent.ts ─► Gemini ─► validated reply + bookings
+```
+
+- **Change sector behaviour** → edit the YAML, run `npm run agents:compile`, commit both files.
+  CI guard: `npm run agents:check` (fails if a sector breaks schema/lint/budget or the pack is stale).
+- **Tests** → `npm run test:compiler` (Python) and `npm run test:agent` (runtime guardrails, KB retrieval, prompt order).
+- **Emergencies** are answered by code before the model is called (current message only).
+- **Bookings** proposed by the model are validated (real service, future time with offset, within the
+  sector's advance window, phone on web chat) before anything is written; if saving fails the customer
+  is told so instead of being told they are booked.
+- **Knowledge base** → tenants add Q&As at `/knowledge`; up to 6 relevant entries (~2,400 chars) are
+  injected per turn as data. Apply `supabase/migrations/20261221090000_knowledge_base_entries.sql` first.
 
 ## Repo layout
 
