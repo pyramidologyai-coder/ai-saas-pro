@@ -222,6 +222,16 @@ out and verified live:
   Cloudflare ("DNS only") · Google OAuth consent-screen fix. I verify each live
   when set.
 
+**Domain finding (21 Dec, from public DNS, not yet confirmed by Tarek)**
+- `automoltgi.ai` does not exist (NXDOMAIN); almost certainly a typo.
+- `automology.ai` does exist: DNS at Namecheap (not Cloudflare), root A record
+  at 216.198.79.1 (looks like Vercel), Google Workspace mail (MX, SPF and a
+  Google DKIM key present). No Resend records and no DMARC yet.
+- So the Resend step is probably "add records in Namecheap Advanced DNS", not
+  Cloudflare, and the earlier `contact.automology.com` plan may be moot. The
+  Cloudflare "DNS only" warning applies only if the domain stays on Cloudflare.
+  Needs Tarek to confirm which domain he bought.
+
 **Environment**
 - C: drive filled up (both sessions paused file writes); Tarek freed space
   (~2.6 GB) on 6 Dec. There is an untracked duplicate repo folder
