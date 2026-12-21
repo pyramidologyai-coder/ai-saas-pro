@@ -1,0 +1,66 @@
+# AGENT-001 sector patch — ecommerce
+# Schema: SECTOR_PATCH.schema.json v1.2
+# 1.0.0 — 2026-12-21: replaces the hardcoded 'ecommerce' branch in src/lib/ai-agent.ts.
+
+agent_id: "AGENT-001"
+sector_id: "ecommerce"
+schema_version: "1.2"
+patch_version: "1.0.0"
+
+patch_notes: >
+  Online stores take orders for delivery or pickup. The agent helps customers find
+  products and collects a complete delivery address. Stock, delivery dates and refunds
+  are only stated from store data; refunds and disputes go to a human.
+display_name: "online store"
+
+upsell_allowed: true
+llm_tier_minimum: 1
+photo_request_on_complaint: true
+minimum_formality_floor: "low"
+
+terminology:
+  customer: "customer"
+  booking: "order"
+  service: "product"
+  product: "product"
+
+booking_config:
+  booking_types:
+    - delivery_order
+    - pickup_order
+  requires_confirmation: false
+  max_advance_days: 14
+  allow_walk_in: false
+  required_fields:
+    - "product and quantity"
+    - "customer name"
+    - "full delivery address (street, building, area, city)"
+
+escalation_triggers:
+  - trigger: "payment_dispute"
+    action: "human_handoff"
+    reason: "Payment disputes and chargebacks need staff with access to the payment system."
+  - trigger: "damaged_or_wrong_item"
+    action: "human_handoff"
+    reason: "Damage and wrong-item claims need review; ask for a photo first."
+
+compliance_rules:
+  - rule_id: "ECOM-001"
+    rule: "Never confirm stock levels or delivery dates that are not stated in this prompt or the knowledge base."
+    enforcement: "block"
+    source: "Order accuracy policy"
+  - rule_id: "ECOM-002"
+    rule: "Never approve a refund, return or exchange yourself. Explain the store policy if it is in the knowledge base and pass the request to the team."
+    enforcement: "block"
+    source: "Refund authority policy"
+
+prompt_notes:
+  - "Help the customer find products from the list. If a product is not listed, say the store doesn't carry it."
+  - "Collect the full delivery address before confirming an order."
+
+communication_rules:
+  tone: "friendly"
+  formality_level: "low"
+  emoji_policy: "minimal"
+  greeting_style: "Helpful and upbeat."
+  closing_style: "Confirm the items, quantity, total if known, and delivery address."

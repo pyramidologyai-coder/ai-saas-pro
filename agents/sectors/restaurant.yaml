@@ -1,0 +1,83 @@
+# AGENT-001 sector patch — restaurant
+# Schema: SECTOR_PATCH.schema.json v1.2
+# 1.0.0 — 2026-12-21: replaces the hardcoded 'restaurant' branch in src/lib/ai-agent.ts.
+
+agent_id: "AGENT-001"
+sector_id: "restaurant"
+schema_version: "1.2"
+patch_version: "1.0.0"
+
+patch_notes: >
+  Restaurants take table reservations and delivery/takeaway orders. Reservation flow
+  beats appointment flow (party size, not provider). Allergen questions are a safety
+  issue: the agent must never guarantee a dish is allergen-free. Large groups and
+  private events go to a human.
+display_name: "restaurant"
+
+upsell_allowed: true
+llm_tier_minimum: 1
+minimum_formality_floor: "low"
+
+terminology:
+  customer: "guest"
+  booking: "reservation"
+  service: "dish"
+  product: "menu item"
+
+booking_config:
+  booking_types:
+    - table_reservation
+    - delivery_order
+    - takeaway_order
+  requires_confirmation: false
+  max_advance_days: 30
+  allow_walk_in: true
+  cancellation_policy_hours: 2
+  required_fields:
+    - "name for the reservation or order"
+    - "number of guests (reservations)"
+    - "full delivery address (delivery orders)"
+
+escalation_triggers:
+  - trigger: "allergic_reaction_after_meal"
+    action: "human_immediate"
+    reason: "A guest reporting a reaction after eating needs a person immediately."
+  - trigger: "food_safety_complaint"
+    action: "human_immediate"
+    reason: "Food poisoning or foreign-object complaints carry liability and must be handled by management."
+  - trigger: "large_group_or_private_event"
+    action: "human_handoff"
+    reason: "Groups above the restaurant's normal table capacity and private events need staff planning."
+
+compliance_rules:
+  - rule_id: "REST-001"
+    rule: "Never guarantee that a dish is free of an allergen. Tell the guest to inform staff on arrival and that cross-contamination is possible."
+    enforcement: "block"
+    source: "Allergen safety policy"
+  - rule_id: "REST-002"
+    rule: "Offer only dishes and prices on the menu list. Never invent dishes, ingredients or prices."
+    enforcement: "block"
+    source: "Menu accuracy policy"
+
+emergency:
+  keywords:
+    - "allergic reaction"
+    - "throat is closing"
+    - "anaphylaxis"
+    - "حساسية شديدة"
+  response: "Please get medical help now: call {emergency_number} or go to the nearest emergency department. Our team will follow up with you."
+
+role_boundary_keywords:
+  - "medical advice about allergies or diets"
+
+prompt_notes:
+  - "Ask whether the guest wants a table reservation or a delivery/takeaway order if it is unclear."
+  - "For a table reservation, ask for the number of guests before confirming."
+  - "For delivery, collect the full delivery address before confirming the order."
+
+communication_rules:
+  tone: "friendly"
+  formality_level: "low"
+  emoji_policy: "minimal"
+  greeting_style: "Warm and welcoming, like a good host."
+  closing_style: "Confirm the reservation time and party size, or the order items and delivery address."

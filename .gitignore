@@ -59,3 +59,7 @@ next-env.d.ts
 
 # compiled TypeScript artifacts under src/lib; keep source in .ts files
 /src/lib/*.js
+
+# agent compiler output
+/scripts/out/
+__pycache__/

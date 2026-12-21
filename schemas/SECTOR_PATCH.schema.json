@@ -1,20 +1,16 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://automology.io/schemas/sector-patch/v1.1",
+  "$id": "https://automology.io/schemas/sector-patch/v1.2",
   "title": "Automology Sector Patch Schema",
-  "description": "Validates every sector YAML patch file (agents/sectors/agent-XXX/sector_id.yaml). A sector patch contains ONLY the behavioral differences from the base role spec. Version 1.1 — adds communication_rules, context_requirements, success_criteria. Changes require ADR.",
+  "description": "Validates every sector YAML patch file (agents/sectors/agent-XXX/sector_id.yaml). A sector patch contains ONLY the behavioral differences from the base role spec. Version 1.1 — adds communication_rules, context_requirements, success_criteria. Changes require ADR. v1.2 (additive; see docs/adr/ADR-0001-sector-patch-v1.2.md): adds display_name, emergency, role_boundary_keywords, minimum_formality_floor, booking_config.required_fields and prompt_notes — the fields AGENT-001 sector_notes already promised.",
   "type": "object",
-
   "required": [
     "sector_id",
     "agent_id",
     "schema_version"
   ],
-
   "additionalProperties": false,
-
   "properties": {
-
     "sector_id": {
       "type": "string",
       "enum": [
@@ -33,74 +29,98 @@
       ],
       "description": "The industry sector this patch applies to. Must match the filename."
     },
-
     "agent_id": {
       "type": "string",
       "pattern": "^AGENT-0[0-9]{2}$",
       "description": "The agent this patch applies to. Must match the parent directory name."
     },
-
     "schema_version": {
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+$",
       "description": "Version of SECTOR_PATCH.schema.json this patch was authored against. Must be <= current platform schema version.",
-      "examples": ["1.0"]
+      "examples": [
+        "1.0"
+      ]
     },
-
     "patch_version": {
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
       "description": "Semantic version of this specific patch file. Bump on any change.",
-      "examples": ["1.0.0"]
+      "examples": [
+        "1.0.0"
+      ]
     },
-
     "patch_notes": {
       "type": "string",
       "maxLength": 500,
       "description": "Human-readable explanation of why this sector requires these overrides. Mandatory for compliance_rules and escalation_triggers entries."
     },
-
+    "display_name": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 60,
+      "description": "Customer-facing sector label rendered into the prompt, e.g. 'medical clinic'."
+    },
     "upsell_allowed": {
-      "type": ["boolean", "null"],
+      "type": [
+        "boolean",
+        "null"
+      ],
       "description": "Override the base spec upsell_allowed_default. null = defer to base. false in medical/legal sectors = platform lock (cannot be re-enabled by tenant)."
     },
-
     "llm_tier_minimum": {
-      "type": ["integer", "null"],
-      "enum": [1, 2, 3, null],
+      "type": [
+        "integer",
+        "null"
+      ],
+      "enum": [
+        1,
+        2,
+        3,
+        null
+      ],
       "description": "Minimum LLM tier for this sector. Tenant cannot lower below this. null = no sector-level minimum (base spec or tenant decides)."
     },
-
     "hold_modes": {
       "type": "array",
       "description": "Override the hold modes available in this sector. Replaces the base spec array. Omit to keep base spec defaults.",
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "enum": ["silent", "warm", "callback"]
+        "enum": [
+          "silent",
+          "warm",
+          "callback"
+        ]
       }
     },
-
     "allowed_actions": {
       "type": "array",
       "description": "Actions enabled in this sector that supplement or replace the base spec allowed_actions. If present, REPLACES the base array.",
       "uniqueItems": true,
-      "items": { "type": "string", "minLength": 2 }
+      "items": {
+        "type": "string",
+        "minLength": 2
+      }
     },
-
     "blocked_actions": {
       "type": "array",
       "description": "Actions explicitly disabled in this sector, even if enabled in the base spec. Applied after allowed_actions merge.",
       "uniqueItems": true,
-      "items": { "type": "string", "minLength": 2 }
+      "items": {
+        "type": "string",
+        "minLength": 2
+      }
     },
-
     "escalation_triggers": {
       "type": "array",
       "description": "Sector-specific conditions that trigger human escalation. These ADD to base spec triggers (array append).",
       "items": {
         "type": "object",
-        "required": ["trigger", "action"],
+        "required": [
+          "trigger",
+          "action"
+        ],
         "additionalProperties": false,
         "properties": {
           "trigger": {
@@ -133,20 +153,26 @@
         }
       }
     },
-
     "compliance_rules": {
       "type": "array",
       "description": "Sector-specific compliance constraints the agent must enforce.",
       "items": {
         "type": "object",
-        "required": ["rule_id", "rule", "enforcement"],
+        "required": [
+          "rule_id",
+          "rule",
+          "enforcement"
+        ],
         "additionalProperties": false,
         "properties": {
           "rule_id": {
             "type": "string",
             "pattern": "^[A-Z]+-[0-9]+$",
             "description": "Unique rule identifier. e.g. CLINIC-001, LEGAL-004",
-            "examples": ["CLINIC-001", "LEGAL-003"]
+            "examples": [
+              "CLINIC-001",
+              "LEGAL-003"
+            ]
           },
           "rule": {
             "type": "string",
@@ -155,7 +181,11 @@
           },
           "enforcement": {
             "type": "string",
-            "enum": ["block", "warn", "log"],
+            "enum": [
+              "block",
+              "warn",
+              "log"
+            ],
             "description": "block = agent refuses action. warn = agent continues but logs. log = silent audit trail only."
           },
           "source": {
@@ -165,16 +195,20 @@
         }
       }
     },
-
     "terminology": {
       "type": "object",
       "description": "Sector-specific vocabulary. Keys are generic terms; values are the sector-appropriate equivalents. Used to localise agent language without changing prompts.",
-      "additionalProperties": { "type": "string" },
+      "additionalProperties": {
+        "type": "string"
+      },
       "examples": [
-        { "appointment": "consultation", "customer": "patient", "product": "treatment" }
+        {
+          "appointment": "consultation",
+          "customer": "patient",
+          "product": "treatment"
+        }
       ]
     },
-
     "booking_config": {
       "type": "object",
       "description": "Sector-specific booking behaviour overrides.",
@@ -183,7 +217,9 @@
         "booking_types": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "Booking type labels for this sector. e.g. [consultation, follow_up, emergency] for clinic."
         },
         "requires_confirmation": {
@@ -203,83 +239,131 @@
           "type": "integer",
           "minimum": 0,
           "description": "Minimum hours notice required for cancellation without penalty."
+        },
+        "required_fields": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "description": "Plain-language details the agent must collect from the customer before confirming a booking, e.g. 'date of birth'. Asked one at a time."
         }
       }
     },
-
     "integrations": {
       "type": "object",
       "description": "Integration flags for this sector. Overrides base spec defaults. true = required/enabled, false = explicitly disabled.",
       "additionalProperties": false,
       "properties": {
-        "calendar":           { "type": "boolean" },
-        "crm":                { "type": "boolean" },
-        "ecommerce":          { "type": "boolean" },
-        "payments":           { "type": "boolean" },
-        "pos":                { "type": "boolean" },
-        "loyalty_engine":     { "type": "boolean" },
-        "review_engine":      { "type": "boolean" },
-        "hr_module":          { "type": "boolean" },
-        "finance_module":     { "type": "boolean" }
+        "calendar": {
+          "type": "boolean"
+        },
+        "crm": {
+          "type": "boolean"
+        },
+        "ecommerce": {
+          "type": "boolean"
+        },
+        "payments": {
+          "type": "boolean"
+        },
+        "pos": {
+          "type": "boolean"
+        },
+        "loyalty_engine": {
+          "type": "boolean"
+        },
+        "review_engine": {
+          "type": "boolean"
+        },
+        "hr_module": {
+          "type": "boolean"
+        },
+        "finance_module": {
+          "type": "boolean"
+        }
       }
     },
-
     "no_clinical_commentary": {
       "type": "boolean",
       "description": "When true, agent must never discuss symptoms, diagnoses, lab results, or treatments. Applicable to clinic and dentist sectors. Cannot be set to false by tenant.",
       "default": false
     },
-
     "photo_request_on_complaint": {
       "type": "boolean",
       "description": "When true, agent proactively requests a photo from the customer when a visible complaint (cosmetic issue, damage, injury) is described. Applicable to salon, dental, automotive sectors.",
       "default": false
     },
-
     "recall_reminder_enabled": {
       "type": "boolean",
       "description": "When true, agent proactively reminds patients/customers about follow-up appointments or maintenance schedules. Applicable to dentist, automotive, clinic sectors.",
       "default": false
     },
-
     "loyalty_tier_handling": {
       "type": "object",
       "description": "How this sector handles customer loyalty tiers.",
       "additionalProperties": false,
       "properties": {
-        "enabled": { "type": "boolean" },
+        "enabled": {
+          "type": "boolean"
+        },
         "tiers": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "Tier names in ascending order. e.g. [Bronze, Silver, Gold, Platinum]"
         },
-        "mention_tier_in_greeting": { "type": "boolean" }
+        "mention_tier_in_greeting": {
+          "type": "boolean"
+        }
       }
     },
-
     "order_handling": {
       "type": "object",
       "description": "E-commerce and retail order management behaviour.",
       "additionalProperties": false,
       "properties": {
-        "order_status_lookup": { "type": "boolean" },
-        "return_initiation":   { "type": "boolean" },
-        "cancellation":        { "type": "boolean" },
-        "tracking_link":       { "type": "boolean" },
-        "refund_policy_info":  { "type": "boolean" }
+        "order_status_lookup": {
+          "type": "boolean"
+        },
+        "return_initiation": {
+          "type": "boolean"
+        },
+        "cancellation": {
+          "type": "boolean"
+        },
+        "tracking_link": {
+          "type": "boolean"
+        },
+        "refund_policy_info": {
+          "type": "boolean"
+        }
       }
     },
-
     "sector_channels": {
       "type": "array",
       "description": "Channels specifically prioritised or restricted for this sector. Replaces base spec channel defaults if present.",
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "enum": ["whatsapp", "instagram", "facebook", "webchat", "email", "sms", "telegram", "tiktok", "twitter", "voice"]
+        "enum": [
+          "whatsapp",
+          "instagram",
+          "facebook",
+          "webchat",
+          "email",
+          "sms",
+          "telegram",
+          "tiktok",
+          "twitter",
+          "voice"
+        ]
       }
     },
-
     "communication_rules": {
       "type": "object",
       "description": "Sector-level override of communication style. Replaces the base spec communication_rules values at the leaf level. e.g. clinic sets formal tone; gym sets friendly tone.",
@@ -287,15 +371,28 @@
       "properties": {
         "tone": {
           "type": "string",
-          "enum": ["professional", "friendly", "casual", "formal"]
+          "enum": [
+            "professional",
+            "friendly",
+            "casual",
+            "formal"
+          ]
         },
         "formality_level": {
           "type": "string",
-          "enum": ["high", "medium", "low"]
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
         },
         "emoji_policy": {
           "type": "string",
-          "enum": ["none", "minimal", "moderate"]
+          "enum": [
+            "none",
+            "minimal",
+            "moderate"
+          ]
         },
         "greeting_style": {
           "type": "string",
@@ -311,7 +408,6 @@
         }
       }
     },
-
     "context_requirements": {
       "type": "array",
       "description": "Sector-level override of context items Hermes loads before each conversation. REPLACES the base spec context_requirements array. Only include if this sector needs a different context set.",
@@ -334,13 +430,16 @@
         ]
       }
     },
-
     "success_criteria": {
       "type": "array",
       "description": "Sector-level KPI performance thresholds. REPLACES the base spec success_criteria for the referenced kpi_ids. Use when a sector has meaningfully different benchmarks. e.g. clinic booking rate target differs from restaurant.",
       "items": {
         "type": "object",
-        "required": ["kpi_id", "green_above", "amber_above"],
+        "required": [
+          "kpi_id",
+          "green_above",
+          "amber_above"
+        ],
         "additionalProperties": false,
         "properties": {
           "kpi_id": {
@@ -359,6 +458,65 @@
           }
         }
       }
+    },
+    "emergency": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Sector emergency handling. keywords are APPENDED to the platform list; response REPLACES the platform response. The runtime matches keywords deterministically on the current message only, before the LLM is called.",
+      "properties": {
+        "keywords": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 80,
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          }
+        },
+        "response": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 400,
+          "description": "Placeholders: {emergency_number}, {phone}."
+        },
+        "default_emergency_number": {
+          "type": "string",
+          "pattern": "^[0-9+ ]{2,15}$",
+          "description": "Used when the tenant config gives none."
+        }
+      }
+    },
+    "role_boundary_keywords": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 60,
+      "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 80
+      },
+      "description": "AC-10. Topics outside this agent's authority in this sector. Appended to the platform list. Rendered as a decline-and-refer rule."
+    },
+    "minimum_formality_floor": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "description": "AC-13. Adaptive communication never goes below this formality level."
+    },
+    "prompt_notes": {
+      "type": "array",
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 10,
+        "maxLength": 300
+      },
+      "description": "Short, customer-facing sector guidance rendered verbatim into the prompt (e.g. 'Ask for party size before a table reservation')."
     }
   }
 }
