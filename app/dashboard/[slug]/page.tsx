@@ -697,7 +697,7 @@ function Finance({ d, C, act }: { d: Data; C: string; act: Function }) {
             <div className="pf-amt">{i.currency} {Number(i.amount).toFixed(2)}</div>
             {i.status === "unpaid" ? (
               <button className="pf-mini on" style={{ borderColor: C, color: C }}
-                onClick={() => act({ action: "set_invoice_status", id: i.id, status: "paid" }, "Marked paid.")}>
+                onClick={() => act({ action: "invoice_status", id: i.id, status: "paid" }, "Marked paid.")}>
                 mark paid
               </button>
             ) : <span className={`pf-tag ${i.status}`}>{i.status}</span>}

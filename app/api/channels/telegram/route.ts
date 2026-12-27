@@ -128,6 +128,9 @@ export async function POST(req: NextRequest) {
         }),
       });
       const d = await res.json();
+      // A refusal has no reply in it, so without this line the customer hears
+      // nothing and neither do we.
+      if (!res.ok) console.error(`telegram: chat refused ${target.slug}: ${res.status} ${d?.error ?? ""}`);
       reply = typeof d?.reply === "string" ? d.reply : "";
     } catch (e: any) {
       console.error("telegram: chat pipeline failed:", e?.message ?? e);
