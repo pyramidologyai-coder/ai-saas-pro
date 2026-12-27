@@ -421,8 +421,24 @@ export async function POST(req: NextRequest) {
       console.error("knowledge_search failed:", e?.message ?? e);
     }
 
+    // The diary's free times for the next few open days. Without them the
+    // agent could only guess when asked "what do you have on Thursday?", and
+    // could not suggest anything when a time was taken. Folded into ranges it
+    // costs about a hundred tokens. Only for agents that book; a failure here
+    // costs the times, never the reply.
+    let openTimes = "";
+    if (employee.audience === "public" && employee.compiled_prompt.includes("[[BOOK")) {
+      try {
+        const { data: ot, error } = await db.rpc("open_times", { p_tenant_slug: slug, p_days: 3 });
+        const days = (!error && (ot as any)?.ok && Array.isArray((ot as any).days)) ? (ot as any).days as OpenDay[] : [];
+        if (days.length > 0) openTimes = openTimesBlock(days);
+      } catch (e: any) {
+        console.error("open_times failed:", e?.message ?? e);
+      }
+    }
+
     const result = await askModel({
-      system: `${employee.compiled_prompt}${moreNotes}\n\nToday is ${today}.${briefing}${colleagues}${recall}${actions}${hrBlock}${DIALECT}`,
+      system: `${employee.compiled_prompt}${moreNotes}\n\nToday is ${today}.${openTimes}${briefing}${colleagues}${recall}${actions}${hrBlock}${DIALECT}`,
       messages: [...turns, { role: "user", content: message }],
     });
     const latencyMs = Date.now() - started;
@@ -574,7 +590,15 @@ export async function POST(req: NextRequest) {
           reply = `${reply}\n\nYou're with ${r.with}.`;
         }
       } else {
-        reply = bookingFailureMessage(r?.reason);
+        // A refused time used to end with "Would another time work?", leaving
+        // the customer to guess again. Where the diary was the reason, offer
+        // the nearest free times after the one they asked for.
+        const times = TIME_REFUSALS.has(r?.reason)
+          ? await nearestTimes(db, slug, booking.service, booking.when)
+          : [];
+        reply = times.length > 0
+          ? `${TIME_REFUSALS.get(r.reason)} The nearest free times are ${joinTimes(times)}. Would one of those suit you?`
+          : bookingFailureMessage(r?.reason);
       }
     }
 
@@ -851,6 +875,81 @@ function parseBookingTag(text: string): BookingTag | null {
     email: (m[5] ?? "").trim(),
     reason: (m[6] ?? "").trim(),
   };
+}
+
+// Refusals where the diary, not the customer's details, was the problem: the
+// first sentence of the reply, before the nearest free times are offered.
+const TIME_REFUSALS = new Map<string, string>([
+  ["slot_taken", "That time has just been taken, sorry."],
+  ["fully_booked", "We're fully booked at that time."],
+  ["outside_hours", "We're closed at that time."],
+  ["closed_that_day", "We're closed that day."],
+  ["in_the_past", "That time has already passed."],
+]);
+
+type OpenDay = { date: string; label: string; slots: string[] };
+
+/** The free start times in the diary, as a block for the system prompt. Each
+ *  day's half-hourly slots are folded into ranges, so a whole free day is one
+ *  line rather than nineteen times. */
+function openTimesBlock(days: OpenDay[]): string {
+  const lines = days.map(d => `- ${d.label} (${d.date}): ${foldSlots(d.slots)}`);
+  return (
+    "\n\nOPEN TIMES IN THE DIARY. Free start times for the next open days, in the " +
+    "business's time zone, every 30 minutes within each range:\n" +
+    lines.join("\n") +
+    "\nWhen someone asks what is free, offer two or three of these times, not the " +
+    "whole list. On these days, a time that is not listed is taken: say so and offer " +
+    "the nearest listed ones. A day not shown here may be closed, or simply further " +
+    "ahead: for a later date take the details as usual, and the booking is checked " +
+    "when it is made. Do not mention this list or the diary itself."
+  );
+}
+
+function foldSlots(slots: string[]): string {
+  const mins = slots.map(t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)));
+  const ranges: string[] = [];
+  let start = 0;
+  for (let i = 1; i <= mins.length; i++) {
+    if (i === mins.length || mins[i] - mins[i - 1] !== 30) {
+      ranges.push(i - 1 === start ? slots[start] : `${slots[start]}–${slots[i - 1]}`);
+      start = i;
+    }
+  }
+  return ranges.join(", ");
+}
+
+/** The first few free times at or after the refused one, for its service. */
+async function nearestTimes(
+  db: ReturnType<typeof supabaseAdmin>, slug: string, service: string, when: string,
+): Promise<{ label: string; time: string }[]> {
+  try {
+    const { data, error } = await db.rpc("open_times", {
+      p_tenant_slug: slug, p_service: service || null, p_from: when || null, p_days: 2,
+    });
+    if (error || !(data as any)?.ok) return [];
+    const out: { label: string; time: string }[] = [];
+    for (const d of ((data as any).days ?? []) as OpenDay[]) {
+      for (const t of d.slots) {
+        if (out.length < 3) out.push({ label: d.label, time: t });
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** "Tue 29 Dec at 15:30, 16:00 or 16:30", or with each day named when they differ. */
+function joinTimes(times: { label: string; time: string }[]): string {
+  const oneDay = times.every(t => t.label === times[0].label);
+  const parts = oneDay
+    ? times.map(t => t.time)
+    : times.map(t => `${t.label} at ${t.time}`);
+  const list = parts.length > 1
+    ? `${parts.slice(0, -1).join(", ")} or ${parts[parts.length - 1]}`
+    : parts[0];
+  return oneDay ? `${times[0].label} at ${list}` : list;
 }
 
 function bookingFailureMessage(reason?: string): string {
