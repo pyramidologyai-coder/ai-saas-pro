@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AUTH_COOKIE, TENANT_COOKIE, tokenFor, safeEqual, signSession } from "@/lib/auth";
+import { AUTH_COOKIE, TENANT_COOKIE, SESSION_SECONDS, safeEqual, masterCookie, tenantCookie } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { loginAttempt } from "@/lib/login-limit";
 
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   if (master && safeEqual(entered, master)) {
     await attempt.succeeded();
     const res = NextResponse.json({ ok: true, scope: "all", next: "/master" });
-    res.cookies.set(AUTH_COOKIE, await tokenFor(master), COOKIE);
+    res.cookies.set(AUTH_COOKIE, await masterCookie(), COOKIE);
     res.cookies.set(TENANT_COOKIE, "", { path: "/", maxAge: 0 });
     return res;
   }
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
         name: r.name, next: `/agency/${r.agency_slug}`,
       });
       res.cookies.set(TENANT_COOKIE,
-        `${r.agency_slug}:${r.role}:${await signSession(r.agency_slug, r.role)}`, COOKIE);
+        await tenantCookie(r.agency_slug, r.role, r.staff_id ? `g.${r.staff_id}` : "a"), COOKIE);
       return res;
     }
     if (r?.ok && r.scope === "organisation" && r.org_slug) {
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
         name: r.name, next: `/group/${r.org_slug}`,
       });
       res.cookies.set(TENANT_COOKIE,
-        `${r.org_slug}:${r.role}:${await signSession(r.org_slug, r.role)}`, COOKIE);
+        await tenantCookie(r.org_slug, r.role, `o.${r.staff_id}`), COOKIE);
       return res;
     }
     if (r?.ok && r.slug) {
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
       // slug : role : signature — the signature covers slug and role together,
       // so neither can be changed by the browser holding the cookie.
       res.cookies.set(TENANT_COOKIE,
-        `${r.slug}:${r.role}:${await signSession(r.slug, r.role)}`, COOKIE);
+        await tenantCookie(r.slug, r.role, r.staff_id ? `s.${r.staff_id}` : "t"), COOKIE);
       return res;
     }
     if (r?.reason === "suspended") {
@@ -84,5 +84,5 @@ const COOKIE = {
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const,
   path: "/",
-  maxAge: 60 * 60 * 24 * 14,
+  maxAge: SESSION_SECONDS,
 };

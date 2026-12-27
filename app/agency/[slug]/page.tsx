@@ -60,6 +60,7 @@ export default function Agency({ params }: { params: { slug: string } }) {
     try {
       const r = await fetch(`/api/agency?agency=${encodeURIComponent(slug)}`);
       const j = await r.json();
+      if (j?.reason === "unauthorised") { window.location.href = "/login"; return; }
       setD(j);
       if (j.agency) setBrand(b => ({
         brand_name: b.brand_name || j.agency.brand_name || "",

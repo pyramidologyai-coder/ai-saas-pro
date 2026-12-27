@@ -14,7 +14,7 @@
  * DELETE                  -> clears it (sign out)
  */
 import { NextRequest, NextResponse } from "next/server";
-import { STAFF_COOKIE, signStaff, verifiedStaff } from "@/lib/auth";
+import { SESSION_SECONDS, STAFF_COOKIE, staffCookie, verifiedStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { loginAttempt } from "@/lib/login-limit";
 
@@ -79,10 +79,10 @@ export async function POST(req: NextRequest) {
       await attempt.succeeded();
       const { business, agent } = await hrAgent(db, s);
       const res = NextResponse.json({ ok: true, name: r.name, role: r.role, business, agent });
-      // slug : staffId : role : signature — the signature covers all three, so
-      // the browser holding the cookie cannot change who it is.
+      // The signature covers who it is and when they signed in, so the browser
+      // holding the cookie cannot change either.
       res.cookies.set(STAFF_COOKIE,
-        `${s}:${r.staff_id}:${r.role}:${await signStaff(s, r.staff_id, r.role)}`, COOKIE);
+        await staffCookie(s, r.staff_id, r.role), COOKIE);
       return res;
     }
   } catch (e: any) {
@@ -104,5 +104,5 @@ const COOKIE = {
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const,
   path: "/",
-  maxAge: 60 * 60 * 24 * 14,
+  maxAge: SESSION_SECONDS,
 };

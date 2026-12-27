@@ -16,14 +16,14 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { TENANT_COOKIE, signSession } from "@/lib/auth";
+import { SESSION_SECONDS, TENANT_COOKIE, tenantCookie } from "@/lib/auth";
 
 const COOKIE = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const,
   path: "/",
-  maxAge: 60 * 60 * 24 * 14,
+  maxAge: SESSION_SECONDS,
 };
 
 export async function POST(req: NextRequest) {
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
       const res = NextResponse.json({ ok: true, next: `/dashboard/${b.slug}` });
       res.cookies.set(
         TENANT_COOKIE,
-        `${b.slug}:${b.role}:${await signSession(b.slug, b.role)}`,
+        await tenantCookie(b.slug, b.role, `u.${user.id}`),
         COOKIE,
       );
       return res;

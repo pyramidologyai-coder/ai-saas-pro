@@ -29,7 +29,8 @@ export default function Group({ params }: { params: { org: string } }) {
 
   useEffect(() => {
     fetch(`/api/group?org=${encodeURIComponent(params.org)}`)
-      .then(r => r.json()).then(setD).catch(() => setD({ ok: false }));
+      .then(r => r.json())
+      .then(j => { if (j?.reason === "unauthorised") { window.location.href = "/login"; return; } setD(j); }).catch(() => setD({ ok: false }));
   }, [params.org]);
 
   if (!d) return <Shell><div className="gp-quiet">Loading</div></Shell>;

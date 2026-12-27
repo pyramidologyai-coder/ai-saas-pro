@@ -9,7 +9,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import {
-  AUTH_COOKIE, TENANT_COOKIE, tokenFor, safeEqual, verifiedTenant,
+  AUTH_COOKIE, TENANT_COOKIE, verifiedMaster, verifiedTenant,
 } from "@/lib/auth";
 
 /** Hosts that are ours, not a customer's. */
@@ -68,10 +68,7 @@ export async function middleware(req: NextRequest) {
                   path.startsWith("/api/group");
   if (!guarded) return NextResponse.next();
 
-  const master = process.env.DASHBOARD_PASSWORD;
-
-  const auth = req.cookies.get(AUTH_COOKIE)?.value ?? "";
-  if (master && auth && safeEqual(auth, await tokenFor(master))) {
+  if (await verifiedMaster(req.cookies.get(AUTH_COOKIE)?.value)) {
     return NextResponse.next();
   }
 

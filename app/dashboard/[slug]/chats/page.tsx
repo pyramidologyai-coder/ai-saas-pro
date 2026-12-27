@@ -62,7 +62,9 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/dashboard?slug=${encodeURIComponent(slug)}`);
-      setData(await res.json());
+      const j = await res.json();
+      if (j?.reason === "unauthorised") { window.location.href = "/login"; return; }
+      setData(j);
     } catch { setData({ ok: false }); }
   }, [slug]);
 

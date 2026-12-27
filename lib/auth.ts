@@ -17,15 +17,6 @@ export const TENANT_COOKIE = "automology_tenant";
 // HR agent can answer "my leave" for exactly them and no one else.
 export const STAFF_COOKIE = "automology_staff";
 
-/** SHA-256 hex. Works in the Edge runtime and in Node. */
-export async function tokenFor(secret: string): Promise<string> {
-  const bytes = new TextEncoder().encode(`automology:${secret}`);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest))
-    .map(b => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
 /** Comparison that doesn't leak the answer through timing. */
 export function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -79,9 +70,8 @@ export function mayTouch(
 }
 
 /* ── verified sessions ──────────────────────────────────────────────────────
- * The tenant cookie is `slug:role:sig`, and sig is an HMAC of `slug:role`
- * keyed by the master password — a secret only the server holds. It is checked
- * on every request.
+ * Every cookie ends in an HMAC of the rest of it, keyed by the master password —
+ * a secret only the server holds. It is checked on every request.
  *
  * Before this it was not. The third segment was a hash of the access code that
  * nothing ever read back, so a browser could set `damai-clinic:owner:anything`
@@ -103,67 +93,123 @@ async function hmacHex(secret: string, message: string): Promise<string> {
   return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The signature written into a tenant, agency or org cookie at login. */
-export async function signSession(slug: string, role: string): Promise<string> {
-  return hmacHex(process.env.DASHBOARD_PASSWORD ?? "", `sess:v1:${slug}:${role}`);
+/* ── how long, and who ───────────────────────────────────────────────────────
+ * Every cookie carries the second it was issued, inside the signature. The
+ * browser's own maxAge is only a request to the browser; this is the limit that
+ * holds for a copy of the cookie kept somewhere else.
+ *
+ * A tenant cookie is `slug:role:who:issued:sig` and a staff cookie is
+ * `slug:staffId:role:issued:sig`. `who` is one of the forms listed in
+ * 0063_session_role.sql. The role in the cookie is what it was at sign-in;
+ * verifiedScope and verifiedStaff replace it with today's.
+ */
+export const SESSION_SECONDS = 60 * 60 * 24 * 14;
+
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+function fresh(issued: string): boolean {
+  if (!/^\d{10}$/.test(issued)) return false;
+  const age = nowSeconds() - Number(issued);
+  // A minute of slack for clocks that disagree between instances.
+  return age >= -60 && age < SESSION_SECONDS;
 }
 
-/* ── staff sessions ──────────────────────────────────────────────────────────
- * The same HMAC scheme as the tenant cookie, but binding a person, not a
- * business. The cookie is `slug:staffId:role:sig`, sig keyed by the master
- * password over all three — so the staffId cannot be swapped for a colleague's
- * without invalidating the signature. The access code is proven once at login
- * (staff_identify in the database) and never stored in the cookie. Keyed on
- * DASHBOARD_PASSWORD for the same reason as the tenant cookie: rotating it signs
- * everyone out rather than leaving a second secret that could sit unset. */
-export async function signStaff(slug: string, staffId: string, role: string): Promise<string> {
-  return hmacHex(process.env.DASHBOARD_PASSWORD ?? "", `staff:v1:${slug}:${staffId}:${role}`);
+/** Master password sessions: `issued:sig`. */
+export async function masterCookie(): Promise<string> {
+  const issued = String(nowSeconds());
+  return `${issued}:${await hmacHex(process.env.DASHBOARD_PASSWORD ?? "", `master:v2:${issued}`)}`;
 }
 
-/** The trusted staff identity in a staff cookie, or null if absent or forged. */
+export async function verifiedMaster(cookie: string | undefined): Promise<boolean> {
+  const secret = process.env.DASHBOARD_PASSWORD;
+  if (!cookie || !secret) return false;
+  const [issued, sig, ...rest] = cookie.split(":");
+  if (rest.length || !sig || !fresh(issued)) return false;
+  return safeEqual(sig, await hmacHex(secret, `master:v2:${issued}`));
+}
+
+/** The cookie for a business, agency or group session. `who` is who signed in. */
+export async function tenantCookie(slug: string, role: string, who: string): Promise<string> {
+  const body = `${slug}:${role}:${who}:${nowSeconds()}`;
+  return `${body}:${await hmacHex(process.env.DASHBOARD_PASSWORD ?? "", `sess:v2:${body}`)}`;
+}
+
+/** The cookie for one named employee. */
+export async function staffCookie(slug: string, staffId: string, role: string): Promise<string> {
+  const body = `${slug}:${staffId}:${role}:${nowSeconds()}`;
+  return `${body}:${await hmacHex(process.env.DASHBOARD_PASSWORD ?? "", `staff:v2:${body}`)}`;
+}
+
+/** The four signed parts of a five-part cookie, or null if forged or expired. */
+async function signedParts(cookie: string | undefined, purpose: string): Promise<string[] | null> {
+  const secret = process.env.DASHBOARD_PASSWORD;
+  if (!cookie || !secret) return null;
+  const parts = cookie.split(":");
+  if (parts.length !== 5 || parts.some(p => !p)) return null;
+  const [sig] = parts.splice(4, 1);
+  if (!fresh(parts[3])) return null;
+  return safeEqual(sig, await hmacHex(secret, `${purpose}:${parts.join(":")}`)) ? parts : null;
+}
+
+/**
+ * The slug and role a tenant cookie was issued with, or null if forged or
+ * expired. The signature only: it cannot know that somebody was removed since.
+ * That is enough for middleware, which decides whether to show a page; the data
+ * on the page comes from routes, and those use verifiedScope.
+ */
+export async function verifiedTenant(
+  cookie: string | undefined,
+): Promise<{ slug: string; role: string; who: string } | null> {
+  const p = await signedParts(cookie, "sess:v2");
+  return p ? { slug: p[0], role: p[1], who: p[2] } : null;
+}
+
+/**
+ * The role this login has today, or null if it no longer stands. Plain fetch
+ * rather than supabaseAdmin because middleware imports this file, and the
+ * client library does not belong in the Edge bundle.
+ *
+ * Throws when the database cannot answer. Returning null would sign people out
+ * on a blip, and returning the cookie's role would let a removed person in.
+ */
+async function roleToday(slug: string, who: string): Promise<string | null> {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/session_role`, {
+    method: "POST",
+    headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ p_slug: slug, p_sub: who }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) throw new Error(`session check failed (${res.status}), has 0063 been run?`);
+  const role = await res.json();
+  return typeof role === "string" && role ? role : null;
+}
+
+/** The trusted staff identity in a staff cookie, or null if absent, forged or removed. */
 export async function verifiedStaff(
   req: { cookies: { get(name: string): { value: string } | undefined } },
 ): Promise<{ slug: string; staffId: string; role: string } | null> {
-  const cookie = req.cookies.get(STAFF_COOKIE)?.value;
-  if (!cookie) return null;
-  const parts = cookie.split(":");
-  if (parts.length < 4) return null;         // slug:staffId:role:sig
-  const [slug, staffId, role, sig] = parts;
-  if (!slug || !staffId || !role || !sig) return null;
-  const expected = await signStaff(slug, staffId, role);
-  return safeEqual(sig, expected) ? { slug, staffId, role } : null;
-}
-
-/** The trusted slug and role in a tenant cookie, or null if absent or forged. */
-export async function verifiedTenant(
-  cookie: string | undefined,
-): Promise<{ slug: string; role: string } | null> {
-  if (!cookie) return null;
-  const first = cookie.indexOf(":");
-  const second = cookie.indexOf(":", first + 1);
-  if (first <= 0 || second <= first) return null;   // needs all three parts
-  const slug = cookie.slice(0, first);
-  const role = cookie.slice(first + 1, second);
-  const sig = cookie.slice(second + 1);
-  if (!slug || !role || !sig) return null;
-  const expected = await signSession(slug, role);
-  return safeEqual(sig, expected) ? { slug, role } : null;
+  const p = await signedParts(req.cookies.get(STAFF_COOKIE)?.value, "staff:v2");
+  if (!p) return null;
+  const role = await roleToday(p[0], `s.${p[1]}`);
+  return role ? { slug: p[0], staffId: p[1], role } : null;
 }
 
 /**
  * Who this request is, verified. Master is the checked master cookie; a tenant
- * is a cookie whose signature holds. Anyone else is nobody — slug and role come
- * back null and every guard fails closed. This is the only trustworthy reading
- * of a session; it replaces sessionScope, which trusted the cookie unchecked.
+ * is a cookie whose signature holds and whose person is still there. Anyone else
+ * is nobody — slug and role come back null and every guard fails closed. This is
+ * the only trustworthy reading of a session; it replaces sessionScope, which
+ * trusted the cookie unchecked.
  */
 export async function verifiedScope(
   req: { cookies: { get(name: string): { value: string } | undefined } },
 ): Promise<{ master: boolean; slug: string | null; role: string | null }> {
-  const auth = req.cookies.get(AUTH_COOKIE)?.value;
-  const master = process.env.DASHBOARD_PASSWORD;
-  if (auth && master && safeEqual(auth, await tokenFor(master))) {
+  if (await verifiedMaster(req.cookies.get(AUTH_COOKIE)?.value)) {
     return { master: true, slug: null, role: "owner" };
   }
   const t = await verifiedTenant(req.cookies.get(TENANT_COOKIE)?.value);
-  return { master: false, slug: t?.slug ?? null, role: t?.role ?? null };
+  const role = t ? await roleToday(t.slug, t.who) : null;
+  return t && role ? { master: false, slug: t.slug, role } : { master: false, slug: null, role: null };
 }

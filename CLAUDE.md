@@ -217,6 +217,13 @@ by `DASHBOARD_PASSWORD`, verified on every request by `verifiedScope` /
 cookie without checking it. Rotating `DASHBOARD_PASSWORD` signs every tenant
 out, by design.
 
+Since 0063 the signature also covers who signed in and when: a tenant cookie is
+`slug:role:who:issued:sig` and lasts 14 days wherever it is kept. `verifiedScope`
+and `verifiedStaff` ask `session_role()` for the role on every request, so the
+role in the cookie is never the one used. Middleware checks the signature only,
+so a route must call `verifiedScope` itself. Run 0063 before deploying code that
+calls it: the check throws if the function is missing.
+
 ---
 
 ## Current state

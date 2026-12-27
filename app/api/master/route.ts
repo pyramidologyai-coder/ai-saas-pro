@@ -9,13 +9,10 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { AUTH_COOKIE, tokenFor, safeEqual } from "@/lib/auth";
+import { AUTH_COOKIE, verifiedMaster } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
-  const master = process.env.DASHBOARD_PASSWORD;
-  const cookie = req.cookies.get(AUTH_COOKIE)?.value ?? "";
-
-  if (!master || !cookie || !safeEqual(cookie, await tokenFor(master))) {
+  if (!(await verifiedMaster(req.cookies.get(AUTH_COOKIE)?.value))) {
     return NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 403 });
   }
 

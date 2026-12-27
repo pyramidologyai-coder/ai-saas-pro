@@ -178,6 +178,7 @@ export default function Staff({ params }: { params: { slug: string } }) {
         body: JSON.stringify({ slug, session: session.current, agent: me?.agent?.slug, message: text }),
       });
       const j = await r.json();
+      if (j?.error === "staff_only") { setMe({ ok: false }); return; }
       const reply = typeof j?.reply === "string" && j.reply ? j.reply : "Sorry — could you say that once more?";
       setMsgs(m => [...m, { who: "agent", text: reply }]);
     } catch {

@@ -129,6 +129,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
     try {
       const r = await fetch(`/api/platform?slug=${encodeURIComponent(slug)}`);
       const j = await r.json();
+      if (j?.reason === "unauthorised") { window.location.href = "/login"; return; }
       setD(j);
       if (j.role) setRole(j.role);
     } catch { setD({ ok: false }); }
