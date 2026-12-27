@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifiedScope, mayTouch } from "@/lib/auth";
+import { platformFor } from "@/lib/role-view";
 
 export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get("slug");
@@ -25,7 +26,8 @@ export async function GET(req: NextRequest) {
       db.rpc("platform_documents", { p_slug: slug }),
     ]);
     if (error) throw new Error(error.message);
-    return NextResponse.json({
+    const role = scope.master ? "owner" : (scope.role ?? "viewer");
+    return NextResponse.json(platformFor(role, {
       ...(data as object),
       ...(extras as object ?? {}),
       analytics: stats ?? null,
@@ -33,8 +35,8 @@ export async function GET(req: NextRequest) {
       // Sent with the data on purpose. Asking for it separately meant one
       // failed request left the whole dashboard read-only, which is exactly
       // what happened.
-      role: scope.master ? "owner" : (scope.role ?? "viewer"),
-    });
+      role,
+    }));
   } catch (e: any) {
     console.error("platform GET failed:", e?.message ?? e);
     return NextResponse.json({ ok: false, reason: "unavailable" }, { status: 500 });

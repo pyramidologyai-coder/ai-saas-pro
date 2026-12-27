@@ -13,6 +13,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifiedScope, mayTouch } from "@/lib/auth";
+import { deskFor, threadFor } from "@/lib/role-view";
 
 /** The business a row belongs to, read from the row and never from the request. */
 async function ownerSlug(
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
         p_conversation_id: thread,
       });
       if (error) throw new Error(error.message);
-      return NextResponse.json(data);
+      return NextResponse.json(threadFor(scope.role, data as any));
     }
 
     const slug = q.get("slug");
@@ -67,7 +68,7 @@ export async function GET(req: NextRequest) {
 
     const { data, error } = await db.rpc("dashboard_data", { p_slug: slug });
     if (error) throw new Error(error.message);
-    return NextResponse.json(data);
+    return NextResponse.json(deskFor(scope.role, data as any));
   } catch (e: any) {
     console.error("dashboard GET failed:", e?.message ?? e);
     return NextResponse.json({ ok: false, reason: "unavailable" }, { status: 500 });
