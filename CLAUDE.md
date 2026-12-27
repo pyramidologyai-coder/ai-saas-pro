@@ -269,9 +269,18 @@ escalation no longer discarding bookings, overflow notes) build and type-check
 but have not met the live deployment. Still to do: golden block F on the
 preview, in a browser.
 
-**Still not built: the inbox.** No `/dashboard/<slug>/inbox` route. Section D of
-`docs/AUTOMOLOGY_TEST_LIST.html` tests the inbox and handover together; the
-handover checks can pass now, the inbox ones cannot.
+**The inbox is built (0064), first slice.** `/dashboard/<slug>/inbox` lists the
+conversations and lets an owner, manager or staff member reply. A reply holds
+the conversation for 30 minutes (`conversations.human_until`): the chat route
+saves what the customer writes and does not call the model. "Hand back" ends
+it. The web page polls `/api/chat/replies`; Telegram and WhatsApp are sent by
+`lib/deliver.ts`. Verified on the preview, 28 Dec, without the dashboard
+itself: reply saved, poll returns it, the agent stays silent while held and
+answers after the hand-back, a guessable `wa:` session is refused, the inbox
+API refuses a signed-out request. Not yet verified: the page in a signed-in
+browser, and Telegram/WhatsApp delivery (no business has a channel connected).
+Not built: notifying the owner that someone is waiting, assigning a
+conversation to one person, internal notes.
 
 **Blocked on a key, not code:** email that arrives, and payments. `CRON_SECRET`
 is now set and live. For email, DNS for `automology.com` is at Cloudflare and
