@@ -1943,7 +1943,7 @@ html, body { margin: 0; background: #fff; }
   --ok: #137A3D; --ok-bg: #E6F7EC; --bad: #D93A2B; --bad-bg: #FDECEA; --warn: #8A5A00; --warn-bg: #FFF4DC;
   --ease: cubic-bezier(.22,1,.36,1); --spring: cubic-bezier(.34,1.35,.64,1);
   display: grid; grid-template-columns: 1fr; min-height: 100vh; color: var(--ink);
-  font-family: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  font-family: "Geist", system-ui, -apple-system, sans-serif;
 }
 @media (min-width: 860px) { .pf { grid-template-columns: 256px 1fr; } }
 
@@ -2197,7 +2197,7 @@ html, body { margin: 0; background: #fff; }
 
 .pf-toast {
   position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 80; display: flex; align-items: center; gap: 10px;
-  background: var(--ink, #0B0B14); color: #fff; border-radius: 14px; padding: 13px 18px; font: 550 14.5px "Bricolage Grotesque", system-ui, sans-serif;
+  background: var(--ink, #0B0B14); color: #fff; border-radius: 14px; padding: 13px 18px; font: 550 14.5px "Geist", system-ui, sans-serif;
   box-shadow: 0 20px 40px -16px rgba(11,11,20,.6); max-width: min(92vw, 480px); animation: pfToast .5s cubic-bezier(.34,1.35,.64,1) both;
 }
 .pf-toast i { width: 8px; height: 8px; border-radius: 50%; background: #4ADE9B; flex: none; }

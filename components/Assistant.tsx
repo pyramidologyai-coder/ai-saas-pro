@@ -228,7 +228,7 @@ const CSS = `
 .as-open{position:fixed;bottom:22px;inset-inline-end:22px;z-index:70;
   display:flex;align-items:center;gap:9px;color:#fff;border:0;border-radius:999px;
   padding:13px 20px;font-size:14px;font-weight:600;cursor:pointer;
-  font-family:"Bricolage Grotesque",system-ui,sans-serif;
+  font-family:"Geist",system-ui,sans-serif;
   box-shadow:0 10px 32px rgba(18,16,14,.24);
   transition:transform .16s ease,box-shadow .16s ease}
 .as-open:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(18,16,14,.3)}
@@ -242,7 +242,7 @@ const CSS = `
 .as-panel{position:fixed;bottom:22px;inset-inline-end:22px;z-index:75;
   width:min(400px,calc(100vw - 32px));height:min(560px,calc(100vh - 44px));
   background:#FFFFFF;border-radius:18px;overflow:hidden;display:flex;
-  flex-direction:column;font-family:"Bricolage Grotesque",system-ui,sans-serif;
+  flex-direction:column;font-family:"Geist",system-ui,sans-serif;
   box-shadow:0 0 0 1px #E6E6EE,0 26px 70px rgba(18,16,14,.26);
   animation:as-in .26s cubic-bezier(.2,.9,.3,1.05) both}
 @keyframes as-in{from{opacity:0;transform:translateY(14px) scale(.97)}}

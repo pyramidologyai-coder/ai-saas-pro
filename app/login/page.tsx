@@ -116,7 +116,7 @@ function LoginForm() {
   return (
     <>
       <span className="lg-kick">Sign in</span>
-      <h1 className="lg-h1">Welcome back.</h1>
+      <h1 className="lg-h1">Welcome <span>back.</span></h1>
       <p className="lg-body">See conversations, bookings and prices.</p>
 
       <button onClick={signInWithGoogle} type="button" className="lg-google">
@@ -206,7 +206,6 @@ export default function LoginPage() {
 
       <aside className="lg-side" aria-hidden>
         <div className="lg-card">
-          <img src="/agents/nadia-square.jpg" alt="" />
           <div>
             <b>Nadia booked 3 appointments overnight.</b>
             <span>Damai Family Clinic · while you were asleep</span>
@@ -226,28 +225,29 @@ export default function LoginPage() {
 
 const CSS = `
 .lg {
-  --ink: #0B0B14; --mut: #55556A; --fade: #9C9CB0; --line: #E6E6EE; --wash: #F5F5F9; --b: #3A2EFF; --tint: #ECEBFF;
+  --ink: #0B0B14; --mut: #55556A; --fade: #85859B; --line: #E6E6EE; --wash: #F5F5F9; --b: #3A2EFF; --tint: #ECEBFF;
   --ease: cubic-bezier(.22,1,.36,1); --spring: cubic-bezier(.34,1.35,.64,1);
   min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; background: #fff; color: var(--ink);
-  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-family: "Geist", system-ui, sans-serif;
 }
 .lg-panel { display: flex; flex-direction: column; padding: 28px clamp(20px, 5vw, 56px); min-height: 100vh; }
 .lg-logo { color: var(--ink); text-decoration: none; align-self: flex-start; }
-.lg-form { margin: auto 0; width: 100%; max-width: 400px; align-self: center; padding: 48px 0; animation: lgIn .6s var(--ease) both; }
-.lg-kick { display: block; font: 500 11px "Geist Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--b); margin-bottom: 14px; }
-.lg-h1 { margin: 0; font-size: clamp(40px, 5vw, 56px); font-weight: 780; letter-spacing: -.05em; line-height: .95; }
-.lg-body { font-size: 16.5px; color: var(--mut); line-height: 1.55; margin: 14px 0 30px; }
+.lg-form { margin: auto 0; width: 100%; max-width: 440px; align-self: center; padding: 48px 0; animation: lgIn .6s var(--ease) both; }
+.lg-kick { display: block; font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: var(--b); margin-bottom: 18px; }
+.lg-h1 { margin: 0 0 0 -.04em; font-size: clamp(76px, 8vw, 118px); font-weight: 640; letter-spacing: -.065em; line-height: .86; }
+.lg-h1 span { color: var(--fade); }
+.lg-body { font-size: 19px; letter-spacing: -.01em; color: var(--mut); line-height: 1.45; margin: 24px 0 30px; }
 .lg-body code { font: 13px "Geist Mono", ui-monospace, monospace; background: var(--wash); padding: 2px 6px; border-radius: 6px; color: var(--ink); }
 .lg-google {
-  width: 100%; height: 52px; display: flex; align-items: center; justify-content: center; gap: 12px;
-  background: var(--ink); color: #fff; border: 0; border-radius: 12px; font: 600 15.5px inherit; font-family: inherit; cursor: pointer;
+  width: 100%; height: 58px; display: flex; align-items: center; justify-content: center; gap: 12px;
+  background: var(--ink); color: #fff; border: 0; border-radius: 15px; font-size: 16.5px; font-weight: 600; font-family: inherit; cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px -12px rgba(11,11,20,.7);
   transition: transform .45s var(--spring), background .3s;
 }
 .lg-google svg { background: #fff; border-radius: 50%; padding: 3px; width: 24px; height: 24px; }
 .lg-google:hover { transform: translateY(-2px); background: var(--b); }
 .lg-google:active { transform: scale(.97); transition-duration: .1s; }
-.lg-or { display: flex; align-items: center; gap: 12px; margin: 26px 0 18px; color: var(--fade); font-size: 13px; }
+.lg-or { display: flex; align-items: center; gap: 12px; margin: 26px 0 18px; color: var(--mut); font-size: 14.5px; }
 .lg-or::before, .lg-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .lg-row { display: flex; gap: 8px; }
 .lg-input {
@@ -275,26 +275,26 @@ const CSS = `
 .lg-recover label { display: block; font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
 .lg-recover-note { font-size: 13px; color: var(--mut); line-height: 1.5; margin: 0 0 12px; }
 .lg-recover-ok { font-size: 14px; color: #0E7C66; background: #E7F6F0; padding: 12px 14px; border-radius: 12px; margin: 18px 0 0; line-height: 1.5; }
-.lg-foot { font-size: 14px; color: var(--mut); margin-top: 28px; line-height: 1.5; }
+.lg-foot { font-size: 15.5px; color: var(--mut); margin-top: 28px; line-height: 1.5; }
 .lg-foot a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--b); text-underline-offset: 3px; text-decoration-thickness: 2px; }
-.lg-legal { font-size: 12.5px; color: var(--fade); margin: 0; }
+.lg-legal { font-size: 14px; color: var(--mut); margin: 0; }
 
 .lg-side {
-  position: relative; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: clamp(28px, 5vw, 72px);
-  background: radial-gradient(circle at 1px 1px, rgba(255,255,255,.12) 1px, transparent 1.5px) 0 0/20px 20px, var(--ink);
+  /* The receptionist fills the half; what she did overnight sits over her. */
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: clamp(24px, 3vw, 44px);
+  background: url(/agents/nadia-portrait.jpg) center 20%/cover, var(--wash);
   color: #fff; overflow: hidden;
 }
 .lg-card {
-  display: flex; gap: 16px; align-items: center; max-width: 460px; padding: 16px; border-radius: 20px;
-  background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); animation: lgIn .8s var(--ease) .15s both;
+  max-width: 520px; padding: 24px 24px 22px; border-radius: 24px;
+  background: var(--b); animation: lgIn .8s var(--ease) .15s both;
 }
-.lg-card img { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; object-position: center 30%; flex: none; }
-.lg-card b { display: block; font-size: 20px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; }
-.lg-card span { display: block; font-size: 13.5px; color: rgba(255,255,255,.55); margin-top: 6px; }
-.lg-feed { display: grid; gap: 8px; max-width: 460px; }
+.lg-card b { display: block; font-size: clamp(28px, 2.7vw, 40px); font-weight: 630; letter-spacing: -.05em; line-height: .98; text-wrap: balance; }
+.lg-card span { display: block; font-size: 15px; color: rgba(255,255,255,.8); margin-top: 12px; }
+.lg-feed { display: grid; gap: 8px; max-width: 520px; }
 .lg-feed div {
   display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-radius: 14px; background: #fff; color: var(--ink);
-  font-size: 14px; animation: lgPop .6s var(--spring) both;
+  font-size: 15px; animation: lgPop .6s var(--spring) both;
 }
 .lg-feed div:nth-child(1) { animation-delay: .4s; } .lg-feed div:nth-child(2) { animation-delay: .55s; } .lg-feed div:nth-child(3) { animation-delay: .7s; }
 .lg-feed i { width: 8px; height: 8px; border-radius: 50%; background: var(--b); flex: none; }

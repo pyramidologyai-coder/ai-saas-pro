@@ -113,7 +113,7 @@ const CSS = `
 .lg {
   --ink: #0B0B14; --mut: #55556A; --fade: #9C9CB0; --line: #E6E6EE; --b: #3A2EFF;
   min-height: 100vh; background: #fff; color: var(--ink);
-  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-family: "Geist", system-ui, sans-serif;
 }
 .lg-head {
   position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;

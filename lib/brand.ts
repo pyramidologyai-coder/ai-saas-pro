@@ -12,8 +12,9 @@
  * booking). Green survives only as the small "live" dot, because a dot that
  * says "answering now" has to be green to be read at a glance.
  *
- * Bricolage Grotesque for everything, at heavy weights for display and normal
- * weights for text. Geist Mono only for small labels and codes.
+ * Geist for everything: large and tight for headlines, normal weights for text.
+ * It replaced Bricolage Grotesque, which Tarek turned down more than once, so do
+ * not bring that back. Geist Mono only for small labels and codes.
  *
  * TENANT BRANDING IS SEPARATE AND ALWAYS WINS
  * These tokens are for Automology's own surfaces: the landing page, signup,
@@ -59,11 +60,11 @@ export const brand = {
   },
 
   font: {
-    display: '"Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif',
-    body: '"Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif',
+    display: '"Geist", system-ui, -apple-system, "Segoe UI", sans-serif',
+    body: '"Geist", system-ui, -apple-system, "Segoe UI", sans-serif',
     mono: '"Geist Mono", ui-monospace, Menlo, monospace',
-    /** One link tag, both families. Bricolage is variable in weight and optical size. */
-    href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Geist+Mono:wght@400;500&display=swap",
+    /** One link tag, both families. Geist is variable in weight. */
+    href: "https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400;500&display=swap",
   },
 
   radius: { sm: "8px", md: "12px", lg: "20px", pill: "999px" },

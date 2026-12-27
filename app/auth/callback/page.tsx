@@ -133,7 +133,7 @@ export default function AuthCallback() {
 const CSS = `
 .cb {
   min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #0B0B14;
-  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-family: "Geist", system-ui, sans-serif;
   background: radial-gradient(circle at 1px 1px, rgba(11,11,20,.12) 1px, transparent 1.5px) 0 0/20px 20px, #F5F5F9;
 }
 .cb-in { width: 100%; max-width: 420px; text-align: center; animation: cbIn .6s cubic-bezier(.22,1,.36,1) both; }
