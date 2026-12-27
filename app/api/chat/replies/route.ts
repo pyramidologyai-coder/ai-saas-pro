@@ -18,6 +18,7 @@ import { isChannelSession } from "@/lib/channel-proof";
 
 const SLUG_RE = /^[a-z0-9-]{1,80}$/;
 const SESSION_RE = /^[A-Za-z0-9_.-]{6,120}$/;
+const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/;
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
@@ -26,8 +27,11 @@ export async function GET(req: NextRequest) {
   if (!SLUG_RE.test(slug) || !SESSION_RE.test(session) || isChannelSession(session)) {
     return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
   }
-  const afterRaw = q.get("after");
-  const after = afterRaw && !Number.isNaN(Date.parse(afterRaw)) ? new Date(afterRaw).toISOString() : null;
+  // Passed to Postgres as written. Going through a JavaScript Date cut the
+  // microseconds to milliseconds, so the cursor fell just before the reply it
+  // was taken from and that reply came back on every poll.
+  const afterRaw = q.get("after") ?? "";
+  const after = ISO_RE.test(afterRaw) && !Number.isNaN(Date.parse(afterRaw)) ? afterRaw : null;
 
   try {
     const { data, error } = await supabaseAdmin().rpc("staff_replies", {

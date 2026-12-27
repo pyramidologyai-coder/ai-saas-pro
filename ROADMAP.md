@@ -392,7 +392,7 @@ part that actually matters.
 | Item | Doc says | Live truth today |
 |---|---|---|
 | **Bookings save** | Built, verified | ⛔ **Broken** — agent says "booked", 0 rows saved. Fix (token limit) pending a clean deploy. |
-| **Unified inbox** | Built | ⬜ No `/inbox` route deployed; only a `/chats` page. |
+| **Unified inbox** | Built | 🟡 `/dashboard/<slug>/inbox` since 0064 (28 Dec): read and reply, 30-minute hold, hand back. No notifications or assignment yet. |
 | **Signup business types** | Self-serve signup: Built | ⛔ Also offers **internal** roles (owner/finance/hr/payroll) as public business types. |
 | **Google on login** | — | ⛔ Button missing on the live page (backend works; old build deployed). |
 | **Reminders / automations** | Needs `CRON_SECRET` | 🔑 `CRON_SECRET` is now **set** — so reminders are unblocked on the key, still blocked on email delivery + Vercel's 1-run/day limit. |
@@ -449,7 +449,7 @@ and running the test set — *after* booking is fixed.
 
 - 🟢 **Built:** Home, Calendar/Bookings, Knowledge Base, AI Workforce, Business Settings, Team & Access, Analytics, Finance & Wallet, Integrations, Audit Log, Branches, Billing, Reviews, Automations, Marketing
 - 🟡 **Partial:** Channels, Customers/CRM (records but no screen), Social Media, HR (agent only)
-- ⛔/⬜ **Inbox:** doc says built, **no live route** — treat as not built
+- 🟡 **Inbox:** first slice live on the preview (0064); see CLAUDE.md for what is verified
 - ⬜ **Not built:** Support Tickets, Sales Pipeline, Loyalty, Operations, Voice & Calls
 
 ## Master admin — 16 sections
@@ -532,7 +532,7 @@ pages here, so it touches several of the pages above.
 9. **Day 10** — Wire weekly/monthly report delivery + the daily "AI speaks first" summary (now email works).
 
 ### Week 3 — polish + stretch
-10. Build the unified inbox page (the module the doc already claims).
+10. ~~Build the unified inbox page~~ First slice done (0064). Next: tell the owner someone is waiting.
 11. Voice via the free browser API.
 12. Fold in the login/landing/customer-page redesign from the design chat (agree file ownership first).
 13. Error monitoring (so failures stop being silent) + a staging environment.
