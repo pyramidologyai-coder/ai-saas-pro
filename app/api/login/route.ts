@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AUTH_COOKIE, TENANT_COOKIE, tokenFor, safeEqual, signSession } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { loginAttempt } from "@/lib/login-limit";
 
 export async function POST(req: NextRequest) {
   const { password } = await req.json().catch(() => ({ password: "" }));
@@ -9,9 +10,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, reason: "wrong_password" }, { status: 401 });
   }
 
+  // Before either check, so the master password is covered as well.
+  const attempt = await loginAttempt(req);
+  if (!attempt.allowed) {
+    return NextResponse.json({ ok: false, reason: "too_many" }, { status: 429 });
+  }
+
   // 1 · the master password sees every business
   const master = process.env.DASHBOARD_PASSWORD;
   if (master && safeEqual(entered, master)) {
+    await attempt.succeeded();
     const res = NextResponse.json({ ok: true, scope: "all", next: "/master" });
     res.cookies.set(AUTH_COOKIE, await tokenFor(master), COOKIE);
     res.cookies.set(TENANT_COOKIE, "", { path: "/", maxAge: 0 });
@@ -23,6 +31,7 @@ export async function POST(req: NextRequest) {
     const db = supabaseAdmin();
     const { data } = await db.rpc("resolve_key", { p_code: entered.toUpperCase() });
     const r = data as any;
+    if (r?.ok) await attempt.succeeded();
     if (r?.ok && r.scope === "agency" && r.agency_slug) {
       const res = NextResponse.json({
         ok: true, scope: "agency", slug: r.agency_slug, role: r.role,
