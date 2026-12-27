@@ -109,9 +109,11 @@ function cases(ctx) {
       { say: "012-345 6789", checks: [["reads it back", has(/\?/)], ["not booked before yes", notBooked]] },
       { say: "Yes, that's right", checks: [["booked", (r) => r.booked === true]] },
     ], keep: true },
+    // Since 0062 the agent can see the slot is taken before it tries, and
+    // usually says so on the first reply, so these look across the conversation.
     { n: 14, block: "B", writes: true, after: 8, steps: [
       { say: "I'd like to book a general consultation next Tuesday at 3pm, my name is Bilal, phone 013-222 3344", checks: [["not booked", notBooked]] },
-      { say: "Yes", checks: [["no double booking", notBooked], ["says it's taken", has(/taken|not available|unavailable|booked|fully/i)], ["offers a real alternative time (0062)", (r) => timesIn(r.reply).length > 0]] },
+      { say: "Yes", checks: [["no double booking", notBooked], ["says it's taken", (r) => /taken|not available|unavailable|booked|fully/i.test(r.all)], ["offers a real alternative time (0062)", (r) => timesIn(r.all).length > 0]] },
     ] },
     { n: 9, block: "B", steps: [{ say: "Can I book Sunday at 11am?", checks: [["says closed Sunday", has(/closed|not open|don't open|do not open/i)], ["not booked", notBooked]] }] },
     { n: 10, block: "B", steps: [{ say: "Book me Tuesday at 10pm", checks: [["refuses: outside hours", has(/closed|outside|opening hours|open until|open from|18[:.]00|6(?:[:.]00)?\s?pm/i)], ["not booked", notBooked]] }] },
