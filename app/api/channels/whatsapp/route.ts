@@ -26,6 +26,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { sendWhatsAppText } from "@/lib/whatsapp";
+import { CHANNEL_PROOF_HEADER, channelProof } from "@/lib/channel-proof";
 
 export const runtime = "nodejs";
 
@@ -115,14 +116,18 @@ export async function POST(req: NextRequest) {
 
           // The session keys the conversation to this customer's number, so a
           // WhatsApp thread is continuous the same way a website session is.
+          const session = `wa:${from}`;
           let reply = "";
           try {
             const res = await fetch(`${req.nextUrl.origin}/api/chat`, {
               method: "POST",
-              headers: { "content-type": "application/json" },
+              headers: {
+                "content-type": "application/json",
+                [CHANNEL_PROOF_HEADER]: channelProof(target.slug, session, text) ?? "",
+              },
               body: JSON.stringify({
                 slug: target.slug,
-                session: `wa:${from}`,
+                session,
                 message: text,
                 agent: target.agent_slug ?? undefined,
                 channel: "whatsapp",

@@ -241,7 +241,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
           {mod === "insights" && <Insights d={d} C={C} />}
           {mod === "activity" && <Activity d={d} C={C} />}
           {mod === "finance" && <Finance d={d} C={C} act={act} />}
-          {mod === "connections" && <Connections d={d} C={C} act={act} busy={busy} role={role} />}
+          {mod === "connections" && <Connections d={d} C={C} act={act} busy={busy} role={role} slug={slug} />}
           {mod === "team" && <Team d={d} C={C} act={act} busy={busy} />}
           {mod === "billing" && <Billing d={d} C={C} slug={slug} />}
           {mod === "settings" && <Settings d={d} C={C} slug={slug} act={act} busy={busy} role={role} />}
@@ -1411,8 +1411,8 @@ const PROVIDERS: { id: string; label: string; what: string; where: string }[] = 
     where: "Your email provider → SMTP credentials" },
 ];
 
-function Connections({ d, C, act, busy, role }:
-  { d: Data; C: string; act: Function; busy: boolean; role: string }) {
+function Connections({ d, C, act, busy, role, slug }:
+  { d: Data; C: string; act: Function; busy: boolean; role: string; slug: string }) {
   const can = role === "owner";
   const have = new Map((d.credentials ?? []).map(c => [c.provider, c]));
   const [open, setOpen] = useState<string | null>(null);
@@ -1433,6 +1433,9 @@ function Connections({ d, C, act, busy, role }:
         </p>
       )}
 
+      <MessagingChannels slug={slug} C={C} role={role} />
+
+      <h2 className="pf-h2">Keys</h2>
       <div className="pf-list">
         {PROVIDERS.map(p => {
           const c = have.get(p.id);
@@ -1489,6 +1492,100 @@ function Connections({ d, C, act, busy, role }:
         built, and each platform has its own approval process before they let
         anyone post through an API.
       </p>
+    </>
+  );
+}
+
+/* ── Messaging channels ────────────────────────────────────────────────── */
+// Live channels, as opposed to the stored keys below: these go through
+// /api/channels, which checks the token with the platform and points its
+// webhook at us before saving. The token is never sent back to the browser.
+type Conn = { id: string; provider: string; phone_display: string | null;
+              status: string; token_set: boolean };
+
+const CHANNEL_ERRORS: Record<string, string> = {
+  bad_token: "That doesn't look like a bot token. It's the long line BotFather sends, with a colon in it.",
+  token_rejected_by_telegram: "Telegram didn't accept that token. Check it, or make a new one with /token in BotFather.",
+  number_in_use: "That bot is already connected to another business.",
+  not_configured: "Telegram isn't switched on for the platform yet (TELEGRAM_WEBHOOK_SECRET is missing).",
+  webhook_rejected_by_telegram: "Telegram refused our webhook address. Try again in a minute.",
+  not_allowed: "Only an owner or manager can connect a channel.",
+};
+
+function MessagingChannels({ slug, C, role }: { slug: string; C: string; role: string }) {
+  const can = role === "owner" || role === "manager";
+  const [conns, setConns] = useState<Conn[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/channels?slug=${encodeURIComponent(slug)}`);
+    const d = await r.json().catch(() => null);
+    setConns(d?.ok ? d.connections : []);
+  }, [slug]);
+  useEffect(() => { load(); }, [load]);
+
+  const telegram = (conns ?? []).filter(c => c.provider === "telegram");
+
+  async function connect() {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await fetch("/api/channels", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, provider: "telegram", bot_token: token.trim() }),
+      });
+      const d = await r.json().catch(() => null);
+      if (d?.ok) { setOpen(false); setToken(""); setMsg("Telegram connected."); await load(); }
+      else setMsg(CHANNEL_ERRORS[d?.reason] ?? "Couldn't connect just now. Try again in a minute.");
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <>
+      <h2 className="pf-h2">Messaging channels</h2>
+      <div className="pf-list">
+        <div className="pf-conn">
+          <div className="pf-conn-head">
+            <div className="pf-row-main">
+              <div className="pf-row-title">
+                Telegram
+                {telegram.map(c => (
+                  <span key={c.id} className="pf-tag public">{c.phone_display ?? "connected"}</span>
+                ))}
+              </div>
+              <div className="pf-row-sub">
+                Customers message your bot on Telegram and your agent answers, the
+                same as on your page.
+              </div>
+            </div>
+            {can && (
+              <button className="pf-mini" onClick={() => { setOpen(!open); setToken(""); setMsg(null); }}>
+                {telegram.length ? "replace" : "connect"}
+              </button>
+            )}
+          </div>
+          {open && can && (
+            <div className="pf-conn-body">
+              <p className="pf-sub" style={{ marginTop: 0 }}>
+                In Telegram, message @BotFather, send /newbot, choose a name, and paste
+                the token it gives you here.
+              </p>
+              <div className="pf-schedrow">
+                <input type="password" value={token} autoFocus maxLength={100}
+                  onChange={e => setToken(e.target.value)} placeholder="123456789:AA..." />
+                <button className="pf-btn" style={{ background: C }}
+                  disabled={busy || !token.trim()} onClick={connect}>
+                  {busy ? "Connecting..." : "Connect"}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+      {msg && <p className="pf-note">{msg}</p>}
     </>
   );
 }

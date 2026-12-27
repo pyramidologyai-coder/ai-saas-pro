@@ -13,6 +13,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { sendEmail, bookingEmail, alertEmail } from "@/lib/email";
 import { askModel } from "@/lib/llm";
 import { verifiedScope, verifiedStaff } from "@/lib/auth";
+import { CHANNEL_PROOF_HEADER, isChannelSession, verifyChannelProof } from "@/lib/channel-proof";
 
 const MAX_CHARS = 2000;
 const COST_CAP_USD = 0.40;
@@ -26,7 +27,7 @@ const PER_CONVERSATION_PER_MINUTE = 20;
 // browser cares to send: an object, a megabyte, a newline.
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const SESSION_RE = /^[A-Za-z0-9:_.+-]{1,128}$/;
-const CHANNELS = new Set(["webchat", "whatsapp"]);
+const CHANNELS = new Set(["webchat", "whatsapp", "telegram"]);
 
 // A second line, per instance and best effort, against one address rotating
 // session ids to get round the per-conversation count. It resets when the
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     const { slug, session, message } = body;
     const agentSlug = typeof body?.agent === "string" && body.agent ? body.agent : null;
     // Where the message came from. The website chat doesn't send this, so it
-    // stays "webchat"; the WhatsApp webhook sends "whatsapp" so the conversation
+    // stays "webchat"; the WhatsApp and Telegram webhooks send their own name so the conversation
     // is labelled by its real channel for the inbox and analytics. Anything
     // else is recorded as webchat rather than stored as sent.
     const channel = typeof body?.channel === "string" && CHANNELS.has(body.channel)
@@ -70,8 +71,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "too_long" }, { status: 400 });
     }
 
+    // A WhatsApp or Telegram session id is a guessable phone number or chat id,
+    // so only our own webhooks may use one (lib/channel-proof.ts). Otherwise a
+    // browser could continue another customer's conversation by naming them.
+    const viaChannel = isChannelSession(session) || channel !== "webchat";
+    if (viaChannel && !verifyChannelProof(slug, session, message,
+        req.headers.get(CHANNEL_PROOF_HEADER) ?? "")) {
+      return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    }
+
+    // Webhook calls all arrive from our own server's address, so the per-IP
+    // brake would throttle every business's WhatsApp and Telegram customers
+    // together. They are already gated by the platform's signature, and the
+    // per-conversation limit below still applies to them.
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-    if (!ipAllowed(ip)) {
+    if (!viaChannel && !ipAllowed(ip)) {
       return NextResponse.json({ reply: "One moment please.", error: "rate_limited" }, { status: 429 });
     }
 
