@@ -24,6 +24,7 @@ import { Presence, SeatedFigure, PRESENCE_CSS } from "@/components/Presence";
 import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { LIVE_FACE_CSS } from "@/components/LiveFace";
+import { lookFontHref, LOOK_FACE } from "@/lib/lookFonts";
 import { useBrandPair, isLight } from "@/lib/logoColour";
 import { lookImage, tradeFor, type Look } from "@/lib/looks";
 import { useVoice } from "@/lib/voice";
@@ -184,6 +185,16 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
     };
   }, [sheet]);
 
+  // The figure sits tall on the bar when the page opens and settles down to a
+  // small size once the customer scrolls, so it never covers what they read.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 70);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+
   function openChat() {
     if (phone) {
       if (!sheet) { history.pushState({ rxSheet: 1 }, ""); setSheet(true); }
@@ -281,6 +292,10 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   // White on a pale brand colour cannot be read, so those get ink instead.
   const pale = isLight(C);
   const simple = !lookImage(cfg.look);
+  const style = simple ? "simple" : cfg.look!.style;
+  // The heading in two colours, split before its last word. Chinese has no
+  // spaces, so it stays in one.
+  const cut = t.askUs.lastIndexOf(" ");
   const mood: Mood = busy ? "thinking"
     : voice.listening ? "listening"
     : voice.speaking ? "replied"
@@ -288,14 +303,15 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   void heroInput;
 
   return (
-    <div dir={rtl ? "rtl" : "ltr"} className="rx" data-look={simple ? "simple" : "face"} data-face={simple ? undefined : cfg.look?.style}
+    <div dir={rtl ? "rtl" : "ltr"} className="rx" data-look={simple ? "simple" : "face"} data-face={simple ? undefined : style} data-lang={lang} data-low={scrolled ? "" : undefined} data-pale={pale ? "" : undefined}
          style={{
+           "--display": LOOK_FACE[style],
            "--c": C, "--c2": C2, "--prop": pale ? C2 : `color-mix(in oklab, ${C} 58%, #0B0B14)`, "--fig": pale ? "#0B0B14" : "#fff", "--on": pale ? "#0B0B14" : "#fff", "--c-text": pale ? "#0B0B14" : C, "--desk-ink": pale ? "#0B0B14" : "#fff",
            "--desk": pale ? `color-mix(in oklab, ${C} 45%, #fff)` : `color-mix(in oklab, ${C} 58%, #0B0B14)`,
          } as React.CSSProperties}>
-      {/* The calm theme's serif is loaded here, only when it is used, rather
+      {/* Each look's own face is loaded here, only when it is used, rather
           than in the root layout where every page would pay for it. */}
-      {!simple && <link rel="stylesheet" href={CALM_FONT} />}
+      <link rel="stylesheet" href={lookFontHref(style, lang)} />
       <div className="rx-shell">
         {/* ── header ─────────────────────────────────────────── */}
         <header className="rx-head">
@@ -329,12 +345,13 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
         {/* ── hero: copy left, live chat right ───────────────── */}
         <section className="rx-hero">
           {/* On a phone the page opens on the receptionist, full width. */}
-          {phone && <Presence className="rx-meet" look={cfg.look} mood={mood} name={cfg.agent_name}
-                              business={cfg.business_name} sector={cfg.vertical} figureHeight={270} />}
+          {phone && !simple && <Presence className="rx-meet" look={cfg.look} mood={mood} name={cfg.agent_name}
+                              business={cfg.business_name} sector={cfg.vertical} />}
+          {simple && <span className="rx-disc" aria-hidden />}
           <div className="rx-copy">
             {cfg.tagline && <p className="rx-eyebrow">{cfg.tagline}</p>}
-            <h1 className="rx-h1">{t.askUs}</h1>
-            <p className="rx-lede">{fill(t.chatWith, { name: cfg.agent_name })} — {t.poweredNote}</p>
+            <h1 className="rx-h1">{cut < 0 ? t.askUs : <><span>{t.askUs.slice(0, cut)}</span> <em>{t.askUs.slice(cut + 1)}</em></>}</h1>
+            <p className="rx-lede"><span className="rx-lede-x">{fill(t.chatWith, { name: cfg.agent_name })} — </span>{t.poweredNote}</p>
             <div className="rx-cta">
               <button className="rx-btn" onClick={openChat}>
                 {fill(t.chatWith, { name: cfg.agent_name })}
@@ -351,12 +368,11 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
           </div>
 
           <div className="rx-stage" ref={stageRef}>
-          {simple && <span className="rx-disc" aria-hidden />}
           {/* The receptionist and the conversation are one object: the figure
               sits on the chat, a face shares its frame. */}
           <div className="rx-window">
           {!phone && (simple
-            ? <SeatedFigure look={cfg.look} mood={mood} sector={cfg.vertical} height={250} />
+            ? <SeatedFigure look={cfg.look} mood={mood} sector={cfg.vertical} height={310} />
             : <Presence className="rx-side" look={cfg.look} mood={mood} name={cfg.agent_name} business={cfg.business_name} />)}
           <div className={`rx-chat ${sheet ? "sheet" : ""} ${messages.length === 1 ? "fresh" : ""}`} role={sheet ? "dialog" : undefined}
                aria-modal={sheet || undefined} aria-label={sheet ? cfg.agent_name : undefined}>
@@ -498,8 +514,10 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
           scrolled away. The figure on it gives a small jump as the page is
           scrolled down, at most every few seconds. */}
       {((phone && !sheet) || (!phone && !stageSeen)) && (
-        <button className="rx-dock" onClick={openChat}>
-          {simple
+        <button className={`rx-dock ${scrolled ? "low" : ""}`} onClick={openChat}>
+          {simple && phone
+            ? <SeatedFigure look={cfg.look} mood={mood} sector={cfg.vertical} height="min(310px, 41svh)" />
+            : simple
             ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={44} height={44} radius={14}
                           figure={cfg.look?.figure} cover={cfg.look?.cover} still={cfg.look?.still}
                           trade={tradeFor(cfg.vertical)} hopOnScroll />
@@ -538,8 +556,6 @@ function fallbackText(error?: string) {
  * Only presentation changes. Same layout, same words, same behaviour, so a
  * business switching looks never finds anything missing.
  */
-const CALM_FONT = "https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap";
-
 const CSS = `
 .rx {
   --ink: #0B0B14; --ink-2: #55556A; --ink-3: #9C9CB0; --line: #E6E6EE; --wash: #F5F5F9; --ok: #1DB45A;
@@ -753,16 +769,14 @@ const CSS = `
 .rx-log { background: color-mix(in oklab, var(--c) 6%, #fff); }
 .rx-foot { background: #fff; }
 .rx-b.a { background: #fff; box-shadow: 0 1px 2px rgba(11,11,20,.06), 0 6px 16px -10px rgba(11,11,20,.2); }
-.rx[data-look="simple"] .rx-stage { background: var(--c); }
-.rx-disc { position: absolute; z-index: -1; width: 92%; aspect-ratio: 1; border-radius: 50%; background: var(--c2); inset-inline-start: 38%; top: -16%; }
-.rx[data-look="simple"] .rx-window { padding-top: 150px; }
-.rx[data-look="simple"] .rx-window > .ps-sit { bottom: auto; top: calc(150px - var(--h) * .64); }
+.rx[data-look="simple"] .rx-window { padding-top: 186px; }
+.rx[data-look="simple"] .rx-window > .ps-sit { bottom: auto; top: calc(186px - var(--h) * .64); }
 .rx[data-look="simple"] .rx-chat-top { background: var(--desk); color: var(--desk-ink); border: 0; min-height: 74px; }
 .rx[data-look="simple"] .rx-csub { color: inherit; opacity: .82; }
 .rx[data-look="simple"] .rx-snd:not(.on), .rx[data-look="simple"] .rx-x { background: color-mix(in oklab, currentColor 16%, transparent); color: inherit; }
 @media (min-width: 901px) {
   .rx[data-look="simple"] .rx-chat { height: clamp(380px, 56vh, 500px); }
-  .rx[data-look="simple"] .rx-chat-top { padding-inline-start: 164px; }
+  .rx[data-look="simple"] .rx-chat-top { padding-inline-start: 194px; }
   .rx[data-look="simple"] .rx-chat-top > .gd-live { display: none; }
 }
 
@@ -785,11 +799,7 @@ const CSS = `
   /* The stage must not form its own layer on a phone, or the full-screen
      chat sheet inside it is trapped beneath the sticky page header. */
   .rx .rx-stage { padding: 0; border: 0; background: none !important; display: block; overflow: visible; isolation: auto; position: static; }
-  .rx-disc { display: none; }
   .rx .rx-window { position: static; padding: 0 !important; max-width: none; }
-  .rx-meet.ps-simple { height: 330px; }
-  .rx-meet.ps-simple .ps-plate, .rx-hello.ps-simple .ps-plate { padding-inline-start: 176px; }
-  .rx-meet.ps-portrait { height: min(50vh, 410px); }
   .rx-meet.ps-photo { padding: 34px 20px 28px; }
   /* The first thing in the sheet is the receptionist, filling the top of it
      with the bar's buttons floating over. Once the customer has spoken the
@@ -829,19 +839,111 @@ const CSS = `
   }
 }
 
+/* The Simple page is a poster: one colour from edge to edge, with the chat
+   the only white thing on it. The page's own variables are turned over to suit
+   the field, and handed back to the parts that are still white. */
+.rx[data-look="simple"] {
+  --soft: color-mix(in oklab, var(--fig) 82%, var(--c)); --tint: color-mix(in oklab, var(--c2) 62%, var(--fig));
+  background: var(--c); color: var(--fig);
+  --ink: var(--fig); --ink-2: var(--soft); --ink-3: var(--soft); --line: color-mix(in oklab, var(--fig) 22%, var(--c));
+}
+.rx[data-look="simple"] :is(.rx-chat, .rx-langmenu) { --ink: #0B0B14; --ink-2: #55556A; --ink-3: #9C9CB0; --line: #E6E6EE; color: var(--ink); }
+.rx[data-look="simple"] .rx-shell { max-width: 1360px; border: 0; }
+.rx[data-look="simple"] .rx-head { background: var(--c); backdrop-filter: none; -webkit-backdrop-filter: none; border: 0; }
+.rx[data-look="simple"] .rx-word { font-family: var(--display); font-weight: 400; font-size: 25px; letter-spacing: -.01em; }
+.rx[data-look="simple"] .rx-langbtn { background: transparent; border-radius: 99px; }
+/* No stacking layer on the hero itself: on a phone the full-screen chat lives
+   inside it and has to rise above the page header. */
+.rx[data-look="simple"] .rx-hero { position: relative; border: 0; }
+.rx[data-look="simple"] .rx-copy { position: relative; }
+.rx-disc { position: absolute; aspect-ratio: 1; border-radius: 50%; background: var(--c2); animation: rxDisc 1s var(--ease) both; }
+@keyframes rxDisc { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.rx[data-look="simple"] .rx-eyebrow { border: 0; padding: 0; margin-bottom: 18px; font-size: 15px; font-weight: 600; }
+.rx[data-look="simple"] .rx-eyebrow::before { display: none; }
+.rx[data-look="simple"] .rx-h1 { font-family: var(--display); font-weight: 400; letter-spacing: -.025em; line-height: .84; max-width: none; text-wrap: balance; padding-bottom: .15em; }
+.rx[data-look="simple"] .rx-h1 em { font-style: normal; color: var(--tint); }
+.rx[data-look="simple"] .rx-btn { background: var(--fig); color: var(--c); border-radius: 99px; height: 58px; padding: 0 28px; font-size: 17px; box-shadow: none; }
+.rx[data-look="simple"][data-pale] .rx-btn { color: #fff; }
+.rx[data-look="simple"] .rx-chip { background: transparent; color: var(--fig); border-color: color-mix(in oklab, var(--fig) 45%, var(--c)); border-radius: 99px; }
+.rx[data-look="simple"] .rx-chip:hover { background: var(--fig); color: var(--c); }
+.rx[data-look="simple"] .rx-stage { border: 0; overflow: visible; }
+.rx[data-look="simple"] .rx-who { font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: 0; }
+.rx[data-look="simple"] .rx-band { border-top: 1px solid var(--line); }
+.rx[data-look="simple"] .rx-lbl { font: 400 24px/1 var(--display); letter-spacing: 0; text-transform: none; color: var(--fig); margin-bottom: 20px; }
+.rx[data-look="simple"] .rx-item-n { font-family: var(--display); font-weight: 400; font-size: clamp(23px, 2.2vw, 30px); letter-spacing: -.01em; line-height: 1.05; }
+.rx[data-look="simple"] .rx-item-p { font-family: var(--display); font-weight: 400; font-size: clamp(23px, 2.2vw, 30px); line-height: 1.05; color: var(--tint); }
+.rx[data-look="simple"] .rx-item:hover .rx-item-n { color: var(--tint); }
+.rx[data-look="simple"] .rx-addr a { text-decoration-color: var(--tint); }
+@media (min-width: 901px) {
+  .rx[data-look="simple"] .rx-hero { grid-template-columns: minmax(0, 1fr) min(500px, 43vw); min-height: calc(100vh - 67px); }
+  .rx[data-look="simple"] .rx-h1 { font-size: clamp(100px, 12.2vw, 178px); }
+  .rx[data-look="simple"] .rx-lede { font-size: 20px; }
+  .rx[data-look="simple"] .rx-disc { width: 58%; inset-inline-end: -14%; top: 40%; }
+}
+@media (min-width: 901px) and (max-height: 760px) { .rx[data-look="simple"] .rx-h1 { font-size: clamp(90px, 10vw, 140px); } }
+/* Arabic and Chinese letters are wider and need air between the lines. */
+.rx[data-lang="ar"] .rx-h1, .rx[data-lang="zh"] .rx-h1 { line-height: 1.08 !important; letter-spacing: 0 !important; }
+.rx[data-lang="zh"][data-look="simple"] .rx-h1, .rx[data-lang="ar"][data-look="simple"] .rx-h1 { font-size: clamp(60px, 8.4vw, 120px); }
+
+@media (max-width: 900px) {
+  .rx[data-look="simple"] .rx-hero { min-height: calc(100svh - 67px); overflow: hidden; grid-template-rows: 1fr auto; }
+  /* The page fades out behind the bar, so he is never sitting on top of words. */
+  .rx[data-look="simple"]::after { content: ""; position: fixed; z-index: 40; inset-inline: 0; bottom: 0; height: 190px; pointer-events: none; opacity: 0; transition: opacity .35s;
+    background: linear-gradient(to top, var(--c) 45%, color-mix(in oklab, var(--c) 0%, transparent)); }
+  .rx[data-look="simple"][data-low]::after { opacity: 1; }
+  .rx[data-look="simple"] .rx-copy { justify-content: flex-start; padding: 14px 18px 96px; }
+  .rx[data-look="simple"] .rx-eyebrow { margin-bottom: 14px; }
+  .rx[data-look="simple"] .rx-h1 { font-size: clamp(62px, 23vw, 150px); }
+  .rx[data-look="simple"] .rx-lede { margin: 16px 0 0; font-weight: 550; }
+  .rx-lede-x { display: none; }
+  .rx[data-look="simple"] .rx-disc { width: 118%; inset-inline-start: 40%; bottom: -14%; }
+  /* What people ask, floating beside him. */
+  .rx[data-look="simple"] .rx-chips { margin-top: auto; padding-top: 18px; margin-bottom: 22px; flex-direction: column; align-items: flex-end; align-self: flex-end; width: 54%; gap: 9px; }
+  .rx[data-look="simple"] .rx-chip { background: #fff; color: #0B0B14; border: 0; border-radius: 20px; border-end-start-radius: 5px; font-weight: 600; line-height: 1.25; padding: 11px 15px; box-shadow: 0 12px 22px -14px rgba(0,0,0,.5); animation: rxPop .5s var(--spring) both; }
+  .rx[data-look="simple"] .rx-chip:nth-child(2) { animation-delay: .12s; } .rx[data-look="simple"] .rx-chip:nth-child(3) { animation-delay: .24s; }
+
+  /* He sits on the bar that opens the chat. It is what you press, so he is
+     the way in, and he comes along when the page is scrolled. */
+  .rx[data-look="simple"] .rx-dock { background: var(--desk); color: var(--desk-ink); backdrop-filter: none; -webkit-backdrop-filter: none; min-height: 66px; border-radius: 24px;
+    padding-inline-start: min(160px, 22svh); transition: padding .5s var(--spring); box-shadow: 0 20px 34px -18px rgba(0,0,0,.55); }
+  .rx[data-look="simple"] .rx-dock-t small { color: inherit; opacity: .8; }
+  .rx[data-look="simple"] .rx-dock-t b { font-family: var(--display); font-weight: 400; font-size: 16px; letter-spacing: 0; }
+  .rx[data-look="simple"] .rx-dock-go { background: var(--c2); color: #0B0B14; border-radius: 17px; }
+  .rx[data-look="simple"] .rx-dock .ps-sit { bottom: auto; top: calc(var(--h) * -.64); inset-inline-start: -22px; transform-origin: 22px 64%; transition: transform .55s var(--spring); }
+  .rx[data-look="simple"][dir="rtl"] .rx-dock .ps-sit { transform-origin: calc(100% - 22px) 64%; }
+  .rx[data-look="simple"] .rx-dock.low { padding-inline-start: 84px; }
+  .rx[data-look="simple"] .rx-dock.low .ps-sit { transform: translateX(6px) scale(.42); }
+  .rx[data-look="simple"][dir="rtl"] .rx-dock .ps-sit { transform: scaleX(-1); transform-origin: 50% 64%; }
+  .rx[data-look="simple"][dir="rtl"] .rx-dock.low .ps-sit { transform: translateX(calc(var(--h) * .19)) scale(-.42, .42); }
+
+  /* A portrait is a cover: the photograph is the whole first screen. */
+  .rx[data-face="portrait"] .rx-hero { position: relative; grid-template-rows: 1fr auto; min-height: calc(100svh - 67px); background: #0B0B14; border: 0; overflow: hidden; }
+  .rx[data-face="portrait"] .rx-meet { position: absolute; inset: 0; }
+  .rx[data-face="portrait"] .rx-meet .lf { inset: -7% 0 7%; }
+  .rx[data-face="portrait"] .rx-meet .ps-plate { padding: 0; height: 66%; background: linear-gradient(to top, #0B0B14 12%, rgba(11,11,20,.78) 38%, rgba(11,11,20,0)); }
+  .rx[data-face="portrait"] .rx-meet .ps-plate > * { display: none; }
+  .rx[data-face="portrait"] .rx-copy { position: relative; justify-content: flex-end; padding: 0 20px 100px; color: #fff; min-width: 0; }
+  .rx[data-face="portrait"] .rx-eyebrow { display: none; }
+  .rx[data-face="portrait"] .rx-h1 { font-size: clamp(56px, 17.5vw, 110px); }
+  .rx[data-face="portrait"] .rx-lede { color: rgba(255,255,255,.86); margin: 12px 0 0; }
+  .rx[data-face="portrait"] .rx-chips { flex-wrap: nowrap; overflow-x: auto; margin: 18px -20px 0; padding: 0 20px 4px; scrollbar-width: none; }
+  .rx[data-face="portrait"] .rx-chip { flex: none; color: #fff; background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.28); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+}
+
 /* calm theme, for a realistic or uploaded face */
-.rx[data-look="face"] { --serif: "Instrument Serif", Georgia, "Times New Roman", serif; }
-.rx[data-look="face"] .rx-word { font-family: var(--serif); font-weight: 400; font-size: 23px; letter-spacing: -.01em; }
-.rx[data-look="face"] .rx-h1 { font-family: var(--serif); font-weight: 400; letter-spacing: -.025em; line-height: 1; font-size: clamp(50px, 6.6vw, 92px); }
+.rx[data-look="face"] .rx-word { font-family: var(--display); font-weight: 400; font-size: 23px; letter-spacing: -.01em; }
+.rx[data-look="face"] .rx-h1 { font-family: var(--display); font-weight: 300; letter-spacing: -.045em; line-height: .92; font-size: clamp(54px, 6.7vw, 98px); }
+.rx[data-face="photo"] .rx-h1 { font-weight: 340; font-variation-settings: "SOFT" 100; font-size: clamp(50px, 6vw, 88px); }
+.rx[data-look="face"] .rx-h1 em { font-style: normal; } .rx[data-look="face"] .rx-eyebrow { margin-bottom: 32px; }
 .rx[data-look="face"] .rx-lede { font-weight: 400; }
 .rx[data-look="face"] .rx-eyebrow, .rx[data-look="face"] .rx-hpill { font-weight: 450; }
 .rx[data-look="face"] .rx-btn { border-radius: 99px; font-weight: 550; box-shadow: 0 10px 24px -14px color-mix(in oklab, var(--c) 70%, transparent); }
 .rx[data-look="face"] .rx-btn:hover { transform: none; filter: brightness(1.06); }
 .rx[data-look="face"] .rx-chip { border-radius: 99px; font-weight: 450; }
 .rx[data-look="face"] .rx-chip:hover { transform: none; }
-.rx[data-look="face"] .rx-who { font-family: var(--serif); font-weight: 400; font-size: 19px; letter-spacing: 0; }
+.rx[data-look="face"] .rx-who { font-family: var(--display); font-weight: 400; font-size: 19px; letter-spacing: 0; }
 .rx[data-look="face"] .rx-b { animation-name: rxFade; }
-.rx[data-look="face"] .rx-dock-t b { font-family: var(--serif); font-weight: 400; font-size: 19px; letter-spacing: 0; }
+.rx[data-look="face"] .rx-dock-t b { font-family: var(--display); font-weight: 400; font-size: 19px; letter-spacing: 0; }
 .rx[data-look="face"] .rx-dock-go, .rx[data-look="face"] .rx-dock { border-radius: 99px; }
 .rx[data-look="face"] .rx-item-n { font-weight: 550; }
 .rx[data-look="face"] .rx-item-p { font-weight: 550; }

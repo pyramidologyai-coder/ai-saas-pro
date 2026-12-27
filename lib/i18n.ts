@@ -131,7 +131,8 @@ export const COPY: Record<LangCode, Copy> = {
     micBlocked: "الميكروفون غير مسموح. اكتب رسالتك.",
   },
   zh: {
-    askUs: "有任何问题都可以问",
+    // The joiner keeps 问题 on one line when the heading wraps.
+    askUs: "有任何问\u2060题都可以问",
     chatWith: "与 {name} 对话",
     openNow: "现正营业",
     closesAt: "{time} 关门",

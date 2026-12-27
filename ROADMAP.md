@@ -140,6 +140,10 @@ out and verified live:
     Nadia, Layla and Marcus. Luca needs a three-expression sheet from Gemini.
   - Own photo: framed over a nameplate, never animated. New uploads are kept
     sharper; photos uploaded before this need uploading again to benefit.
+  - Second round, same day: each look has its own typeface (`lib/lookFonts.ts`),
+    Simple is a full-colour poster with the figure sitting on the phone's chat
+    bar, realistic is a full-screen cover. The first round is kept as the branch
+    `draft-three-looks`, at Tarek's request.
   - Not carried to landing, signup or dashboard yet.
 - ✅ **Per-agent public links** (commit e4b0d6c): the dashboard linked each
   public agent as `/demo/<slug>?agent=<slug>`, but the demo page ignored the
