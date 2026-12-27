@@ -31,6 +31,12 @@ artifact, "Automology — Where We Are".
   automations that are on (`damai-clinic`, `pyramidology-4`) start for real, and
   4 old alerts are waiting in the outbox. Review both first.
 
+- ✅ **"Mark handled" in Chats never worked; fixed 27 Dec (`0060`).**
+  `resolve_escalation()` wrote a `resolved_by` column no migration had added,
+  so it failed on every call and no escalation had ever been closed. Applied
+  live; verified through `guarded_action` as owner (resolves) and viewer
+  (refused). Still worth one press of the button on the preview.
+
 **Agents, chat and knowledge base review (22–27 Dec 2026, branch `claude/adoring-clarke-66rsmq`)**
 Read against the live database, not the migration files. Merged into
 `mvp-rebuild` 27 Dec.
