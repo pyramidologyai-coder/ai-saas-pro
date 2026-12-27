@@ -150,6 +150,17 @@ out and verified live:
     Simple is a full-colour poster with the figure sitting on the phone's chat
     bar, realistic is a full-screen cover. The first round is kept as the branch
     `draft-three-looks`, at Tarek's request.
+  - Third round, same evening ("blue and black, next level"): Tarek prefers the
+    page from before the poster, so that is the base again. White page, black
+    headline at full size, the receptionist filling the rest of the phone's
+    first screen, prices set like a menu, today's hours marked. Archivo
+    condensed for Simple, Geist for text and for faces; no serif, he hates it.
+    Plain blues now pair with sky instead of violet. Seen locally with test
+    data on phone, tablet and desktop, not on the preview.
+  - Kept as branches: `draft-live-blue` (the page he prefers, live until
+    27 Dec), `draft-poster` (the second round).
+  - Production has the second round, the poster: it went out with 8a791c4 on
+    the evening of 27 Dec. The third round is on `mvp-rebuild` only.
   - Not carried to landing, signup or dashboard yet.
 - ✅ **Per-agent public links** (commit e4b0d6c): the dashboard linked each
   public agent as `/demo/<slug>?agent=<slug>`, but the demo page ignored the

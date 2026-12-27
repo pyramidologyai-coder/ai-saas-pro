@@ -14,7 +14,7 @@ import { COPY, isRtl, detectLang, type LangCode } from "@/lib/i18n";
 import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { lookImage, tradeFor, type Look } from "@/lib/looks";
-import { lookFontHref, LOOK_FACE } from "@/lib/lookFonts";
+import { lookFontHref, LOOK_FACE, LOOK_WEIGHT } from "@/lib/lookFonts";
 import { useVoice } from "@/lib/voice";
 
 type Config = {
@@ -123,7 +123,7 @@ export default function Embed({ params }: { params: { slug: string } }) {
 
   return (
     <div className="em" dir={rtl ? "rtl" : "ltr"} data-look={simple ? "simple" : "face"}
-         style={{ "--c": C, "--display": LOOK_FACE[simple ? "simple" : cfg.look!.style] } as React.CSSProperties}>
+         style={{ "--c": C, "--display": LOOK_FACE[simple ? "simple" : cfg.look!.style], "--dw": LOOK_WEIGHT[simple ? "simple" : cfg.look!.style] } as React.CSSProperties}>
       {/* Same two atmospheres as the hosted page; see the note above CALM_FONT
           in app/demo/[slug]/page.tsx. */}
       <link rel="stylesheet" href={lookFontHref(simple ? "simple" : cfg.look!.style, lang)} />
@@ -206,7 +206,7 @@ html,body{margin:0;height:100%;background:#fff}
 .em{--line:#E6E6EE;--ink:#0B0B14;--ink-2:#55556A;--fade:#9C9CB0;--wash:#F5F5F9;
   --spring:cubic-bezier(.34,1.35,.64,1);
   height:100vh;display:flex;flex-direction:column;background:#fff;color:var(--ink);
-  font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+  font-family:"Geist","IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",sans-serif}
 .em{position:relative;isolation:isolate}
 .em-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);flex:none;background:#fff}
 .em-mark{width:38px;height:38px;border-radius:12px;background:var(--c);color:#fff;
@@ -244,7 +244,7 @@ html,body{margin:0;height:100%;background:#fff}
 .em-in button.em-mic{width:44px;padding:0;display:grid;place-items:center}
 .em-in button.em-mic.on{background:#E5484D;animation:emMic 1.3s ease-out infinite}
 @keyframes emMic{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}100%{box-shadow:0 0 0 14px rgba(229,72,77,0)}}
-.em .em-name{font-family:var(--display);font-weight:400;font-size:19px;letter-spacing:0}
+.em .em-name{font-family:var(--display);font-weight:var(--dw);font-size:19px;letter-spacing:0}
 .em[data-look="face"] .em-chips button{border-radius:99px}
 .em[data-look="face"] .em-chips button:hover{transform:none}
 .em[data-look="face"] .em-in button{border-radius:99px;font-weight:550}
