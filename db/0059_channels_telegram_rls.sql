@@ -12,7 +12,7 @@
 --    both bypass RLS. Enabling it with no policies is therefore deny-all for
 --    the public roles and changes nothing for the app. Checked against the
 --    live database on 27 Dec 2026: all five had rowsecurity = false and no
---    policies.
+--    policies. Applied live on 27 Dec 2026; smoke_test() 9/9 afterwards.
 --
 -- 2. Telegram needs no new table. A connection is a channel_connections row
 --    with provider 'telegram': external_id is the bot's numeric id (what an
@@ -34,6 +34,14 @@ revoke all on public.leads               from anon, authenticated;
 revoke all on public.leave_balances      from anon, authenticated;
 revoke all on public.leave_requests      from anon, authenticated;
 revoke all on public.payslips            from anon, authenticated;
+
+-- channel_target() is security definer and returns the send token, and it was
+-- executable by anon: anyone with the public key could call it with a bot id
+-- or phone_number_id and read that connection's token, RLS or not. Only the
+-- webhooks call it, through the service role. Found while verifying this
+-- migration on 27 Dec 2026, applied live the same day.
+revoke execute on function public.channel_target(text, text) from public, anon, authenticated;
+grant execute on function public.channel_target(text, text) to service_role;
 
 alter table public.channel_connections
   drop constraint if exists channel_connections_provider_chk;
