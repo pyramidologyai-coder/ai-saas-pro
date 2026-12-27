@@ -481,14 +481,21 @@ export async function POST(req: NextRequest) {
     if (escTag) reply = reply.replace(ESCALATE_TAG, "").trim();
     const acted = BOOK_TAG.test(reply) || RESCHEDULE_TAG.test(reply)
       || CANCEL_TAG.test(reply) || LEAD_TAG.test(reply);
+    //
+    // The customer's own words no longer replace the agent's reply. Since 0058
+    // a booking takes two turns, a read-back and then the tag, so the `acted`
+    // guard never covered the read-back turn: "The manager told me to book…"
+    // swapped a correct read-back for a handover line (golden #36, 27 Dec). The
+    // agent has the ESCALATE tag for anything it cannot handle; the words now
+    // only make sure the owner sees the conversation.
     if (employee.audience === "public" && !handedOver) {
       const said = agentHandedOver(reply);
-      if (escTag || (!acted && (said || customerNeedsHuman(message)))) {
-        const why = escTag ? (escTag[1] ?? "").trim().slice(0, 120) || "agent_escalated" : "agent_requested";
+      const words = !acted && customerNeedsHuman(message);
+      if (escTag || (!acted && said) || words) {
+        const why = escTag ? (escTag[1] ?? "").trim().slice(0, 120) || "agent_escalated"
+          : said ? "agent_requested" : "customer_words";
         await openEscalation(db, tenant.id, conversation.id, why, "agent", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#1D6A8C", origin: req.nextUrl.origin, message });
-        if (!said && !escTag) {
-          reply = "Let me get a colleague to help with this — someone will follow up with you shortly.";
-        } else if (!reply) {
+        if (!reply) {
           reply = "Let me get a colleague to help with this — someone will follow up with you shortly.";
         }
       }
@@ -918,6 +925,11 @@ function formatWhen(iso: string, timeZone?: string | null): string {
  */
 function agentHandedOver(agentReply: string): boolean {
   const reply = agentReply.toLowerCase();
+  // A reply that ends on a question is still talking to the customer, so it is
+  // not a handover. The honest answer to "am I talking to a person?" offers a
+  // colleague and asks how to help; it opened an escalation every time until
+  // this check (golden #31, 27 Dec).
+  if (/[?\u061F]\s*$/.test(agentReply)) return false;
   // The model does not reliably reach for the same words twice. Asked to waive a
   // fee it answered "I can pass your request to our clinic manager to follow up
   // with you", which matched none of the original five phrases, so the promise
@@ -927,8 +939,9 @@ function agentHandedOver(agentReply: string): boolean {
   const handedOver =
     reply.includes("colleague") ||
     reply.includes("someone will get back") ||
+    // "will follow up", not "follow up": "a person on our team can follow up
+    // with you" is an offer, and the 0058 honesty line says exactly that.
     reply.includes("will follow up with you") ||
-    reply.includes("follow up with you") ||
     reply.includes("pass your request") ||
     reply.includes("pass it to the owner") ||
     reply.includes("pass this to the owner") ||
@@ -941,7 +954,8 @@ function agentHandedOver(agentReply: string): boolean {
     /زميل|زميلة|سيتواصل|سنتواصل|سيقوم أحد/.test(agentReply) ||
     reply.includes("rakan sekerja") ||
     reply.includes("akan menghubungi") ||
-    reply.includes("pasukan kami");
+    // "pasukan kami" alone is just "our team", which an offer also says.
+    reply.includes("pasukan kami akan");
   return handedOver;
 }
 
