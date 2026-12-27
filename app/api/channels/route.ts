@@ -2,11 +2,13 @@
  * /api/channels — connect and list a business's messaging channels.
  *
  * GET  ?slug=x                         the business's connections (owner/manager)
- * POST { slug, provider, phone_number_id, send_token, phone_display, agent }
+ * POST { slug, provider: "whatsapp", phone_number_id, send_token, phone_display, agent }
+ *      { slug, provider: "telegram", bot_token, agent }
  *                                       connect, or update, one (owner/manager)
  *
- * The inbound webhook (/api/channels/whatsapp) is public — Meta has to reach
- * it — so it verifies Meta's signature instead of a session. This route is the
+ * The inbound webhooks (/api/channels/whatsapp, /api/channels/telegram) are
+ * public — the platforms have to reach them — so they verify the platform's
+ * signature or secret instead of a session. This route is the
  * opposite: it changes a connection, so it is gated on the owner's session like
  * the rest of the dashboard, and it never returns the send token back to the
  * browser once stored.
@@ -14,6 +16,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifiedScope, mayTouch } from "@/lib/auth";
+import { BOT_TOKEN_RE, getMe, setWebhook, webhookSecret } from "@/lib/telegram";
+
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 async function tenantId(db: ReturnType<typeof supabaseAdmin>, slug: string) {
   const { data } = await db.from("tenants").select("id").eq("slug", slug).maybeSingle();
@@ -57,17 +62,42 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, reason: "not_allowed", needs: "owner or manager", your_role: role }, { status: 403 });
     }
 
-    // Only WhatsApp for now; the shape is ready for more providers.
     const provider = String(body?.provider ?? "whatsapp");
-    if (provider !== "whatsapp") {
+    if (provider !== "whatsapp" && provider !== "telegram") {
       return NextResponse.json({ ok: false, reason: "unsupported_provider" }, { status: 400 });
     }
-    const externalId = String(body?.phone_number_id ?? "").trim();
-    const sendToken = typeof body?.send_token === "string" ? body.send_token.trim() : "";
-    const phoneDisplay = typeof body?.phone_display === "string" ? body.phone_display.trim() : null;
     const agentSlug = typeof body?.agent === "string" && body.agent.trim() ? body.agent.trim() : null;
-    if (!externalId || !sendToken) {
-      return NextResponse.json({ ok: false, reason: "missing_fields", needs: "phone_number_id and send_token" }, { status: 400 });
+    if (agentSlug !== null && !SLUG_RE.test(agentSlug)) {
+      return NextResponse.json({ ok: false, reason: "bad_agent" }, { status: 400 });
+    }
+
+    let externalId: string;
+    let sendToken: string;
+    let phoneDisplay: string | null;
+    if (provider === "telegram") {
+      // The owner pastes only the bot token. The bot id, which is what an
+      // inbound update is matched on, is the part before the colon, but we ask
+      // Telegram rather than trust the string: getMe proves the token works.
+      sendToken = typeof body?.bot_token === "string" ? body.bot_token.trim() : "";
+      if (!BOT_TOKEN_RE.test(sendToken)) {
+        return NextResponse.json({ ok: false, reason: "bad_token", needs: "the bot token from @BotFather" }, { status: 400 });
+      }
+      const me = await getMe(sendToken);
+      if (!me.ok || !me.result.is_bot) {
+        return NextResponse.json({ ok: false, reason: "token_rejected_by_telegram" }, { status: 400 });
+      }
+      externalId = String(me.result.id);
+      phoneDisplay = me.result.username ? `@${me.result.username}` : null;
+    } else {
+      externalId = String(body?.phone_number_id ?? "").trim();
+      sendToken = typeof body?.send_token === "string" ? body.send_token.trim() : "";
+      phoneDisplay = typeof body?.phone_display === "string" ? body.phone_display.trim().slice(0, 40) : null;
+      if (!externalId || !sendToken) {
+        return NextResponse.json({ ok: false, reason: "missing_fields", needs: "phone_number_id and send_token" }, { status: 400 });
+      }
+      if (!/^\d{5,32}$/.test(externalId) || sendToken.length > 1024) {
+        return NextResponse.json({ ok: false, reason: "bad_fields" }, { status: 400 });
+      }
     }
 
     const db = supabaseAdmin();
@@ -81,6 +111,20 @@ export async function POST(req: NextRequest) {
       .select("id, tenant_id").eq("provider", provider).eq("external_id", externalId).maybeSingle();
     if (existing && (existing as any).tenant_id !== id) {
       return NextResponse.json({ ok: false, reason: "number_in_use" }, { status: 409 });
+    }
+
+    if (provider === "telegram") {
+      // Point the bot at us before saving, so a stored connection always has a
+      // working webhook behind it. The secret is what the webhook checks.
+      const secret = webhookSecret(externalId);
+      if (!secret) {
+        return NextResponse.json({ ok: false, reason: "not_configured", needs: "TELEGRAM_WEBHOOK_SECRET on the server" }, { status: 503 });
+      }
+      const url = `${req.nextUrl.origin}/api/channels/telegram?bot=${externalId}`;
+      const hook = await setWebhook(sendToken, url, secret);
+      if (!hook.ok) {
+        return NextResponse.json({ ok: false, reason: "webhook_rejected_by_telegram" }, { status: 502 });
+      }
     }
 
     const row = {

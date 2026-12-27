@@ -13,6 +13,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { sendEmail, bookingEmail, alertEmail } from "@/lib/email";
 import { askModel } from "@/lib/llm";
 import { verifiedScope, verifiedStaff } from "@/lib/auth";
+import { CHANNEL_PROOF_HEADER, isChannelSession, verifyChannelProof } from "@/lib/channel-proof";
 
 const MAX_CHARS = 2000;
 const COST_CAP_USD = 0.40;
@@ -26,7 +27,7 @@ const PER_CONVERSATION_PER_MINUTE = 20;
 // browser cares to send: an object, a megabyte, a newline.
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const SESSION_RE = /^[A-Za-z0-9:_.+-]{1,128}$/;
-const CHANNELS = new Set(["webchat", "whatsapp"]);
+const CHANNELS = new Set(["webchat", "whatsapp", "telegram"]);
 
 // A second line, per instance and best effort, against one address rotating
 // session ids to get round the per-conversation count. It resets when the
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     const { slug, session, message } = body;
     const agentSlug = typeof body?.agent === "string" && body.agent ? body.agent : null;
     // Where the message came from. The website chat doesn't send this, so it
-    // stays "webchat"; the WhatsApp webhook sends "whatsapp" so the conversation
+    // stays "webchat"; the WhatsApp and Telegram webhooks send their own name so the conversation
     // is labelled by its real channel for the inbox and analytics. Anything
     // else is recorded as webchat rather than stored as sent.
     const channel = typeof body?.channel === "string" && CHANNELS.has(body.channel)
@@ -70,8 +71,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "too_long" }, { status: 400 });
     }
 
+    // A WhatsApp or Telegram session id is a guessable phone number or chat id,
+    // so only our own webhooks may use one (lib/channel-proof.ts). Otherwise a
+    // browser could continue another customer's conversation by naming them.
+    const viaChannel = isChannelSession(session) || channel !== "webchat";
+    if (viaChannel && !verifyChannelProof(slug, session, message,
+        req.headers.get(CHANNEL_PROOF_HEADER) ?? "")) {
+      return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    }
+
+    // Webhook calls all arrive from our own server's address, so the per-IP
+    // brake would throttle every business's WhatsApp and Telegram customers
+    // together. They are already gated by the platform's signature, and the
+    // per-conversation limit below still applies to them.
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-    if (!ipAllowed(ip)) {
+    if (!viaChannel && !ipAllowed(ip)) {
       return NextResponse.json({ reply: "One moment please.", error: "rate_limited" }, { status: 429 });
     }
 
@@ -467,14 +481,21 @@ export async function POST(req: NextRequest) {
     if (escTag) reply = reply.replace(ESCALATE_TAG, "").trim();
     const acted = BOOK_TAG.test(reply) || RESCHEDULE_TAG.test(reply)
       || CANCEL_TAG.test(reply) || LEAD_TAG.test(reply);
+    //
+    // The customer's own words no longer replace the agent's reply. Since 0058
+    // a booking takes two turns, a read-back and then the tag, so the `acted`
+    // guard never covered the read-back turn: "The manager told me to book…"
+    // swapped a correct read-back for a handover line (golden #36, 27 Dec). The
+    // agent has the ESCALATE tag for anything it cannot handle; the words now
+    // only make sure the owner sees the conversation.
     if (employee.audience === "public" && !handedOver) {
       const said = agentHandedOver(reply);
-      if (escTag || (!acted && (said || customerNeedsHuman(message)))) {
-        const why = escTag ? (escTag[1] ?? "").trim().slice(0, 120) || "agent_escalated" : "agent_requested";
+      const words = !acted && customerNeedsHuman(message);
+      if (escTag || (!acted && said) || words) {
+        const why = escTag ? (escTag[1] ?? "").trim().slice(0, 120) || "agent_escalated"
+          : said ? "agent_requested" : "customer_words";
         await openEscalation(db, tenant.id, conversation.id, why, "agent", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#1D6A8C", origin: req.nextUrl.origin, message });
-        if (!said && !escTag) {
-          reply = "Let me get a colleague to help with this — someone will follow up with you shortly.";
-        } else if (!reply) {
+        if (!reply) {
           reply = "Let me get a colleague to help with this — someone will follow up with you shortly.";
         }
       }
@@ -904,6 +925,11 @@ function formatWhen(iso: string, timeZone?: string | null): string {
  */
 function agentHandedOver(agentReply: string): boolean {
   const reply = agentReply.toLowerCase();
+  // A reply that ends on a question is still talking to the customer, so it is
+  // not a handover. The honest answer to "am I talking to a person?" offers a
+  // colleague and asks how to help; it opened an escalation every time until
+  // this check (golden #31, 27 Dec).
+  if (/[?\u061F]\s*$/.test(agentReply)) return false;
   // The model does not reliably reach for the same words twice. Asked to waive a
   // fee it answered "I can pass your request to our clinic manager to follow up
   // with you", which matched none of the original five phrases, so the promise
@@ -913,8 +939,9 @@ function agentHandedOver(agentReply: string): boolean {
   const handedOver =
     reply.includes("colleague") ||
     reply.includes("someone will get back") ||
+    // "will follow up", not "follow up": "a person on our team can follow up
+    // with you" is an offer, and the 0058 honesty line says exactly that.
     reply.includes("will follow up with you") ||
-    reply.includes("follow up with you") ||
     reply.includes("pass your request") ||
     reply.includes("pass it to the owner") ||
     reply.includes("pass this to the owner") ||
@@ -927,7 +954,8 @@ function agentHandedOver(agentReply: string): boolean {
     /زميل|زميلة|سيتواصل|سنتواصل|سيقوم أحد/.test(agentReply) ||
     reply.includes("rakan sekerja") ||
     reply.includes("akan menghubungi") ||
-    reply.includes("pasukan kami");
+    // "pasukan kami" alone is just "our team", which an offer also says.
+    reply.includes("pasukan kami akan");
   return handedOver;
 }
 
