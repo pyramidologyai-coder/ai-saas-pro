@@ -107,7 +107,7 @@ export default function Privacy() {
         <h2>Contact</h2>
         <p>
           For any privacy question, or to exercise a right above, email{" "}
-          <a href="mailto:privacy@automology.com">privacy@automology.com</a>.
+          <a href="mailto:privacy@automology.ai">privacy@automology.ai</a>.
         </p>
 
         <p className="lg-foot">

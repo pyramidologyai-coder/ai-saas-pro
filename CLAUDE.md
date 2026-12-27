@@ -55,8 +55,8 @@ GitHub's web UI by hand.
 | `GEMINI_API_KEY` | set | |
 | `LLM_MODEL` | set | `gemini-3.6-flash` — Google retires names periodically |
 | `DASHBOARD_PASSWORD` | set | Master key, sees every business |
-| `RESEND_API_KEY` | set | **Sending domain not verified — email goes to spam** |
-| `EMAIL_FROM` | not set | Falls back to `onboarding@resend.dev`, Resend's sandbox sender. Undocumented until now. See `lib/email.ts:14` |
+| `RESEND_API_KEY` | set | Key works, but **no sending domain is verified, so Resend refuses every email** (403 in `email_log`). Nothing goes to spam because nothing is sent |
+| `EMAIL_FROM` | set, wrong | Uses `contact.automology.com`, a domain that is not ours. Should be `Automology <hello@automology.ai>` once that is verified in Resend |
 | `CRON_SECRET` | set | Confirmed live: `/api/health` reports `"cron":"set"` |
 | `STRIPE_SECRET_KEY` | not set | |
 | `STRIPE_WEBHOOK_SECRET` | not set | Webhook rejects everything without it |
@@ -267,11 +267,11 @@ preview, in a browser.
 handover checks can pass now, the inbox ones cannot.
 
 **Blocked on a key, not code:** email that arrives, and payments. `CRON_SECRET`
-is now set and live. For email, DNS for `automology.com` is at Cloudflare and
-`contact.automology.com` does not resolve at all — no A, CNAME, TXT, MX or
-DKIM — so whatever was set up in Resend is waiting on records that were never
-created. Cloudflare proxies by default and proxying breaks mail records: each
-one must be set to "DNS only".
+is now set and live. For email, **`automology.com` is not
+ours**: it is a live Malaysian car-news site, registered in 2013, which is why
+nobody could ever edit its DNS. Never send from it or publish an address on it.
+Ours is `automology.ai`: DNS at Namecheap, inbound mail already on Google
+Workspace. Resend needs its records added there, leaving the Google MX alone.
 
 **Not built:** four of the twelve AI roles, nine of ten channels, support
 tickets, sales pipeline, loyalty, operations, voice, cross-agent event bus,

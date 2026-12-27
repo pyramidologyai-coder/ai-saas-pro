@@ -96,7 +96,7 @@ export default function Terms() {
         <h2>Contact</h2>
         <p>
           Questions about these terms can go to{" "}
-          <a href="mailto:hello@automology.com">hello@automology.com</a>.
+          <a href="mailto:hello@automology.ai">hello@automology.ai</a>.
         </p>
 
         <p className="lg-foot">
