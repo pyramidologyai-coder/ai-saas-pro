@@ -179,7 +179,7 @@ export function alertEmail(o: {
     html: shell(o.color, `
       <h1 style="font-size:20px;margin:0 0 14px">Your AI handed one over.</h1>
       <p style="margin:0 0 18px;color:#66625B">
-        <b>${o.customer}</b> — ${o.reason.replace(/_/g, " ")}
+        <b>${escapeHtml(o.customer)}</b> — ${escapeHtml(o.reason.replace(/_/g, " "))}
       </p>
       <div style="background:#F4F2ED;border-radius:10px;padding:16px;margin:0 0 24px;
                   font-size:14px;color:#12100E">${escapeHtml(o.message)}</div>
