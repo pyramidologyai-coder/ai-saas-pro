@@ -27,7 +27,7 @@ import { tradeFor, type Look } from "@/lib/looks";
 type Agent = { slug: string; name: string; department: string | null;
                audience: string; sector_id: string; is_primary: boolean; conversations: number };
 type Staff = { id: string; name: string; email: string | null; role: string;
-               status: string; access_code: string };
+               status: string; access_code?: string };
 type Social = { id: string; platform: string; handle: string | null;
                 status: string; followers: number | null };
 type Post = { id: string; body: string; platforms: string[]; status: string;
@@ -37,12 +37,12 @@ type Invoice = { id: string; number: string; amount: number; currency: string;
                  status: string; issued_on: string; customer: string };
 type Data = {
   ok: boolean;
-  business?: { name: string; slug: string; color: string; plan: string; wallet: number;
+  business?: { name: string; slug: string; color: string; plan: string; wallet?: number;
                domain: string | null; tagline: string | null; address: string | null;
                phone: string | null; map_url: string | null; greeting: string | null;
                branch_label: string | null; organisation: string | null;
                suggestions: string[] | null; hours: Record<string, [string,string]|null> | null;
-               logo_url: string | null; access_code: string };
+               logo_url: string | null; access_code?: string };
   agents?: Agent[]; team?: Staff[]; social?: Social[]; posts?: Post[];
   invoices?: Invoice[]; finance?: { paid: number; unpaid: number; count: number };
   items?: Item[];
@@ -68,13 +68,13 @@ type Doc = { id: string; filename: string; status: string; pages: number | null;
              chunks: number; words: number; bytes: number | null;
              error: string | null; created_at: string };
 type Budget = { words: number; tokens: number; entries: number; documents: number;
-                cost_per_message_usd: number; state: string; advice: string };
+                cost_per_message_usd?: number; state: string; advice: string };
 type Cred = { provider: string; label: string | null; status: string;
               hint: string; last_used_at: string | null };
 type Stats = {
   ok: boolean; days: number; conversion: number;
   summary: { conversations: number; messages: number; bookings: number;
-             escalations: number; cost: number };
+             escalations: number; cost?: number };
   by_day: { day: string; conversations: number; bookings: number }[];
   by_hour: { hour: number; messages: number }[];
   top_services: { name: string; n: number }[];
@@ -173,7 +173,9 @@ export default function Platform({ params }: { params: { slug: string } }) {
   const C: string = brand.color.accent;
   const own = b.color || brand.color.tenantDefault;
 
-  const MODS: { id: Mod; label: string; glyph: string; n?: number }[] = [
+  // Money and sign-in codes are cut on the server (lib/role-view.ts), so a page
+  // that would be empty for this role is left out of the menu.
+  const allMods: { id: Mod; label: string; glyph: string; n?: number }[] = [
     { id: "home", label: "Overview", glyph: "◈" },
     { id: "agents", label: "AI employees", glyph: "◉", n: d.agents?.length },
     { id: "services", label: "Services", glyph: "▦", n: d.items?.length },
@@ -190,6 +192,8 @@ export default function Platform({ params }: { params: { slug: string } }) {
     { id: "billing", label: "Billing", glyph: "◫" },
     { id: "activity", label: "Activity", glyph: "☰" },
   ];
+  const MODS = allMods.filter(m =>
+    m.id === "finance" ? !!d.finance : m.id === "billing" ? !!d.billing : true);
 
   return (
     <Frame color={C}>
@@ -241,10 +245,10 @@ export default function Platform({ params }: { params: { slug: string } }) {
           {mod === "automations" && <Automations d={d} C={C} act={act} busy={busy} role={role} />}
           {mod === "insights" && <Insights d={d} C={C} />}
           {mod === "activity" && <Activity d={d} C={C} />}
-          {mod === "finance" && <Finance d={d} C={C} act={act} />}
+          {mod === "finance" && d.finance && <Finance d={d} C={C} act={act} />}
           {mod === "connections" && <Connections d={d} C={C} act={act} busy={busy} role={role} slug={slug} />}
           {mod === "team" && <Team d={d} C={C} act={act} busy={busy} />}
-          {mod === "billing" && <Billing d={d} C={C} slug={slug} />}
+          {mod === "billing" && d.billing && <Billing d={d} C={C} slug={slug} />}
           {mod === "settings" && <Settings d={d} C={C} slug={slug} act={act} busy={busy} role={role} />}
         </main>
       </div>
@@ -266,7 +270,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
 /* ── Overview ──────────────────────────────────────────────────────────── */
 function Home({ d, C, go, looks, own }:
   { d: Data; C: string; go: (m: Mod) => void; looks: Record<string, Look>; own: string }) {
-  const f = d.finance!;
+  const f = d.finance;
   const queued = (d.posts ?? []).filter(p => p.status === "queued").length;
   const connected = (d.social ?? []).filter(s => s.status === "connected").length;
   return (
@@ -277,8 +281,8 @@ function Home({ d, C, go, looks, own }:
       <div className="pf-cards">
         <Card label="AI employees" value={String(d.agents?.length ?? 0)}
               sub="answering right now" onClick={() => go("agents")} C={C} />
-        <Card label="Paid this period" value={`${f.paid.toFixed(0)}`} prefix="RM"
-              sub={`RM ${f.unpaid.toFixed(0)} outstanding`} onClick={() => go("finance")} C={C} />
+        {f && <Card label="Paid this period" value={`${f.paid.toFixed(0)}`} prefix="RM"
+              sub={`RM ${f.unpaid.toFixed(0)} outstanding`} onClick={() => go("finance")} C={C} />}
         <Card label="Posts queued" value={String(queued)}
               sub={`${connected} channels connected`} onClick={() => go("marketing")} C={C} />
         <Card label="Team" value={String(d.team?.length ?? 0)}
@@ -803,7 +807,7 @@ function Team({ d, C, act, busy }: { d: Data; C: string; act: Function; busy: bo
               <div className="pf-row-title">{s.name}</div>
               <div className="pf-row-sub">{s.email ?? "no email"}</div>
             </div>
-            <code className="pf-key">{s.access_code}</code>
+            {s.access_code && <code className="pf-key">{s.access_code}</code>}
             <span className={`pf-tag role`}>{s.role}</span>
           </div>
         ))}
@@ -984,7 +988,8 @@ function Knowledge({ d, C, act, busy, role, slug, reload }:
         <div className={`pf-budget ${b.state}`}>
           <div className="pf-budget-top">
             <span>{b.entries} entries · {b.words} words</span>
-            <span className="pf-mono">${b.cost_per_message_usd.toFixed(5)} per message</span>
+            {b.cost_per_message_usd != null &&
+              <span className="pf-mono">${b.cost_per_message_usd.toFixed(5)} per message</span>}
           </div>
           <div className="pf-budget-bar">
             <div style={{ width: `${Math.min(100, (b.words / 6000) * 100)}%`,
@@ -1260,13 +1265,13 @@ function Insights({ d, C }: { d: Data; C: string }) {
               : ""}
           </div>
         </div>
-        <div className="pf-card static">
+        {s.cost != null && <div className="pf-card static">
           <div className="pf-card-label">AI cost</div>
           <div className="pf-card-value"><em>$</em>{Number(s.cost).toFixed(2)}</div>
           <div className="pf-card-sub">
             {s.bookings > 0 ? `$${(Number(s.cost) / s.bookings).toFixed(3)} per booking` : ""}
           </div>
-        </div>
+        </div>}
       </div>
 
       <h2 className="pf-h2">Day by day</h2>
@@ -1882,6 +1887,7 @@ function Settings({ d, C, slug, act, busy, role }:
         )}
       </div>
 
+      {b.access_code && <>
       <h2 className="pf-h2">Owner key</h2>
       <div className="pf-panel">
         <div className="pf-keyrow">
@@ -1893,6 +1899,7 @@ function Settings({ d, C, slug, act, busy, role }:
           keys in Team rather than sharing this one.
         </span>
       </div>
+      </>}
     </>
   );
 }

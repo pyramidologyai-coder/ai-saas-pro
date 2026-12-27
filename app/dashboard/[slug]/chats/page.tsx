@@ -23,7 +23,7 @@ type Item = {
 };
 type Conversation = {
   id: string; customer: string; status: string;
-  message_count: number; cost: number; last_message: string | null;
+  message_count: number; cost?: number; last_message: string | null;
 };
 type Booking = {
   id: string; status: string; local_time: string;
@@ -36,9 +36,9 @@ type Escalation = {
 };
 type Data = {
   ok: boolean;
-  business?: { name: string; slug: string; wallet: number; color: string; agent: string };
+  business?: { name: string; slug: string; wallet?: number; color: string; agent: string };
   stats?: { conversations: number; messages: number; bookings: number;
-            open_escalations: number; total_cost: number };
+            open_escalations: number; total_cost?: number };
   conversations?: Conversation[]; bookings?: Booking[];
   escalations?: Escalation[]; items?: Item[];
 };
@@ -156,8 +156,10 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
           <h1 style={S.biz}>{data.business.name}</h1>
           <p style={S.sub}>
             <span style={{ ...S.live, background: C }} />
-            {data.business.agent} is answering · credit{" "}
-            <span style={S.mono}>${Number(data.business.wallet).toFixed(2)}</span>
+            {data.business.agent} is answering
+            {/* Money is only sent to owners and managers (lib/role-view.ts). */}
+            {data.business.wallet != null && <> · credit{" "}
+              <span style={S.mono}>${Number(data.business.wallet).toFixed(2)}</span></>}
           </p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
@@ -174,7 +176,8 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
         <Fig n={st.messages} l="messages" />
         <Fig n={st.bookings} l="upcoming" />
         <Fig n={st.open_escalations} l="need you" alert={st.open_escalations > 0} />
-        <Fig n={`$${Number(st.total_cost).toFixed(3)}`} l="AI cost, all time" />
+        {st.total_cost != null &&
+          <Fig n={`$${Number(st.total_cost).toFixed(3)}`} l="AI cost, all time" />}
       </section>
 
       <nav style={S.tabs} role="tablist">
@@ -256,9 +259,9 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
                   </span>
                   <span style={S.rightCol}>
                     <span style={{ ...S.mono, display: "block" }}>{c.message_count}</span>
-                    <span style={{ ...S.mono, ...S.faint, display: "block" }}>
-                      ${Number(c.cost ?? 0).toFixed(4)}
-                    </span>
+                    {c.cost != null && <span style={{ ...S.mono, ...S.faint, display: "block" }}>
+                      ${Number(c.cost).toFixed(4)}
+                    </span>}
                   </span>
                 </button>
               ))
