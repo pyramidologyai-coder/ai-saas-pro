@@ -1,15 +1,17 @@
 /**
- * Email, via Resend.
+ * Email: through the platform's own Gmail mailbox when one is connected on
+ * /master (lib/gmail.ts, 0064), otherwise through Resend.
  *
  * Every send is logged, so "did they get their key?" has an answer. A failure
  * never breaks the thing that triggered it — a booking that saved but whose
  * confirmation bounced is still a booking.
  *
- * Needs RESEND_API_KEY. Without it, sends are logged as failed and the app
- * carries on; nothing pretends to have been delivered.
+ * With neither a connected mailbox nor RESEND_API_KEY, sends are logged as
+ * failed and the app carries on; nothing pretends to have been delivered.
  */
 
 import { supabaseAdmin } from "@/lib/supabase";
+import { readMailConfig, sendGmail } from "@/lib/gmail";
 
 const FROM = process.env.EMAIL_FROM ?? "Automology <onboarding@resend.dev>";
 
@@ -31,13 +33,25 @@ export async function sendEmail(a: SendArgs): Promise<boolean> {
       p_subject: a.subject, p_status: status, p_error: error ?? null,
     }).then(() => {}, () => {});
 
-  if (!key) {
-    console.warn(`email not sent (no RESEND_API_KEY): ${a.kind} → ${a.to}`);
-    await log("failed", "RESEND_API_KEY not set");
-    return false;
-  }
   if (!a.to || !a.to.includes("@") || a.to.endsWith(".local")) {
     await log("failed", "no usable address");
+    return false;
+  }
+
+  // The connected mailbox wins: it is the sender whose domain is set up for
+  // mail. A failure there is logged, not retried through Resend, because a
+  // Resend send from an unverified domain would only add a second failure.
+  const mail = await readMailConfig().catch(() => null);
+  if (mail?.refresh_token && mail.sender_email) {
+    const r = await sendGmail(mail, { to: a.to, subject: a.subject, html: a.html });
+    if (!r.ok) console.error(`gmail send failed: ${a.kind}: ${r.error}`);
+    await log(r.ok ? "sent" : "failed", r.ok ? undefined : r.error?.slice(0, 400));
+    return r.ok;
+  }
+
+  if (!key) {
+    console.warn(`email not sent (no mailbox connected, no RESEND_API_KEY): ${a.kind} → ${a.to}`);
+    await log("failed", "no mailbox connected and RESEND_API_KEY not set");
     return false;
   }
 
