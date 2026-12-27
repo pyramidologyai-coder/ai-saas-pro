@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
         agent: r.agent,
         slug: r.slug,
         code: r.access_code,
-        color: payload.color ?? "#1D6A8C",
+        color: payload.color ?? "#0E6B50",
         origin: req.nextUrl.origin,
       });
       // Awaited on purpose. Left unawaited, the response returns, Vercel freezes

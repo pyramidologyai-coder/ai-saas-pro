@@ -738,7 +738,7 @@ const CSS = `
 .rx-srow.now :is(.rx-k, .rx-v) { color: inherit; font-weight: 650; }
 .rx-addr { font-size: 17px; }
 .rx-addr .rx-tel { display: block; width: fit-content; margin-top: 18px; font-size: clamp(32px, 3.9vw, 56px); font-weight: var(--dw); line-height: 1; letter-spacing: var(--tight); text-decoration-thickness: 3px; text-underline-offset: 7px; }
-.rx-bye { position: relative; isolation: isolate; overflow: hidden; background: var(--c); color: var(--on); container-type: inline-size; line-height: .8; padding-bottom: 104px; }
+.rx-bye { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(90% 130% at 100% 0, color-mix(in oklch, var(--c2) 72%, var(--c)), color-mix(in oklch, var(--c2) 30%, var(--c)) 42%, var(--c) 82%) var(--c); color: var(--on); container-type: inline-size; line-height: .8; padding-bottom: 104px; }
 /* He stands behind the name, cut off by both edges, one shade off the wall. */
 .rx-bye svg { position: absolute; z-index: -1; color: var(--wall); height: 150%; width: auto; top: 6%; left: 50%; transform: translateX(-50%); }
 .rx-bye span { display: block; white-space: nowrap; text-align: center; font-size: min(calc(205cqw / var(--n)), 30cqw); letter-spacing: var(--tight); padding: max(.6em, 15cqw) 0 .04em; margin-bottom: -.08em; }
@@ -767,8 +767,8 @@ const CSS = `
   .rx[data-look="simple"] .rx-opening .rx-h1[data-long] { font-size: 15.6vw; line-height: .9; }
   .rx[data-look="face"] .rx-opening .rx-h1[data-long] { font-size: 12.4vw; }
   .rx[data-lang="ar"] .rx-opening .rx-h1, .rx[data-lang="zh"] .rx-opening .rx-h1 { font-size: 15.5vw !important; line-height: 1.25; }
-  /* Kept clear of the headline, which has to be read on the wall alone. */
-  .rx-opening .cr-sun { width: min(80cqw, 44cqh); top: 7cqh; margin-left: -6cqw; }
+  /* Higher than in the chat: the headline has to be read on the wall alone. */
+  .rx .rx-opening[data-look="simple"] .cr-sun { top: -20cqh; }
   .rx .rx-opening .cr-man { height: 84cqh; top: 10cqh; -webkit-mask-image: linear-gradient(#000 34%, transparent 54%); mask-image: linear-gradient(#000 34%, transparent 54%); }
   .rx .rx-opening .cr-photo { height: 70cqh; -webkit-mask-image: linear-gradient(#000 48%, transparent 88%); mask-image: linear-gradient(#000 48%, transparent 88%); }
 

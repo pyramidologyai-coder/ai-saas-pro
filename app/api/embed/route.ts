@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  let color = "#1D6A8C";
+  let color = "#0E6B50";
   let agent = "Assistant";
   let greeting = "Hi! How can I help?";
   try {

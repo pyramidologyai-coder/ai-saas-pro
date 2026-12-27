@@ -271,7 +271,7 @@ export async function POST(req: NextRequest) {
       });
     }
     if (Number(conversation.ai_cost_usd) >= COST_CAP_USD) {
-      await openEscalation(db, tenant.id, conversation.id, "cost_cap_exceeded", "cost_governor", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#1D6A8C", origin: req.nextUrl.origin, message });
+      await openEscalation(db, tenant.id, conversation.id, "cost_cap_exceeded", "cost_governor", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#0E6B50", origin: req.nextUrl.origin, message });
       return NextResponse.json({
         reply: "Let me get a colleague to help you with this — they'll be in touch shortly.",
         conversation_id: conversation.id,
@@ -517,7 +517,7 @@ export async function POST(req: NextRequest) {
       if (escTag || (!acted && said) || words) {
         const why = escTag ? (escTag[1] ?? "").trim().slice(0, 120) || "agent_escalated"
           : said ? "agent_requested" : "customer_words";
-        await openEscalation(db, tenant.id, conversation.id, why, "agent", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#1D6A8C", origin: req.nextUrl.origin, message });
+        await openEscalation(db, tenant.id, conversation.id, why, "agent", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#0E6B50", origin: req.nextUrl.origin, message });
         if (!reply) {
           reply = "Let me get a colleague to help with this — someone will follow up with you shortly.";
         }
@@ -589,7 +589,7 @@ export async function POST(req: NextRequest) {
             service: r.service,
             when: formatWhen(r.scheduled_at, tenant.timezone),
             name: booking.name || "there",
-            color: (tenant as any).brand_color ?? "#1D6A8C",
+            color: (tenant as any).brand_color ?? "#0E6B50",
             phone: (tenant as any).phone ?? null,
           });
           // Awaited: an unawaited send does not survive the function being

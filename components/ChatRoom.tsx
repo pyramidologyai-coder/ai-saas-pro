@@ -338,10 +338,20 @@ export const CHAT_CSS = `
 
 /* the room */
 .cr-scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.cr-sun { position: absolute; width: max(92cqw, 62cqh); aspect-ratio: 1; border-radius: 50%; background: var(--c2);
-  left: 50%; top: 30%; margin-left: -8cqw; transform: scale(1); transition: transform 1s var(--ease), background .4s; }
-.cr:not([data-fresh]) .cr-sun { transform: scale(0); }
-.cr[data-mood="booked"] .cr-sun { transform: scale(1.5); transition-duration: .8s; }
+/* The second colour, as a glow the first one fades into. It comes from the
+   side and never from the top, where the name has to be read. The mixes are
+   spelt out in oklch because a plain fade between two strong colours goes
+   through grey on the way. Only ever moved and scaled, which phones do for
+   free; a moving gradient or a blur would be redrawn on every frame. */
+.cr-sun { position: absolute; width: max(170cqw, 105cqh); aspect-ratio: 1; border-radius: 50%; right: -72cqw; top: -8cqh; transition: transform 1.1s var(--ease), opacity .9s;
+  --m: color-mix(in oklch, var(--c2) 62%, var(--c)); --n: color-mix(in oklch, var(--c2) 26%, var(--c)); }
+.cr-sun::before { content: ""; position: absolute; inset: 0; border-radius: 50%; animation: crDrift 16s ease-in-out infinite alternate;
+  background: radial-gradient(closest-side, var(--c2), var(--m) 34%, var(--n) 66%, color-mix(in oklch, var(--c) 100%, transparent) 88%, transparent); }
+[dir="rtl"] .cr-sun { right: auto; left: -72cqw; }
+.cr:not([data-fresh]) .cr-sun { opacity: .6; transform: translateY(-6%) scale(.86); }
+.cr[data-mood="booked"] .cr-sun { opacity: 1; transform: translate(-14%, 6%) scale(1.7); transition-duration: .8s; }
+[dir="rtl"] .cr[data-mood="booked"] .cr-sun { transform: translate(14%, 6%) scale(1.7); }
+@keyframes crDrift { from { transform: translate(3%, -5%); } to { transform: translate(-7%, 8%); } }
 
 .cr-man { --prp: var(--prop); position: absolute; display: block; height: 96cqh; aspect-ratio: 120 / 172; left: 50%; top: 9cqh;
   color: var(--fig); transform: translateX(-54%); transform-origin: 50% 14%; transition: transform 1.1s var(--ease), color .7s; }
@@ -362,7 +372,9 @@ export const CHAT_CSS = `
   -webkit-mask-image: linear-gradient(#000 58%, transparent 98%); mask-image: linear-gradient(#000 58%, transparent 98%); }
 .cr-photo .lf img { object-position: center 18%; }
 .cr:not([data-fresh]) .cr-photo { height: 46cqh; }
-.cr[data-look="face"] .cr-sun { display: none; }
+/* Under a photograph it warms the foot of the room instead. */
+.cr[data-look="face"] .cr-sun { top: auto; bottom: -58cqh; opacity: .55; }
+.cr[data-look="face"][data-mood="booked"] .cr-sun { opacity: 1; transform: translate(-10%, -14%) scale(1.3); }
 .cr[data-look="face"]::after { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 150px; background: linear-gradient(rgba(0,0,0,.62), rgba(0,0,0,.34) 48%, transparent); }
 
 /* who they are talking to */
