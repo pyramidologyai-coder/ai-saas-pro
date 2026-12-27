@@ -150,6 +150,9 @@ out and verified live:
 - ✅ **WhatsApp channel**: inbound webhook + owner-gated connect/list route +
   `channel_connections`/`channel_target` (0049). Live; waiting on Meta keys to
   actually carry traffic.
+  27 Dec: the Connections page now has a form that links a number, checked with
+  Meta before saving. The old one stored the token where the webhook never
+  looked. Tested against stand-ins for Meta and Supabase, not the real ones.
 - ✅ **Staff assistant console**: the docked dashboard assistant now fronts any
   *internal* agent (owner insights, HR, payroll, finance) with a switcher, not
   just the insights bot. `/api/assistant` takes an agent slug, requires

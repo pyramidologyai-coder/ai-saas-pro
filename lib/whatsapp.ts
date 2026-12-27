@@ -55,3 +55,39 @@ export async function sendWhatsAppText(args: {
     return { ok: false, error: String(e?.message ?? e).slice(0, 300) };
   }
 }
+
+/**
+ * Ask Meta whether this token can really use this number, before we store it.
+ *
+ * A wrong pair saves perfectly well and then fails at the worst moment: the
+ * customer writes in, the agent composes a reply, and the send is refused where
+ * only the server log can see it. One read here turns that into a message on
+ * the screen of the person holding the token.
+ *
+ * It proves the token can see the number, not that Meta will deliver to our
+ * webhook. Only a real message proves that.
+ */
+export async function checkWhatsAppNumber(phoneNumberId: string, token: string): Promise<
+  | { ok: true; phone: string | null; name: string | null }
+  | { ok: false; reason: "token_rejected" | "number_not_found" | "meta_unreachable" }
+> {
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(phoneNumberId)}` +
+        "?fields=display_phone_number,verified_name",
+      { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) },
+    );
+    const j = await res.json().catch(() => null);
+    if (res.ok && j?.display_phone_number) {
+      return { ok: true, phone: j.display_phone_number, name: j.verified_name ?? null };
+    }
+    console.error(`whatsapp check ${res.status}: ${j?.error?.message ?? "no detail"}`);
+    if (res.status >= 500 || res.status === 429) return { ok: false, reason: "meta_unreachable" };
+    // 190 is Meta's code for a token that is wrong, expired or revoked.
+    if (res.status === 401 || j?.error?.code === 190) return { ok: false, reason: "token_rejected" };
+    return { ok: false, reason: "number_not_found" };
+  } catch (e: any) {
+    console.error("whatsapp check failed:", e?.message ?? e);
+    return { ok: false, reason: "meta_unreachable" };
+  }
+}

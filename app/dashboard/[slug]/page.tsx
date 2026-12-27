@@ -22,6 +22,7 @@ import { AgentFace } from "@/components/AgentFace";
 import { AgentCard, AGENT_CARD_CSS } from "@/components/AgentCard";
 import { useBrandPair } from "@/lib/logoColour";
 import { LookPicker } from "@/components/LookPicker";
+import { WhatsAppConnect } from "@/components/WhatsAppConnect";
 import { tradeFor, type Look } from "@/lib/looks";
 
 type Agent = { slug: string; name: string; department: string | null;
@@ -241,7 +242,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
           {mod === "insights" && <Insights d={d} C={C} />}
           {mod === "activity" && <Activity d={d} C={C} />}
           {mod === "finance" && <Finance d={d} C={C} act={act} />}
-          {mod === "connections" && <Connections d={d} C={C} act={act} busy={busy} role={role} />}
+          {mod === "connections" && <Connections d={d} C={C} slug={slug} act={act} busy={busy} role={role} />}
           {mod === "team" && <Team d={d} C={C} act={act} busy={busy} />}
           {mod === "billing" && <Billing d={d} C={C} slug={slug} />}
           {mod === "settings" && <Settings d={d} C={C} slug={slug} act={act} busy={busy} role={role} />}
@@ -1389,10 +1390,10 @@ function Activity({ d, C }: { d: Data; C: string }) {
 
 
 /* ── Connections ───────────────────────────────────────────────────────── */
+// WhatsApp is not in this list. It needs a number as well as a token, and it is
+// read from channel_connections; a token saved here went to tenant_credentials,
+// which the webhook never looks at. See components/WhatsAppConnect.tsx.
 const PROVIDERS: { id: string; label: string; what: string; where: string }[] = [
-  { id: "whatsapp", label: "WhatsApp Business",
-    what: "Send reminders and confirmations on WhatsApp instead of email.",
-    where: "Meta Business → WhatsApp → API Setup → permanent token" },
   { id: "google_calendar", label: "Google Calendar",
     what: "Bookings appear in the calendar your team already uses.",
     where: "Google Cloud Console → Credentials → OAuth client" },
@@ -1411,8 +1412,8 @@ const PROVIDERS: { id: string; label: string; what: string; where: string }[] = 
     where: "Your email provider → SMTP credentials" },
 ];
 
-function Connections({ d, C, act, busy, role }:
-  { d: Data; C: string; act: Function; busy: boolean; role: string }) {
+function Connections({ d, C, slug, act, busy, role }:
+  { d: Data; C: string; slug: string; act: Function; busy: boolean; role: string }) {
   const can = role === "owner";
   const have = new Map((d.credentials ?? []).map(c => [c.provider, c]));
   const [open, setOpen] = useState<string | null>(null);
@@ -1434,6 +1435,8 @@ function Connections({ d, C, act, busy, role }:
       )}
 
       <div className="pf-list">
+        <WhatsAppConnect slug={slug} color={C} role={role}
+          agents={(d.agents ?? []).filter(a => a.audience === "public")} />
         {PROVIDERS.map(p => {
           const c = have.get(p.id);
           const isOpen = open === p.id;
@@ -1484,10 +1487,10 @@ function Connections({ d, C, act, busy, role }:
       </div>
 
       <p className="pf-note">
-        Saving a key stores it — it doesn&apos;t switch the channel on yet. Sending
-        through WhatsApp and publishing to social still need the delivery side
-        built, and each platform has its own approval process before they let
-        anyone post through an API.
+        WhatsApp works as soon as it is connected. For the others, saving a key
+        stores it — it doesn&apos;t switch the channel on yet. Publishing to social
+        still needs the delivery side built, and each platform has its own
+        approval process before they let anyone post through an API.
       </p>
     </>
   );
@@ -1980,8 +1983,8 @@ html, body { margin: 0; background: #fff; }
 .pf-conn { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin-bottom: 8px; }
 .pf-conn-head { display: flex; align-items: flex-start; gap: 12px; }
 .pf-conn-body { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.pf-conn-body input { margin-top: 0 !important; height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; font-size: 15px; font-family: inherit; background: #fff; flex: 1; }
-.pf-conn-body input:focus { outline: none; border-color: var(--b); box-shadow: 0 0 0 4px var(--tint); }
+.pf-conn-body input, .pf-conn-body select { margin-top: 0 !important; height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; font-size: 15px; font-family: inherit; background: #fff; flex: 1; }
+.pf-conn-body input:focus, .pf-conn-body select:focus { outline: none; border-color: var(--b); box-shadow: 0 0 0 4px var(--tint); }
 .pf-code { background: var(--ink); color: #E6E6EE; border-radius: 14px; padding: 16px 18px; font: 13px/1.55 "Geist Mono", ui-monospace, monospace; overflow-x: auto; margin: 0 0 12px; white-space: pre-wrap; word-break: break-all; }
 
 /* knowledge upload */
