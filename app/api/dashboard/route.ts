@@ -1,25 +1,51 @@
 /**
  * GET  /api/dashboard?slug=xxx          → the owner's page data
- * GET  /api/dashboard?businesses=1      → every business (index page)
+ * GET  /api/dashboard?businesses=1      → every business (index page, master only)
  * GET  /api/dashboard?thread=<uuid>     → one conversation, in full
  * POST /api/dashboard                   → an action (see below)
  *
- * Guarded by middleware.ts — the shared dashboard password.
+ * middleware.ts only proves that somebody is signed in. It lets a tenant session
+ * through whenever the URL carries no slug, so each branch below has to decide
+ * for itself whose data it is. This file used to check a slug only when one was
+ * sent: leaving it out let any business list every other one, and an id was
+ * enough to read a chat or change a price anywhere, whatever the role.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifiedScope, mayTouch } from "@/lib/auth";
 
+/** The business a row belongs to, read from the row and never from the request. */
+async function ownerSlug(
+  db: ReturnType<typeof supabaseAdmin>,
+  table: "conversations" | "items" | "escalations" | "bookings", id: string,
+): Promise<string | null> {
+  const { data: row, error } = await db.from(table).select("tenant_id").eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!row) return null;
+  const { data: t, error: tErr } = await db.from("tenants").select("slug")
+    .eq("id", (row as any).tenant_id).maybeSingle();
+  if (tErr) throw new Error(tErr.message);
+  return (t as { slug: string } | null)?.slug ?? null;
+}
+
+const unauthorised = () =>
+  NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 403 });
+// Somebody else's row and a row that does not exist get the same answer, so an
+// id cannot be tested for being real.
+const notFound = () =>
+  NextResponse.json({ ok: false, reason: "not_found" }, { status: 404 });
+
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const wanted = q.get("slug");
-  if (wanted && !mayTouch(await verifiedScope(req), wanted)) {
-    return NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 403 });
-  }
+  const scope = await verifiedScope(req);
+  if (!scope.master && !scope.slug) return unauthorised();
+  if (wanted && !mayTouch(scope, wanted)) return unauthorised();
   const db = supabaseAdmin();
 
   try {
     if (q.get("businesses")) {
+      if (!scope.master) return unauthorised();
       const { data, error } = await db.rpc("list_businesses");
       if (error) throw new Error(error.message);
       return NextResponse.json({ ok: true, businesses: data ?? [] });
@@ -27,6 +53,8 @@ export async function GET(req: NextRequest) {
 
     const thread = q.get("thread");
     if (thread) {
+      const slug = await ownerSlug(db, "conversations", thread);
+      if (!slug || !mayTouch(scope, slug)) return notFound();
       const { data, error } = await db.rpc("conversation_thread", {
         p_conversation_id: thread,
       });
@@ -51,39 +79,46 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     // The slug arrives in the body, past middleware's reach. Check it here.
-    if (body.slug && !mayTouch(await verifiedScope(req), body.slug)) {
-      return NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 403 });
-    }
+    const scope = await verifiedScope(req);
+    if (!scope.master && !scope.slug) return unauthorised();
+    if (body.slug && !mayTouch(scope, body.slug)) return unauthorised();
     const db = supabaseAdmin();
+
+    let action: "price" | "resolve_escalation" | "booking_status";
+    let table: "items" | "escalations" | "bookings";
+    let payload: Record<string, unknown>;
 
     // price change → rebuilds the agent's prompt
     if (body.action === "price" || body.itemId !== undefined) {
-      const { itemId, price } = body;
-      if (!itemId || typeof price !== "number") {
+      if (!body.itemId || typeof body.price !== "number") {
         return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
       }
-      const { data, error } = await db.rpc("update_item_price", {
-        p_item_id: itemId, p_price: price,
-      });
-      if (error) throw new Error(error.message);
-      return NextResponse.json(data);
+      action = "price"; table = "items";
+      payload = { id: body.itemId, price: body.price };
+    } else if (body.action === "resolve_escalation") {
+      action = "resolve_escalation"; table = "escalations";
+      payload = { id: body.id };
+    } else if (body.action === "booking_status") {
+      action = "booking_status"; table = "bookings";
+      payload = { id: body.id, status: body.status };
+    } else {
+      return NextResponse.json({ ok: false, reason: "unknown_action" }, { status: 400 });
     }
+    if (!payload.id) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
 
-    if (body.action === "resolve_escalation") {
-      const { data, error } = await db.rpc("resolve_escalation", { p_id: body.id });
-      if (error) throw new Error(error.message);
-      return NextResponse.json(data);
-    }
+    const slug = await ownerSlug(db, table, String(payload.id));
+    if (!slug || !mayTouch(scope, slug)) return notFound();
 
-    if (body.action === "booking_status") {
-      const { data, error } = await db.rpc("set_booking_status", {
-        p_id: body.id, p_status: body.status,
-      });
-      if (error) throw new Error(error.message);
-      return NextResponse.json(data);
-    }
-
-    return NextResponse.json({ ok: false, reason: "unknown_action" }, { status: 400 });
+    // Through guarded_action, like /api/platform, rather than the bare function:
+    // that is where the role is checked and the change goes in the audit log.
+    const { data, error } = await db.rpc("guarded_action", {
+      p_slug: slug,
+      p_role: scope.role ?? "viewer",
+      p_action: action,
+      p_payload: { ...payload, actor: scope.master ? "platform" : scope.role },
+    });
+    if (error) throw new Error(error.message);
+    return NextResponse.json(data);
   } catch (e: any) {
     console.error("dashboard POST failed:", e?.message ?? e);
     return NextResponse.json({ ok: false, reason: "unavailable" }, { status: 500 });
