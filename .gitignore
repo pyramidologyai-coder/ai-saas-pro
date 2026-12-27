@@ -8,3 +8,8 @@ scripts/out/
 # A copy of this whole tree was extracted into itself. Not deleted here in
 # case something was edited inside it, but it must never be committed.
 ai-saas-pro-mvp-rebuild/
+__pycache__/
+
+# Build output from tsc and next build, regenerated on every run.
+tsconfig.tsbuildinfo
+next-env.d.ts

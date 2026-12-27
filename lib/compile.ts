@@ -34,6 +34,33 @@ const TENANT_WINS = new Set([
   "timezone", "languages", "booking_link", "phone",
 ]);
 
+/**
+ * Everything a tenant config may set, with a type and a length cap. A tenant
+ * config is customer-controlled input: until 22 Dec 2026 this file let it overwrite
+ * mission, role_name, the prompt contract, even sector_id, because anything not
+ * in SAFETY_FIELDS was merged. It is an allow-list now, the same one as
+ * TENANT_FIELDS in scripts/compile.py — keep the two identical.
+ */
+const TENANT_FIELDS: Record<string, { type: "string" | "list"; max: number; re?: RegExp }> = {
+  business_name:          { type: "string", max: 120 },
+  persona_name:           { type: "string", max: 40 },
+  location:               { type: "string", max: 200 },
+  hours:                  { type: "string", max: 300 },
+  timezone:               { type: "string", max: 64, re: /^[A-Za-z]+(?:\/[A-Za-z0-9_+\-]+){0,2}$/ },
+  phone:                  { type: "string", max: 40, re: /^[0-9+()\-\s]{4,40}$/ },
+  emergency_number:       { type: "string", max: 15, re: /^[0-9+ ]{2,15}$/ },
+  booking_link:           { type: "string", max: 200 },
+  languages:              { type: "list", max: 10, re: /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/ },
+  services:               { type: "list", max: 60 },
+  tone:                   { type: "string", max: 300 },
+  knowledge_base_summary: { type: "string", max: 2000 },
+};
+const TENANT_LIST_ITEM_MAX = 200;
+
+/** Ids reach a file path, so they are checked before they get there. */
+const SECTOR_ID_RE = /^[a-z][a-z_]{1,30}$/;
+const AGENT_ID_RE = /^AGENT-\d{3}$/;
+
 /** The sector patch is the authority on these. */
 const SECTOR_WINS = new Set([
   "terminology", "booking_config", "allowed_actions", "patch_notes",
@@ -68,6 +95,7 @@ export interface CompileResult {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function loadRoleSpec(agentId: string, root = "agents") {
+  if (!AGENT_ID_RE.test(agentId)) throw new Error(`Bad agent id: ${JSON.stringify(agentId)}`);
   const dir = path.join(process.cwd(), root);
   const file = fs.readdirSync(dir).find(f => f.startsWith(agentId) && f.endsWith(".md"));
   if (!file) throw new Error(`No spec file for ${agentId} in ${dir}`);
@@ -77,6 +105,7 @@ export function loadRoleSpec(agentId: string, root = "agents") {
 }
 
 export function loadSectorPatch(sectorId: string, root = "agents/sectors") {
+  if (!SECTOR_ID_RE.test(sectorId)) throw new Error(`Bad sector id: ${JSON.stringify(sectorId)}`);
   const p = path.join(process.cwd(), root, `${sectorId}.yaml`);
   if (!fs.existsSync(p)) throw new Error(`No sector patch at ${p}`);
   return yaml.load(fs.readFileSync(p, "utf8")) as Record<string, any>;
@@ -129,13 +158,20 @@ export function merge(
     out[baseKey] = win;
   }
 
-  // tenant over everything except safety
+  // Tenant: business facts only. Safety and identity fields are rejected and
+  // reported, never merged; so is any key not on the allow-list.
   for (const [k, v] of Object.entries(tenant)) {
     if (k.startsWith("_")) continue;
     if (SAFETY_FIELDS.has(k)) {
       conflicts.push({ field: k, winner: "REJECTED", rule: "safety: tenant may not override" });
       continue;   // silently dropping this would be the dangerous bug
     }
+    const spec = TENANT_FIELDS[k];
+    if (!spec) {
+      conflicts.push({ field: k, winner: "REJECTED", rule: "not a tenant field" });
+      continue;
+    }
+    checkTenantValue(k, v, spec);
     if (k in out && !TENANT_WINS.has(k) && JSON.stringify(out[k]) !== JSON.stringify(v)) {
       conflicts.push({ field: k, winner: "tenant", rule: "tenant wins (unclassified)" });
     }
@@ -149,6 +185,30 @@ export function merge(
   }
 
   return { merged: out, conflicts };
+}
+
+/** Type and length checks for one tenant value. Throws: a malformed config
+ *  should stop the compile, not produce a prompt with half of it missing. */
+function checkTenantValue(
+  k: string, v: unknown, spec: { type: "string" | "list"; max: number; re?: RegExp },
+) {
+  if (spec.type === "string") {
+    if (typeof v !== "string") throw new Error(`tenant.${k} must be a string`);
+    if (v.length > spec.max) throw new Error(`tenant.${k} is longer than ${spec.max} characters`);
+    if (spec.re && !spec.re.test(v)) throw new Error(`tenant.${k} has an invalid format`);
+    return;
+  }
+  if (!Array.isArray(v)) throw new Error(`tenant.${k} must be a list`);
+  if (v.length > spec.max) throw new Error(`tenant.${k} has more than ${spec.max} items`);
+  for (const item of v) {
+    const text = typeof item === "string" ? item : JSON.stringify(item);
+    if (text.length > TENANT_LIST_ITEM_MAX) {
+      throw new Error(`tenant.${k} has an item longer than ${TENANT_LIST_ITEM_MAX} characters`);
+    }
+    if (spec.re && (typeof item !== "string" || !spec.re.test(item))) {
+      throw new Error(`tenant.${k} has an invalid item`);
+    }
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -271,7 +331,14 @@ export function compileAgent(
 ): CompileResult {
   const role = loadRoleSpec(agentId);
   const sector = loadSectorPatch(sectorId);
-  const { merged, conflicts } = merge(role, sector, { sector_id: sectorId, ...tenantConfig });
+  // sector_id is set after the tenant config, not before it: spreading the
+  // config last let a tenant name a different sector than the one compiled.
+  const { sector_id: claimed, ...rest } = tenantConfig ?? {};
+  if (claimed !== undefined && claimed !== sectorId) {
+    throw new Error(`tenant config is for sector "${claimed}", not "${sectorId}"`);
+  }
+  const { merged, conflicts } = merge(role, sector, rest);
+  merged.sector_id = sectorId;
   const prompt = render(merged);
   return { prompt, tokens: estimateTokens(prompt), conflicts };
 }

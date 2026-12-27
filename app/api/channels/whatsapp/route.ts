@@ -66,7 +66,12 @@ export async function POST(req: NextRequest) {
       return new NextResponse("bad signature", { status: 401 });
     }
   } else {
-    console.warn("whatsapp webhook: WHATSAPP_APP_SECRET not set — skipping signature check");
+    // Fail closed. Skipping the check let anyone who found this URL post a
+    // forged message and have the agent answer — and send a WhatsApp reply to
+    // whatever number they wrote in. Without the secret there is no real
+    // traffic to lose: Meta cannot be connected until the keys are set anyway.
+    console.warn("whatsapp webhook: WHATSAPP_APP_SECRET not set — refusing unsigned post");
+    return new NextResponse("not configured", { status: 503 });
   }
 
   let payload: any;
