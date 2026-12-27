@@ -22,14 +22,19 @@ import type { Cover, Figure, Trade } from "@/lib/looks";
 
 export type GuidePose = "idle" | "wave" | "walk" | "crouch" | "cheer" | "hop" | "bounce" | "point" | "look" | "think";
 
-export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = "man", cover, trade, className, style }: {
-  pose?: GuidePose; color?: string; height?: number;
+export function Guide({ pose = "idle", seated, color = "#3A2EFF", height = 44, figure = "man", cover, trade, accent, className, style }: {
+  pose?: GuidePose;
+  /** Sitting on an edge, legs over the front. Poses then only move the upper body. */
+  seated?: boolean; color?: string; height?: number;
   /** Long hair for the woman; the man is the original five lines. */
   figure?: Figure;
   /** A shemagh and iqal, or a hijab, drawn as cloth framing the face. */
   cover?: Cover;
   /** What it carries for the business's line of work. None on Automology's own pages. */
   trade?: Trade;
+  /** A second colour for what it carries. Drawn large in one colour, a
+      stethoscope reads as a pair of arms holding the head. */
+  accent?: string;
   className?: string; style?: React.CSSProperties;
 }) {
   // The viewBox is cropped to the feet, so the figure stands exactly on
@@ -46,24 +51,29 @@ export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = 
   // just becomes a bigger blob. Props drawn in the figure's colour that would
   // vanish against the cloth (stethoscope tubes, the headset) switch to white.
   const covered = !!cover;
-  const prop = covered ? "#fff" : "currentColor";
+  const prop = accent ?? (covered ? "#fff" : "currentColor");
+  //
+  // Arms and legs are two segments each, bending at the elbow and knee. Left
+  // straight they draw exactly the original five lines, so the mark is
+  // unchanged; bent, the figure can sit, or put a hand to its chin.
   return (
-    <svg className={`gd ${className ?? ""}`} data-pose={pose} viewBox="0 6 120 172"
+    <svg className={`gd ${className ?? ""}`} data-pose={pose} data-seat={seated ? "" : undefined} viewBox="0 6 120 172"
          width={Math.round(height * 120 / 172)} height={height}
          style={{ color, overflow: "visible", ...style }} aria-hidden focusable="false">
       <g className="gd-all">
+        <g className="gd-top">
         <g className="gd-head">
           {figure === "woman" && !covered && <path fill="currentColor" d={HAIR} />}
           {cover === "shemagh" && <path fill="currentColor" d={SHEMAGH} />}
           {cover === "hijab" && <path fill="currentColor" d={HIJAB} />}
           <circle cx="60" cy="28" r="17" fill="currentColor"
-                  {...(covered ? { stroke: "#fff", strokeWidth: 2.4 } : {})} />
+                  {...(covered || (accent && figure === "woman") ? { stroke: accent ?? "#fff", strokeWidth: 2.4 } : {})} />
           {/* The iqal: black cords with a white edge, so they show on a dark
               brand colour as well as a light one. */}
           {cover === "shemagh" && <g fill="none" strokeLinecap="round">
             <g stroke="#fff" strokeWidth="6"><path d={IQAL[0]} /><path d={IQAL[1]} /></g>
             <g stroke="#0B0B14" strokeWidth="3.4"><path d={IQAL[0]} /><path d={IQAL[1]} /></g></g>}
-          {trade === "kitchen" && <g fill="currentColor"><rect x="46" y="3" width="28" height="7" rx="2" />
+          {trade === "kitchen" && !covered && <g fill="currentColor"><rect x="46" y="3" width="28" height="7" rx="2" />
             <circle cx="49" cy="-2" r="7.5" /><circle cx="60" cy="-6" r="9" /><circle cx="71" cy="-2" r="7.5" /></g>}
           {trade === "support" && <g>
             <path d={figure === "woman" || covered ? "M35 30A25 25 0 0 1 85 30" : "M38 30A22 22 0 0 1 82 30"}
@@ -71,27 +81,36 @@ export function Guide({ pose = "idle", color = "#3A2EFF", height = 44, figure = 
             <rect x={figure === "woman" || covered ? 31 : 34} y="24" width="8" height="14" rx="3" fill={prop} />
             <rect x={figure === "woman" || covered ? 81 : 78} y="24" width="8" height="14" rx="3" fill={prop} />
             <path d="M40 38C40 46 46 49 53 49" fill="none" stroke={prop} strokeWidth="4" strokeLinecap="round" /></g>}
-          {trade === "fitness" && !covered && <path d="M43.6 22.5Q60 17 76.4 22.5" fill="none" stroke="#fff" strokeWidth="5" />}
+          {trade === "fitness" && !covered && <path d="M43.6 22.5Q60 17 76.4 22.5" fill="none" stroke={accent ?? "#fff"} strokeWidth="5" />}
         </g>
         <g stroke="currentColor" strokeWidth="11" strokeLinecap="round" fill="none">
           <path d="M60 50V110" />
-          <path className="gd-al" d="M60 64V102" />
-          <g className="gd-ar">
-            <path d="M60 64V102" />
-            {trade === "salon" && <g transform="translate(60 104) rotate(24) scale(1.5)" strokeWidth="2.6">
-              <circle cx="-4.5" cy="3" r="3.6" /><circle cx="4.5" cy="3" r="3.6" /><path d="M-2.4 0L5-14M2.4 0L-5-14" /></g>}
+          <g className="gd-al">
+            <path d="M60 64V83" />
+            <path className="gd-el" d="M60 83V102" />
           </g>
-          <path className="gd-ll" d="M60 110V170" />
-          <path className="gd-lr" d="M60 110V170" />
+          <g className="gd-ar">
+            <path d="M60 64V83" />
+            <g className="gd-er">
+            <path d="M60 83V102" />
+            {trade === "salon" && <g className="gd-tool" transform="translate(60 104) rotate(24) scale(1.5)" strokeWidth="2.6" stroke={accent ?? "currentColor"}>
+              <circle cx="-4.5" cy="3" r="3.6" /><circle cx="4.5" cy="3" r="3.6" /><path d="M-2.4 0L5-14M2.4 0L-5-14" /></g>}
+            </g>
+          </g>
         </g>
         {trade === "clinic" && <g>
           <path d="M45 42C44 58 50 66 60 66C70 66 76 58 75 42" fill="none" stroke={prop} strokeWidth="4.5" strokeLinecap="round" />
           <circle cx="45" cy="41" r="3.2" fill={prop} /><circle cx="75" cy="41" r="3.2" fill={prop} />
-          <path d="M60 66V80" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-          <circle cx="60" cy="84" r="7" fill="#fff" stroke="currentColor" strokeWidth="3" /></g>}
+          <path d="M60 66V80" stroke={accent ?? "#fff"} strokeWidth="3" strokeLinecap="round" />
+          <circle cx="60" cy="84" r="7" fill="#fff" stroke={accent ?? "currentColor"} strokeWidth="3" /></g>}
         {trade === "desk" && <g>
-          <path d="M53 50L60 70L67 50" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="54" y="69" width="12" height="15" rx="2.5" fill="#fff" stroke="currentColor" strokeWidth="2.5" /></g>}
+          <path d="M53 50L60 70L67 50" fill="none" stroke={accent ?? "#fff"} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="54" y="69" width="12" height="15" rx="2.5" fill="#fff" stroke={accent ?? "currentColor"} strokeWidth="2.5" /></g>}
+        </g>
+        <g stroke="currentColor" strokeWidth="11" strokeLinecap="round" fill="none">
+          <g className="gd-ll"><path d="M60 110V140" /><path className="gd-kl" d="M60 140V170" /></g>
+          <g className="gd-lr"><path d="M60 110V140" /><path className="gd-kr" d="M60 140V170" /></g>
+        </g>
       </g>
     </svg>
   );
@@ -109,7 +128,7 @@ const HIJAB = "M38 30C38 12 48 5 60 5C72 5 82 12 82 30C82 42 86 52 90 62C80 66 7
 /** Shoulder-length hair, drawn behind the head so the face stays a clean circle. */
 const HAIR = "M42 30C41 13 49 7 60 7C71 7 79 13 78 30C78 40 82 50 84 58C80 60 74 58 71 52L60 46L49 52C46 58 40 60 36 58C38 50 42 40 42 30Z";
 
-function useReducedMotion() {
+export function useReducedMotion() {
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
     const m = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -277,25 +296,8 @@ export function StepWalker({ stops, color }: { stops: number; color?: string }) 
 
 export type Mood = "idle" | "listening" | "thinking" | "replied" | "booked";
 
-/**
- * The Simple look on a business's own page: the figure on a tile in the
- * business's colour, reacting to the conversation. It looks up while the
- * customer types, puts a hand to its head while the reply is being written,
- * gestures at the reply when it lands, and jumps when a booking is saved.
- *
- * This is what choosing Simple buys a business: not a drawing in place of a
- * photo, but a receptionist that is visibly paying attention. The page owns
- * the mood; this only turns it into poses.
- */
-export function LiveFigure({ mood, name, color, width, height, radius, figure, cover, trade, still, hopOnScroll, className }: {
-  mood: Mood; name: string; color: string; width: number; height: number; radius: number;
-  figure?: Figure; cover?: Cover; trade?: Trade;
-  /** The business turned movement off. Treated exactly like reduced motion. */
-  still?: boolean;
-  /** Give a small jump when the visitor scrolls down. Only for a figure that stays on screen. */
-  hopOnScroll?: boolean;
-  className?: string;
-}) {
+/** Turns the conversation's mood into poses, for the tile and the seated figure alike. */
+export function useMoodPose(mood: Mood, still?: boolean, hopOnScroll?: boolean): GuidePose {
   const reduce = useReducedMotion() || !!still;
   const [pose, setPose] = useState<GuidePose>("idle");
   const timers = useRef<number[]>([]);
@@ -356,6 +358,29 @@ export function LiveFigure({ mood, name, color, width, height, radius, figure, c
     return () => window.removeEventListener("scroll", on);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hopOnScroll, reduce, mood]);
+  return pose;
+}
+
+/**
+ * The Simple look on a business's own page: the figure on a tile in the
+ * business's colour, reacting to the conversation. It looks up while the
+ * customer types, puts a hand to its head while the reply is being written,
+ * gestures at the reply when it lands, and jumps when a booking is saved.
+ *
+ * This is what choosing Simple buys a business: not a drawing in place of a
+ * photo, but a receptionist that is visibly paying attention. The page owns
+ * the mood; this only turns it into poses.
+ */
+export function LiveFigure({ mood, name, color, width, height, radius, figure, cover, trade, still, hopOnScroll, className }: {
+  mood: Mood; name: string; color: string; width: number; height: number; radius: number;
+  figure?: Figure; cover?: Cover; trade?: Trade;
+  /** The business turned movement off. Treated exactly like reduced motion. */
+  still?: boolean;
+  /** Give a small jump when the visitor scrolls down. Only for a figure that stays on screen. */
+  hopOnScroll?: boolean;
+  className?: string;
+}) {
+  const pose = useMoodPose(mood, still, hopOnScroll);
 
   // In pixels from the tile's own size: a percentage padding would be taken
   // from the parent's width, which on a wide page pushed the figure off its
@@ -384,6 +409,9 @@ export const GUIDE_CSS = `
 .gd .gd-ll, .gd .gd-lr { transform-origin: 60px 110px; transition: transform .3s cubic-bezier(.34,1.35,.64,1); }
 .gd .gd-al { transform: rotate(24deg); } .gd .gd-ar { transform: rotate(-24deg); }
 .gd .gd-ll { transform: rotate(11deg); } .gd .gd-lr { transform: rotate(-11deg); }
+.gd .gd-top { transform-origin: 60px 110px; transition: transform .5s cubic-bezier(.34,1.35,.64,1); }
+.gd .gd-el, .gd .gd-er { transform-origin: 60px 83px; transition: transform .4s cubic-bezier(.34,1.35,.64,1); }
+.gd .gd-kl, .gd .gd-kr { transform-origin: 60px 140px; transition: transform .4s cubic-bezier(.34,1.35,.64,1); }
 
 .gd[data-pose="wave"] .gd-ar { animation: gdWave 1.1s ease-in-out infinite; }
 .gd[data-pose="wave"] .gd-head { transform: rotate(6deg); }
@@ -415,6 +443,39 @@ export const GUIDE_CSS = `
 .gd[data-pose="walk"] .gd-lr { animation: gdStep .55s ease-in-out infinite alternate-reverse; }
 .gd[data-pose="walk"] .gd-al { animation: gdSwing .55s ease-in-out infinite alternate-reverse; }
 .gd[data-pose="walk"] .gd-ar { animation: gdSwing .55s ease-in-out infinite alternate; }
+
+/* Seated. After the standing poses on purpose: it takes the legs over whatever
+   the pose says, and nothing jumps, because a figure that hops off its seat has
+   to be put back on it. Only the feet move by themselves, slowly. */
+.gd[data-seat] .gd-all { animation: none; transform: none; }
+.gd[data-seat] .gd-ll { animation: none; transform: rotate(-70deg); }
+.gd[data-seat] .gd-lr { animation: none; transform: rotate(-86deg); }
+.gd[data-seat] .gd-kl { transform: rotate(74deg); animation: gdDangle 3.4s ease-in-out infinite alternate; }
+.gd[data-seat] .gd-kr { transform: rotate(84deg); animation: gdDangle2 4.1s ease-in-out infinite alternate; }
+.gd[data-seat] .gd-top { transform: rotate(-5deg); }
+.gd[data-seat] .gd-al { transform: rotate(30deg); }
+.gd[data-seat] .gd-ar { transform: rotate(-14deg); }
+.gd[data-seat] .gd-er { transform: rotate(-44deg); }
+.gd[data-seat][data-pose="look"] .gd-top { transform: rotate(9deg); }
+.gd[data-seat][data-pose="look"] .gd-head { transform: translate(3px, 2px) rotate(12deg); }
+.gd[data-seat][data-pose="think"] .gd-top { transform: rotate(13deg); }
+.gd[data-seat][data-pose="think"] .gd-ar { transform: rotate(-62deg); }
+.gd[data-seat][data-pose="think"] .gd-er { transform: rotate(-142deg); }
+.gd[data-seat][data-pose="think"] .gd-head { transform: translate(2px, 1px) rotate(8deg); }
+.gd[data-seat][data-pose="point"] .gd-ar { transform: rotate(-78deg); }
+.gd[data-seat][data-pose="point"] .gd-er { transform: rotate(-8deg); }
+.gd[data-seat][data-pose="wave"] .gd-er { transform: rotate(-18deg); }
+.gd[data-seat]:is([data-pose="hop"], [data-pose="cheer"]) .gd-top { transform: rotate(-9deg); }
+.gd[data-seat]:is([data-pose="hop"], [data-pose="cheer"]) .gd-al { transform: rotate(118deg); }
+.gd[data-seat]:is([data-pose="hop"], [data-pose="cheer"]) .gd-ar { transform: rotate(-118deg); }
+.gd[data-seat]:is([data-pose="hop"], [data-pose="cheer"]) .gd-el { transform: rotate(24deg); }
+.gd[data-seat]:is([data-pose="hop"], [data-pose="cheer"]) .gd-er { transform: rotate(-24deg); }
+/* Hand to chin, so it puts the scissors down first. */
+.gd[data-seat] .gd-tool { transition: opacity .2s; }
+.gd[data-seat][data-pose="think"] .gd-tool { opacity: 0; }
+.gd-quiet .gd * { animation: none !important; }
+@keyframes gdDangle { from { transform: rotate(80deg); } to { transform: rotate(68deg); } }
+@keyframes gdDangle2 { from { transform: rotate(80deg); } to { transform: rotate(94deg); } }
 
 @keyframes gdWave { 0%, 100% { transform: rotate(-132deg); } 50% { transform: rotate(-104deg); } }
 @keyframes gdStep { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }

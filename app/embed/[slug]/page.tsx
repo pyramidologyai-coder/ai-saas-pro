@@ -12,7 +12,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { COPY, isRtl, detectLang, type LangCode } from "@/lib/i18n";
 import { AgentFace } from "@/components/AgentFace";
-import { BrushMan } from "@/components/BrushMan";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { lookImage, tradeFor, type Look } from "@/lib/looks";
 import { useVoice } from "@/lib/voice";
@@ -128,13 +127,12 @@ export default function Embed({ params }: { params: { slug: string } }) {
           in app/demo/[slug]/page.tsx. */}
       {!simple && <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap" />}
       {/* The stamped Simple man, as on the hosted page's chat. */}
-      <div className="em-bg"><BrushMan /></div>
       <header className="em-head">
         {simple
           ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12}
                         figure={cfg.look?.figure} cover={cfg.look?.cover} still={cfg.look?.still}
                         trade={tradeFor(cfg.vertical)} />
-          : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} live />}
+          : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={40} radius={12} live mood={mood} />}
         <div>
           <div className="em-name">{cfg.agent_name}</div>
           <div className="em-sub"><i />{cfg.business_name}</div>
@@ -209,15 +207,13 @@ html,body{margin:0;height:100%;background:#fff}
   height:100vh;display:flex;flex-direction:column;background:#fff;color:var(--ink);
   font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
 .em{position:relative;isolation:isolate}
-.em-bg{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:color-mix(in oklab,var(--c) 10%,#fff)}
-.em-bg svg{position:absolute;right:-34%;bottom:-8%;height:94%;width:auto;color:color-mix(in oklab,var(--c) 22%,#fff);transform:rotate(-8deg)}
-.em-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);flex:none;background:rgba(255,255,255,.84);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.em-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);flex:none;background:#fff}
 .em-mark{width:38px;height:38px;border-radius:12px;background:var(--c);color:#fff;
   display:grid;place-items:center;font-weight:760;font-size:16px}
 .em-name{font-weight:700;font-size:15px;letter-spacing:-.02em}
 .em-sub{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;margin-top:1px}
 .em-sub i{width:7px;height:7px;border-radius:50%;background:#1DB45A}
-.em-log{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
+.em-log{flex:1;overflow-y:auto;padding:16px;background:color-mix(in oklab,var(--c) 6%,#fff);-webkit-overflow-scrolling:touch}
 .em-row{display:flex;margin-bottom:8px}
 .em-row.user{justify-content:flex-end}
 .em-row.agent{justify-content:flex-start}
