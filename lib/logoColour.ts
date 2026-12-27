@@ -71,7 +71,7 @@ export function isLight(colour: string): boolean {
   const c = parse(colour);
   if (!c) return false;
   const [r, g, b] = c.map(v => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.42;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3;
 }
 
 function distance(a: RGB, b: RGB) {

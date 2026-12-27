@@ -62,7 +62,7 @@ export function Guide({ pose = "idle", seated, color = "#3A2EFF", height = 44, f
          style={{ color, overflow: "visible", ...style }} aria-hidden focusable="false">
       <g className="gd-all">
         <g className="gd-top">
-        <g className="gd-head">
+        <g className="gd-head"><g className="gd-gaze">
           {figure === "woman" && !covered && <path fill="currentColor" d={HAIR} />}
           {cover === "shemagh" && <path fill="currentColor" d={SHEMAGH} />}
           {cover === "hijab" && <path fill="currentColor" d={HIJAB} />}
@@ -82,7 +82,7 @@ export function Guide({ pose = "idle", seated, color = "#3A2EFF", height = 44, f
             <rect x={figure === "woman" || covered ? 81 : 78} y="24" width="8" height="14" rx="3" fill={prop} />
             <path d="M40 38C40 46 46 49 53 49" fill="none" stroke={prop} strokeWidth="4" strokeLinecap="round" /></g>}
           {trade === "fitness" && !covered && <path d="M43.6 22.5Q60 17 76.4 22.5" fill="none" stroke={accent ?? "#fff"} strokeWidth="5" />}
-        </g>
+        </g></g>
         <g stroke="currentColor" strokeWidth="11" strokeLinecap="round" fill="none">
           <path d="M60 50V110" />
           <g className="gd-al">
