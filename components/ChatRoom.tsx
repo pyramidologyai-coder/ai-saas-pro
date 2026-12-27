@@ -419,13 +419,15 @@ export const CHAT_CSS = `
 .tk-time { display: block; font-family: var(--display); font-weight: var(--dw); font-size: 92px; line-height: .86; letter-spacing: -.03em; margin: 12px 0 10px; font-variant-numeric: tabular-nums; }
 .cr[data-look="simple"] .tk-time { font-stretch: 62%; font-size: 108px; letter-spacing: -.012em; }
 .tk-day { display: block; font-size: 19px; font-weight: 650; }
-.tk-body { padding: 20px 22px 16px; display: grid; gap: 2px; font-size: 15.5px; color: #575757; }
+.tk-body { padding: 18px 22px 14px; display: grid; gap: 2px; font-size: 15.5px; color: #575757; }
 .tk-body b { font-size: 19px; font-weight: 650; color: #0B0B0B; }
-.tk-acts { display: grid; gap: 8px; padding: 0 14px 14px; }
-.tk-acts > * { display: grid; place-items: center; min-height: 48px; border-radius: 99px; font-size: 16px !important; font-weight: 600 !important; text-decoration: none; background: #F1F1F1; color: #0B0B0B; transition: transform .3s var(--spring); }
-.tk-acts > :first-child { background: #0B0B0B; color: #fff; }
+/* Side by side below the first, so the whole card fits under a photograph on
+   a phone, "Booked" included. */
+.tk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 14px 14px; }
+.tk-acts > * { display: grid; place-items: center; min-height: 48px; border-radius: 99px; padding: 0 8px; text-align: center; line-height: 1.15; font-size: 15px !important; font-weight: 600 !important; text-decoration: none; background: #F1F1F1; color: #0B0B0B; transition: transform .3s var(--spring); }
+.tk-acts > :first-child { background: #0B0B0B; color: #fff; grid-column: 1 / -1; }
 .tk-acts > :active { transform: scale(.97); }
-.tk-acts > :nth-child(2):not(:last-child) { grid-column: 1; }
+.tk-acts > :nth-child(2):last-child { grid-column: 1 / -1; }
 .tk.off .tk-top { background: #E4E4E4; color: #575757; }
 .tk.off .tk-time { text-decoration: line-through; text-decoration-thickness: 6px; }
 
