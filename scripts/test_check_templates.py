@@ -128,6 +128,13 @@ class Rules(unittest.TestCase):
         text = SALON_AFTER.replace(' phone="their number"', "")
         self.assertTrue(any("no phone field" in p for p in C.check("salon", text)))
 
+    def test_read_back_in_any_case(self):
+        # The live support template says "read it back" mid-sentence.
+        lower = SALON_AFTER.replace("READ IT BACK BEFORE YOU BOOK.", "Get the details, read it back, then book.")
+        self.assertEqual(C.check("salon", lower), [])
+        none = SALON_AFTER.replace("READ IT BACK BEFORE YOU BOOK.", "")
+        self.assertTrue(any("read the booking back" in p for p in C.check("salon", none)))
+
     def test_unknown_placeholder(self):
         self.assertTrue(any("unknown placeholders" in p
                             for p in C.check("salon", SALON_AFTER + "\n{{PRICES}}")))

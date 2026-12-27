@@ -19,10 +19,12 @@ story (problem, solution, market, honest opinion) was published as a Claude
 artifact, "Automology — Where We Are".
 
 **Agents, chat and knowledge base review (22–27 Dec 2026, branch `claude/adoring-clarke-66rsmq`)**
-Read against the live database, not the migration files. Not yet merged; 0058
-not yet run.
-- 🟢 **`db/0058_agent_rules_v2.sql`**, dry-run on the live database inside a
-  transaction forced to abort (every check passed; nothing persisted):
+Read against the live database, not the migration files. Merged into
+`mvp-rebuild` 27 Dec.
+- ✅ **`db/0058_agent_rules_v2.sql`** — ran on the live database 27 Dec, after a
+  dry run inside a transaction forced to abort. Verified there: 10 templates
+  updated, 18 agents recompiled, 0 hours mismatches, `smoke_test()` 9/9,
+  `knowledge_search` not callable by anon. Golden block F still to run live.
   - agents told to deny being an AI now tell the truth when sincerely asked
     (spec constraint 8 said so all along);
   - the booking rule asked for five details but said to book after four;

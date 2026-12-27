@@ -81,7 +81,9 @@ def check(sector_id, text):
         need(tag is not None and 'phone="' in tag.group(0), "booking tag has no phone field")
         need(not re.search(r"all four|day, time and name, end your reply", text),
              "says to write the booking tag with four details; the server needs five")
-        need(re.search(r"READ IT BACK", text) is not None, "does not read the booking back before the tag")
+        # The support template says it in lower case, mid-sentence.
+        need(re.search(r"read it back", text, re.IGNORECASE) is not None,
+             "does not read the booking back before the tag")
 
     if sector_id == "clinic":
         need("999" in text and "Do not book them" in text,
