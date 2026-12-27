@@ -245,6 +245,15 @@ list excludes internal agents, and a public→internal handover is refused with
 injection, and following `conversations.ai_employee_id` on the next message)
 ships with the app and wants a live test.
 
+**Agent rules v2 is written, dry-run, not yet run (0058).** Honest about being
+an AI when asked, one five-detail booking rule, notes wrapped as data, agents
+quoting the hours the business saved (11 of 16 did not on 22 Dec), documents
+compiled in reading order, a knowledge budget with per-message search for the
+overflow. The chat route changes that go with it (rate limit, `[[ESCALATE]]`,
+escalation no longer discarding bookings, overflow notes) build and type-check
+but have not met the live deployment. After running 0058: golden block F, and
+`scripts/check_templates.py` on an export of `sector_templates`.
+
 **Still not built: the inbox.** No `/dashboard/<slug>/inbox` route. Section D of
 `docs/AUTOMOLOGY_TEST_LIST.html` tests the inbox and handover together; the
 handover checks can pass now, the inbox ones cannot.

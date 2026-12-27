@@ -18,6 +18,35 @@ table, is in `docs/STATUS_2026-12-06.md`. A 16-slide deck telling the same
 story (problem, solution, market, honest opinion) was published as a Claude
 artifact, "Automology — Where We Are".
 
+**Agents, chat and knowledge base review (22–27 Dec 2026, branch `claude/adoring-clarke-66rsmq`)**
+Read against the live database, not the migration files. Not yet merged; 0058
+not yet run.
+- 🟢 **`db/0058_agent_rules_v2.sql`**, dry-run on the live database inside a
+  transaction forced to abort (every check passed; nothing persisted):
+  - agents told to deny being an AI now tell the truth when sincerely asked
+    (spec constraint 8 said so all along);
+  - the booking rule asked for five details but said to book after four;
+  - five templates let the business's notes override the safety rules;
+  - ⛔→✅ **11 of 16 active agents quoted the wrong opening hours** — re-seeding
+    (0053/0055) and `add_agent` used the template default, not what the
+    business saved. Damai's support agents said "closed Saturday";
+  - uploaded documents compiled in scrambled order (chunks share a timestamp);
+  - no cap on knowledge in the prompt: now 12,000 characters, with the overflow
+    found per message by `knowledge_search()`.
+- 🟢 **Chat route**: the TODO rate limit is built (20/min per conversation in
+  the database, 60/min per address per instance); body fields type- and
+  shape-checked; dedupe key scoped to the business; a deliberate
+  `[[ESCALATE]]` tag; the escalation detector no longer throws away a booking
+  when the message says "manager" or "refund", and no longer answers an Arabic
+  or Malay customer in English when the agent already handed over in their
+  language; overflow knowledge appended. Build and type check pass; **not run
+  against the live deployment** (no keys in the review environment).
+- 🟢 WhatsApp webhook fails closed without `WHATSAPP_APP_SECRET`; the owner
+  alert email escapes the escalation reason (model-written now).
+- 🟢 `scripts/check_templates.py` lints exported templates against the
+  contract; `compile.py` and `lib/compile.ts` reject any tenant key that is not
+  a business fact. Golden tests: new block F (#31–37).
+
 **Depth programme — "make it worth paying for" (started 19 Dec 2026)**
 Tarek's call: the product felt level-1 (agents answer, they don't *do*). Audited
 and confirmed — only the public agent (booking) and the owner assistant (figures
