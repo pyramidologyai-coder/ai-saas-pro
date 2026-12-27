@@ -37,6 +37,13 @@ artifact, "Automology — Where We Are".
   on for `damai-clinic` and `pyramidology-4`, and old alerts are waiting in the
   outbox. Clear those before switching cron back on.
 
+- ✅ **Sign-in codes and money hidden by role (27 Dec).** Every role was sent
+  the owner's and the team's codes. Codes now go to the owner only, money to
+  owner and manager, cut on the server in `lib/role-view.ts`. Codes seen before
+  this still work, so a real clinic should start with fresh ones.
+- ✅ **WhatsApp and Telegram for paying businesses, and "mark paid" (27 Dec).**
+  Messages to a business off trial were refused by the website check. Tested end
+  to end with stand-ins for Meta and Telegram; not yet with a real number.
 - ✅ **"Mark handled" in Chats never worked; fixed 27 Dec (`0060`).**
   `resolve_escalation()` wrote a `resolved_by` column no migration had added,
   so it failed on every call and no escalation had ever been closed. Applied
