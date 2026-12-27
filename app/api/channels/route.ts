@@ -17,8 +17,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifiedScope, mayTouch } from "@/lib/auth";
 import { BOT_TOKEN_RE, getMe, setWebhook, webhookSecret } from "@/lib/telegram";
+import {
+  PHONE_ID_RE, WABA_ID_RE, ACCESS_TOKEN_RE, APP_SECRET_RE,
+  lookupPhoneNumber, subscribeApp, verifyTokenFor,
+} from "@/lib/whatsapp";
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+function whatsappWebhook(req: NextRequest, phoneNumberId: string) {
+  return {
+    callback_url: `${req.nextUrl.origin}/api/channels/whatsapp?n=${phoneNumberId}`,
+    verify_token: verifyTokenFor(phoneNumberId),
+  };
+}
 
 async function tenantId(db: ReturnType<typeof supabaseAdmin>, slug: string) {
   const { data } = await db.from("tenants").select("id").eq("slug", slug).maybeSingle();
@@ -39,10 +50,15 @@ export async function GET(req: NextRequest) {
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
     // Never hand the token back to the browser — only whether one is set.
+    // The callback URL and verify token are what an owner pastes into Meta,
+    // so only the roles that may change a connection see them.
+    const role = scope.master ? "owner" : (scope.role ?? "viewer");
+    const canEdit = role === "owner" || role === "manager";
     const connections = ((data ?? []) as any[]).map(c => ({
       id: c.id, provider: c.provider, external_id: c.external_id,
       phone_display: c.phone_display, agent_slug: c.agent_slug,
       status: c.status, token_set: !!c.send_token, created_at: c.created_at,
+      ...(canEdit && c.provider === "whatsapp" ? { webhook: whatsappWebhook(req, c.external_id) } : {}),
     }));
     return NextResponse.json({ ok: true, connections });
   } catch (e: any) {
@@ -74,6 +90,7 @@ export async function POST(req: NextRequest) {
     let externalId: string;
     let sendToken: string;
     let phoneDisplay: string | null;
+    let appSecret: string | null = null;
     if (provider === "telegram") {
       // The owner pastes only the bot token. The bot id, which is what an
       // inbound update is matched on, is the part before the colon, but we ask
@@ -89,14 +106,30 @@ export async function POST(req: NextRequest) {
       externalId = String(me.result.id);
       phoneDisplay = me.result.username ? `@${me.result.username}` : null;
     } else {
+      // The business's own Meta app (0061): its number id, a token that can
+      // send for it, and the app secret that signs Meta's posts to us. The
+      // WhatsApp Business Account id is optional; with it we subscribe the
+      // app ourselves, the step whose absence makes a webhook silently dead.
       externalId = String(body?.phone_number_id ?? "").trim();
       sendToken = typeof body?.send_token === "string" ? body.send_token.trim() : "";
-      phoneDisplay = typeof body?.phone_display === "string" ? body.phone_display.trim().slice(0, 40) : null;
-      if (!externalId || !sendToken) {
-        return NextResponse.json({ ok: false, reason: "missing_fields", needs: "phone_number_id and send_token" }, { status: 400 });
+      appSecret = typeof body?.app_secret === "string" ? body.app_secret.trim() : "";
+      const wabaId = typeof body?.waba_id === "string" ? body.waba_id.trim() : "";
+      if (!externalId || !sendToken || !appSecret) {
+        return NextResponse.json({ ok: false, reason: "missing_fields", needs: "phone_number_id, send_token and app_secret" }, { status: 400 });
       }
-      if (!/^\d{5,32}$/.test(externalId) || sendToken.length > 1024) {
-        return NextResponse.json({ ok: false, reason: "bad_fields" }, { status: 400 });
+      if (!PHONE_ID_RE.test(externalId)) return NextResponse.json({ ok: false, reason: "bad_phone_number_id" }, { status: 400 });
+      if (!ACCESS_TOKEN_RE.test(sendToken)) return NextResponse.json({ ok: false, reason: "bad_token" }, { status: 400 });
+      if (!APP_SECRET_RE.test(appSecret)) return NextResponse.json({ ok: false, reason: "bad_app_secret" }, { status: 400 });
+      if (wabaId && !WABA_ID_RE.test(wabaId)) return NextResponse.json({ ok: false, reason: "bad_waba_id" }, { status: 400 });
+
+      // Ask Meta rather than trust the paste: this proves the token can act
+      // for this number, and gives us the number as customers see it.
+      const num = await lookupPhoneNumber(externalId, sendToken);
+      if (!num.ok) return NextResponse.json({ ok: false, reason: "rejected_by_meta", detail: num.error }, { status: 400 });
+      phoneDisplay = num.display;
+      if (wabaId) {
+        const sub = await subscribeApp(wabaId, sendToken);
+        if (!sub.ok) return NextResponse.json({ ok: false, reason: "subscribe_rejected_by_meta", detail: sub.error }, { status: 400 });
       }
     }
 
@@ -127,15 +160,19 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const row = {
+    const row: Record<string, unknown> = {
       tenant_id: id, provider, external_id: externalId,
       send_token: sendToken, phone_display: phoneDisplay, agent_slug: agentSlug,
       status: "active",
     };
+    if (provider === "whatsapp") row.app_secret = appSecret;
     const { error } = await db.from("channel_connections")
       .upsert(row, { onConflict: "provider,external_id" });
     if (error) throw new Error(error.message);
-    return NextResponse.json({ ok: true });
+    // For WhatsApp the owner still has to paste these into the Meta app; they
+    // are not secret on their own (the app secret is what guards the webhook).
+    return NextResponse.json({ ok: true,
+      ...(provider === "whatsapp" ? { webhook: whatsappWebhook(req, externalId) } : {}) });
   } catch (e: any) {
     console.error("channels save failed:", e?.message ?? e);
     return NextResponse.json({ ok: false, reason: "unavailable" }, { status: 500 });

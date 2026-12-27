@@ -53,7 +53,10 @@ export async function GET() {
 
   checks.cron = process.env.CRON_SECRET ? "set" : "missing (reminders won't send)";
   checks.stripe_webhook = process.env.STRIPE_WEBHOOK_SECRET ? "set" : "missing (webhook rejects all)";
-  checks.whatsapp = process.env.WHATSAPP_APP_SECRET ? "set" : "missing (webhook refuses all)";
+  // Per-business numbers carry their own app secret (0061); this is only the
+  // platform app's, for numbers connected without one.
+  checks.whatsapp = process.env.WHATSAPP_APP_SECRET
+    ? "platform app set" : "per-business only (no platform app secret)";
   {
     const src = telegramKeySource();
     checks.telegram = src === "own" ? "set"

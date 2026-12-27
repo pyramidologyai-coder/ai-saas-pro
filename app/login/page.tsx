@@ -81,6 +81,8 @@ function LoginForm() {
         window.location.assign(dest);
       } else if (r.reason === "not_configured") {
         setError("No password is set on this deployment yet.");
+      } else if (r.reason === "too_many") {
+        setError("Too many tries. Wait 15 minutes, then try again.");
       } else {
         setError("That key doesn't match any business.");
         setPassword("");

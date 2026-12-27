@@ -156,6 +156,7 @@ export default function Staff({ params }: { params: { slug: string } }) {
       const j = await r.json();
       setBusy(false);
       if (j?.ok) { setCode(""); setMe(j); }
+      else if (j?.reason === "too_many") setErr("Too many tries. Wait 15 minutes, then try again.");
       else setErr("That code didn't match. Check it with your manager.");
     } catch {
       setBusy(false);
