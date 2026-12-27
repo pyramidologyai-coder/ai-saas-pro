@@ -21,15 +21,21 @@ artifact, "Automology — Where We Are".
 **Going live (27 Dec 2026) — investor demo 1 January 2027**
 - ✅ `main` created and `master` replaced with the real project. Old project
   kept at `legacy-master-archive`; `v1.0.0` tagged as a version to return to.
-- ⛔ **Production (`reportclinics.vercel.app`) loads pages but every server call
-  fails**: `/api/health` returns 500 because the Supabase variables are not set
-  for Vercel's Production environment, only Preview. Others may be missing too.
-- `automology.ai` already points at Vercel, but at a separate one-page site.
-  Putting the app there means moving the domain between Vercel projects, not
-  changing Namecheap. Only the Resend mail records still need Namecheap.
-- ⚠️ Vercel runs the cron on production only. Once the variables are set, email
-  automations that are on (`damai-clinic`, `pyramidology-4`) start for real, and
-  4 old alerts are waiting in the outbox. Review both first.
+- ✅ **Production works (27 Dec, `v1.1.0`).** The Supabase, Gemini, model and
+  dashboard password variables now cover Production as well as Preview, and the
+  old project's Production `NEXT_PUBLIC_SUPABASE_URL` was deleted. Checked on
+  `reportclinics.vercel.app`: health 200, prices quoted, medication refused,
+  forged WhatsApp messages refused. Still unchecked: signing in as master.
+- ✅ **Stale database reads fixed.** Next cached Supabase responses, so health
+  said 58 conversations while the database held 60. `supabaseAdmin()` now sends
+  no-store on every request.
+- ⛔ `automology.ai` serves a separate one-page site from a different Vercel
+  **account**, not just another project. Whoever holds that account has to
+  release it. The Resend mail records go in at Namecheap, and the login we have
+  shows no domains, so the right one still has to be found.
+- ⚠️ **Cron jobs are switched off in Vercel, on purpose.** Email automations are
+  on for `damai-clinic` and `pyramidology-4`, and old alerts are waiting in the
+  outbox. Clear those before switching cron back on.
 
 - ✅ **"Mark handled" in Chats never worked; fixed 27 Dec (`0060`).**
   `resolve_escalation()` wrote a `resolved_by` column no migration had added,
