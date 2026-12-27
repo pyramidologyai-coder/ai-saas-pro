@@ -320,14 +320,16 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
             <span className="rx-word">{cfg.business_name}</span>
             {status && (
               <span className={`rx-hpill ${status.open ? "on" : ""}`}>
-                <span className="rx-dot" />{status.open ? t.openNow : t.closedNow}
+                <span className={`rx-dot ${status.open ? "on" : ""}`} /><span>{status.open ? t.openNow : t.closedNow}</span>
               </span>
             )}
           </div>
 
           <div className="rx-langwrap">
-            <button className="rx-langbtn" onClick={() => setLangOpen(o => !o)} aria-expanded={langOpen}>
-              {LANGUAGES.find(l => l.code === lang)?.label} <span className="rx-caret">▾</span>
+            <button className="rx-langbtn" onClick={() => setLangOpen(o => !o)} aria-expanded={langOpen}
+                    aria-label={LANGUAGES.find(l => l.code === lang)?.label}>
+              <span className="rx-lang-full">{LANGUAGES.find(l => l.code === lang)?.label}</span>
+              <span className="rx-lang-short">{LANGUAGES.find(l => l.code === lang)?.short}</span> <span className="rx-caret">▾</span>
             </button>
             {langOpen && (
               <div className="rx-langmenu">
@@ -584,6 +586,10 @@ const CSS = `
   display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 12.5px; font-weight: 600;
   color: var(--ink-2); border: 1px solid var(--line); border-radius: 99px; padding: 4px 11px;
 }
+/* The business's own name is the last thing in the header to be cut short, so
+   the opening status gives up its room first, down to the dot. */
+.rx-hpill { flex: 0 1000 auto; min-width: 31px; overflow: hidden; }
+.rx-hpill span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rx-dot { width: 7px; height: 7px; border-radius: 50%; background: #C9C9D6; flex: none; }
 .rx-dot.on { background: var(--ok); animation: rxPulse 2s infinite; }
 .rx-langwrap { position: relative; margin-inline-start: auto; }
@@ -592,6 +598,8 @@ const CSS = `
   background: #fff; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 8px;
   transition: border-color .2s;
 }
+.rx-lang-short { display: none; }
+@media (max-width: 480px) { .rx-lang-full { display: none; } .rx-lang-short { display: inline; } }
 .rx-langbtn:hover { border-color: var(--ink); }
 .rx-caret { font-size: 9px; color: var(--ink-3); }
 .rx-langmenu {
@@ -907,7 +915,7 @@ const CSS = `
   .rx[data-look="simple"] .rx-dock { background: var(--desk); color: var(--desk-ink); backdrop-filter: none; -webkit-backdrop-filter: none; min-height: 66px; border-radius: 24px;
     padding-inline-start: min(160px, 22svh); transition: padding .5s var(--spring); box-shadow: 0 20px 34px -18px rgba(0,0,0,.55); }
   .rx[data-look="simple"] .rx-dock-t small { color: inherit; opacity: .8; }
-  .rx[data-look="simple"] .rx-dock-t b { font-family: var(--display); font-weight: 400; font-size: 16px; letter-spacing: 0; }
+  .rx[data-look="simple"] .rx-dock-t b { font-family: var(--display); font-weight: 400; font-size: 16px; letter-spacing: 0; white-space: normal; line-height: 1.05; overflow: visible; }
   .rx[data-look="simple"] .rx-dock-go { background: var(--c2); color: #0B0B14; border-radius: 17px; }
   .rx[data-look="simple"] .rx-dock .ps-sit { bottom: auto; top: calc(var(--h) * -.64); inset-inline-start: -22px; transform-origin: 22px 64%; transition: transform .55s var(--spring); }
   .rx[data-look="simple"][dir="rtl"] .rx-dock .ps-sit { transform-origin: calc(100% - 22px) 64%; }

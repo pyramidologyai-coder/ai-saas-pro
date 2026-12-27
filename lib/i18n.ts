@@ -9,11 +9,13 @@
 
 export type LangCode = "en" | "ms" | "ar" | "zh";
 
-export const LANGUAGES: { code: LangCode; label: string; rtl?: boolean }[] = [
-  { code: "en", label: "English" },
-  { code: "ms", label: "Bahasa Melayu" },
-  { code: "ar", label: "العربية", rtl: true },
-  { code: "zh", label: "中文" },
+// `short` is for the phone header, where a full "Bahasa Melayu" would leave the
+// business no room for its own name.
+export const LANGUAGES: { code: LangCode; label: string; short: string; rtl?: boolean }[] = [
+  { code: "en", label: "English", short: "EN" },
+  { code: "ms", label: "Bahasa Melayu", short: "BM" },
+  { code: "ar", label: "العربية", short: "ع", rtl: true },
+  { code: "zh", label: "中文", short: "中文" },
 ];
 
 export type Copy = {
