@@ -29,9 +29,15 @@ GitHub's web UI by hand.
 
 ## Setup
 
-- **Repo**: GitHub `ai-saas-pro`, branch **`mvp-rebuild`** (master is the old
-  abandoned project — do not touch it)
-- **Hosting**: Vercel, Hobby plan. Deploys from `mvp-rebuild` as a preview.
+- **Repo**: GitHub `ai-saas-pro`. `main` is the project. `master` holds the same
+  commit until Vercel's production branch is switched to `main`, then it goes.
+  `mvp-rebuild` is the preview branch: test there, then fast-forward the others.
+  The abandoned project that used to be on `master` is kept at
+  `legacy-master-archive` and tag `archive-legacy-master-2026-12-27`
+- **Versions**: tagged releases, starting at `v1.0.0` (27 Dec 2026)
+- **Hosting**: Vercel, Hobby plan. `mvp-rebuild` deploys a preview, `master`
+  deploys production. Variables are scoped per environment, so one set for
+  Preview only is missing in Production
 - **Database**: Supabase, project `automology-dev`, ref `rsqunoccuvrgjjyhzuoy`, region
   ap-northeast-1 (Tokyo, not Singapore as this line used to say)
 - **Model**: Gemini via `GEMINI_API_KEY`. `lib/llm.ts` supports Anthropic too —

@@ -18,6 +18,19 @@ table, is in `docs/STATUS_2026-12-06.md`. A 16-slide deck telling the same
 story (problem, solution, market, honest opinion) was published as a Claude
 artifact, "Automology — Where We Are".
 
+**Going live (27 Dec 2026) — investor demo 1 January 2027**
+- ✅ `main` created and `master` replaced with the real project. Old project
+  kept at `legacy-master-archive`; `v1.0.0` tagged as a version to return to.
+- ⛔ **Production (`reportclinics.vercel.app`) loads pages but every server call
+  fails**: `/api/health` returns 500 because the Supabase variables are not set
+  for Vercel's Production environment, only Preview. Others may be missing too.
+- `automology.ai` already points at Vercel, but at a separate one-page site.
+  Putting the app there means moving the domain between Vercel projects, not
+  changing Namecheap. Only the Resend mail records still need Namecheap.
+- ⚠️ Vercel runs the cron on production only. Once the variables are set, email
+  automations that are on (`damai-clinic`, `pyramidology-4`) start for real, and
+  4 old alerts are waiting in the outbox. Review both first.
+
 **Agents, chat and knowledge base review (22–27 Dec 2026, branch `claude/adoring-clarke-66rsmq`)**
 Read against the live database, not the migration files. Merged into
 `mvp-rebuild` 27 Dec.
