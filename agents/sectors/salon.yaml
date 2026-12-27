@@ -1,21 +1,25 @@
 # AGENT-001 sector patch — salon
-# Schema: SECTOR_PATCH.schema.json v1.1
+# Schema: SECTOR_PATCH.schema.json v1.2
 # Authored: Ash + Hermes — 2026-07-08
+# 1.1.0 — 2026-12-21: emergency block (allergic reaction), role boundary,
+#         required booking fields, prompt notes; removed internal identifiers.
 
 agent_id: "AGENT-001"
 sector_id: "salon"
-schema_version: "1.1"
-patch_version: "1.0.0"
+schema_version: "1.2"
+patch_version: "1.1.0"
 
 patch_notes: >
   Hair and beauty salon sector. Appointment booking with stylist preference and
   service duration management. Chemical treatments (colouring, relaxers, perms)
   require patch test 48 hours before the appointment — booking must capture this.
   New clients require consultation notes. Recall reminders sent after cut or colour.
+display_name: "hair and beauty salon"
 
 upsell_allowed: true
 llm_tier_minimum: 1
 recall_reminder_enabled: true
+minimum_formality_floor: "low"
 
 terminology:
   customer: "client"
@@ -38,6 +42,10 @@ booking_config:
   max_advance_days: 60
   allow_walk_in: true
   cancellation_policy_hours: 24
+  required_fields:
+    - "client name"
+    - "treatment"
+    - "preferred stylist, or any stylist"
 
 allowed_actions:
   - book_appointment
@@ -61,7 +69,7 @@ compliance_rules:
     enforcement: "block"
     source: "Salon chemical treatment safety SOP"
   - rule_id: "SALON-002"
-    rule: "New clients must have a consultation note recorded before their first chemical service."
+    rule: "New clients must have a consultation before their first chemical service."
     enforcement: "warn"
     source: "New client intake SOP"
   - rule_id: "SALON-003"
@@ -69,9 +77,27 @@ compliance_rules:
     enforcement: "warn"
     source: "Bridal booking policy"
   - rule_id: "SALON-004"
-    rule: "Late cancellation (within cancellation_policy_hours) or no-show may incur a charge per tenant_settings. Inform client at cancellation."
+    rule: "Late cancellation (inside the cancellation notice period) or a no-show may incur a charge set by the salon. Tell the client when they cancel."
     enforcement: "warn"
     source: "Cancellation and no-show policy"
+
+emergency:
+  keywords:
+    - "allergic reaction"
+    - "face is swelling"
+    - "throat is swelling"
+    - "anaphylaxis"
+    - "حساسية شديدة"
+    - "تورم في الوجه"
+  response: "Please get medical help now: call {emergency_number} or go to the nearest emergency department. Our team will follow up with you."
+
+role_boundary_keywords:
+  - "diagnosing scalp, hair-loss or skin conditions"
+  - "medical advice about allergies or reactions"
+
+prompt_notes:
+  - "Recommend only treatments on the services list. If a client asks for something not listed, say the salon doesn't offer it."
+  - "For a first chemical treatment, mention the 48-hour patch test before confirming."
 
 communication_rules:
   tone: "friendly"

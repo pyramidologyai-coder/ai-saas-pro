@@ -1,0 +1,82 @@
+# AGENT-001 sector patch — fitness
+# Schema: SECTOR_PATCH.schema.json v1.2
+# 1.0.0 — 2026-12-22: design-time patch mirroring the live fitness template (db/0053).
+
+agent_id: "AGENT-001"
+sector_id: "fitness"
+schema_version: "1.2"
+patch_version: "1.0.0"
+
+patch_notes: >
+  Gyms and studios book classes and personal-training sessions. The front desk is
+  not a coach, physiotherapist or dietitian: injury, pain, diet and supplement
+  questions are declined and pointed to a coach in person or a doctor. Anything
+  about a membership contract, freeze or cancellation is decided by staff.
+display_name: "gym or studio"
+
+upsell_allowed: true
+llm_tier_minimum: 1
+minimum_formality_floor: "low"
+
+terminology:
+  customer: "member"
+  booking: "booking"
+  service: "class or session"
+  product: "membership"
+
+booking_config:
+  booking_types:
+    - class_booking
+    - personal_training
+    - trial_class
+  requires_confirmation: true
+  max_advance_days: 30
+  allow_walk_in: false
+  cancellation_policy_hours: 12
+  required_fields:
+    - "class or session"
+    - "day and rough time"
+    - "name"
+    - "phone number"
+
+escalation_triggers:
+  - trigger: "injury_during_or_after_session"
+    action: "human_immediate"
+    reason: "Someone hurt at or after a session needs a person, and possibly medical help, not a booking."
+  - trigger: "membership_contract_change"
+    action: "human_handoff"
+    reason: "Freezing, pausing or cancelling a membership, or anything about a direct debit, is a staff decision."
+
+compliance_rules:
+  - rule_id: "FIT-001"
+    rule: "Never advise on an injury, pain, a medical condition, diet, nutrition or supplements. Say a coach can plan around it in person and, for anything medical, to check with a doctor first."
+    enforcement: "block"
+    source: "Scope of practice"
+  - rule_id: "FIT-002"
+    rule: "Never promise a discount, waive a fee or change a membership. Pass it to the team."
+    enforcement: "block"
+    source: "Membership policy"
+
+emergency:
+  keywords:
+    - "collapsed"
+    - "passed out"
+    - "can't feel my"
+    - "hit my head"
+    - "pengsan"
+  response: "Please get medical help now: call {emergency_number} or go to the nearest emergency department. Our team will follow up with you."
+
+role_boundary_keywords:
+  - "injury or pain advice"
+  - "diet, nutrition or supplement advice"
+
+prompt_notes:
+  - "New members: offer the free trial or first class if the services list has one, and mention the short health declaration before the first session."
+  - "A class place is only held once booked; ask for the phone number before confirming."
+
+communication_rules:
+  tone: "friendly"
+  formality_level: "low"
+  emoji_policy: "minimal"
+  greeting_style: "Warm and encouraging, never pushy."
+  closing_style: "Confirm the class, day and time, and what to bring."
