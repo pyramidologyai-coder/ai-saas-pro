@@ -16,6 +16,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { STAFF_COOKIE, signStaff, verifiedStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { loginAttempt } from "@/lib/login-limit";
 
 export const runtime = "nodejs";
 
@@ -65,11 +66,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, reason: "missing" }, { status: 400 });
   }
 
+  const attempt = await loginAttempt(req);
+  if (!attempt.allowed) {
+    return NextResponse.json({ ok: false, reason: "too_many" }, { status: 429 });
+  }
+
   try {
     const db = supabaseAdmin();
     const { data } = await db.rpc("staff_identify", { p_slug: s, p_code: c });
     const r = data as { ok: boolean; staff_id?: string; name?: string; role?: string } | null;
     if (r?.ok && r.staff_id && r.role) {
+      await attempt.succeeded();
       const { business, agent } = await hrAgent(db, s);
       const res = NextResponse.json({ ok: true, name: r.name, role: r.role, business, agent });
       // slug : staffId : role : signature — the signature covers all three, so
