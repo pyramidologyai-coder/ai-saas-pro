@@ -12,6 +12,11 @@
 
 import { useState, useEffect } from "react";
 import { Logo } from "@/components/Logo";
+import { brand } from "@/lib/brand";
+import { brandVars } from "@/lib/colour";
+import { CopyButton } from "@/components/CopyButton";
+import { BrandGround } from "@/components/BrandGround";
+import { BrushMan } from "@/components/BrushMan";
 import { supabaseBrowser } from "@/lib/supabase";
 import { AgentFace } from "@/components/AgentFace";
 import { LookPicker } from "@/components/LookPicker";
@@ -33,7 +38,7 @@ const DAYS: [string, string][] = [
 
 // The first swatch is the default. Strong, distinct hues: a business picks one
 // and it has to hold up as a header, a button and a chat bubble.
-const COLORS = ["#3A2EFF", "#0B0B14", "#0E7C66", "#C2410C", "#BE185D", "#7C3AED", "#0F5FA8", "#A16207"];
+const COLORS = brand.swatches;
 
 // The Google mark, in its brand colours. Defined here rather than imported: the
 // landing page carries its own copy, and a shared icon component is more
@@ -61,7 +66,7 @@ export default function Start() {
   const [name, setName] = useState("");
   const [sector, setSector] = useState("clinic");
   const [agent, setAgent] = useState("");
-  const [color, setColor] = useState(COLORS[0]);
+  const [color, setColor] = useState(COLORS[0][0]);
   const [look, setLook] = useState<Look>(DEFAULT_LOOK);
   const [tagline, setTagline] = useState("");
   const [phone, setPhone] = useState("");
@@ -189,19 +194,21 @@ export default function Start() {
     const url = typeof window !== "undefined"
       ? `${window.location.origin}/demo/${done.slug}` : `/demo/${done.slug}`;
     return (
-      <div className="st" style={{ "--c": color } as React.CSSProperties}>
+      <div className="st" style={brandVars(color) as React.CSSProperties}>
+        {/* The one moment worth celebrating, so it is in their colour, whole. */}
+        <BrandGround />
         <div className="st-done">
-          <div className="st-tick" aria-hidden>✓</div>
-          <span className="st-kick">You&apos;re live</span>
           <h1>{agentName} is live.</h1>
-          <p className="st-lede">
+          <p className="st-donelede">
             Your receptionist is answering now. Put this link on your website,
             your Instagram bio, or send it to a customer.
           </p>
 
+          <div className="st-donecard">
+
           <div className="st-linkbox">
             <code>{url}</code>
-            <button onClick={() => navigator.clipboard?.writeText(url)}>Copy</button>
+            <CopyButton text={url} />
           </div>
 
           <div className="st-keys">
@@ -216,6 +223,7 @@ export default function Start() {
             <a className="st-btn" href={`/demo/${done.slug}`}>Open your page →</a>
             <a className="st-btn ghost" href="/login" onClick={openDashboard}>Go to your dashboard</a>
           </div>
+          </div>
         </div>
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </div>
@@ -228,7 +236,7 @@ export default function Start() {
     step === 2 ? services.some(s => s.name.trim()) : true;
 
   return (
-    <div className="st" style={{ "--c": color } as React.CSSProperties}>
+    <div className="st" style={brandVars(color) as React.CSSProperties}>
       <header className="st-head">
         <a href="/" className="st-logo" aria-label="Automology"><Logo size={18} /></a>
         <ol className="st-prog" aria-label="Progress">
@@ -324,10 +332,10 @@ export default function Start() {
 
               <label>Your brand colour
                 <div className="st-colors">
-                  {COLORS.map(c => (
+                  {COLORS.map(([c, colour]) => (
                     <button key={c} type="button" style={{ background: c }}
                             className={c === color ? "on" : ""}
-                            onClick={() => setColor(c)} aria-label={c} />
+                            onClick={() => setColor(c)} aria-label={colour} title={colour} />
                   ))}
                   <input type="color" value={color} onChange={e => setColor(e.target.value)}
                          aria-label="Custom colour" />
@@ -447,6 +455,7 @@ export default function Start() {
 
         {/* ── live preview ─────────────────────────────────── */}
         <aside className="st-preview">
+          <BrushMan className="st-pv-man" />
           <div className="st-pv-wrap">
           <div className="st-pv-label"><i />Live preview</div>
           <div className="st-pv">
@@ -488,16 +497,16 @@ export default function Start() {
 
 const CSS = `
 /*
- * Automology's own chrome is black, white and Ultramarine. Only the preview on
+ * Automology's own chrome is black and white. Only the preview on
  * the right wears the business's colour (--c), so the owner can see exactly
  * what will be theirs and what is ours.
  */
 .st {
-  --ink: #0B0B14; --mut: #55556A; --fade: #85859B; --line: #E6E6EE; --wash: #F5F5F9;
-  --b: #3A2EFF; --tint: #ECEBFF;
+  --ink: #0B0B0B; --mut: #575757; --fade: #8A8A8A; --line: #E8E8E8; --wash: #F5F5F5;
+  --b: #0B0B0B; --tint: #EFEFEF;
   --ease: cubic-bezier(.22,1,.36,1); --spring: cubic-bezier(.34,1.35,.64,1);
   min-height: 100vh; background: #fff; color: var(--ink);
-  font-family: "Geist", system-ui, sans-serif;
+  font-family: "Outfit", "Alexandria", system-ui, sans-serif;
 }
 
 /* header */
@@ -511,7 +520,7 @@ const CSS = `
 .st-prog { list-style: none; margin: 0 auto; padding: 0; display: flex; gap: 6px; }
 .st-prog li {
   display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 99px;
-  font-size: 13.5px; font-weight: 550; color: var(--fade); transition: color .3s, background .3s;
+  font-size: 15.5px; font-weight: 550; color: var(--fade); transition: color .3s, background .3s;
 }
 .st-prog li b {
   width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
@@ -522,7 +531,7 @@ const CSS = `
 .st-prog li.on b { background: var(--b); color: #fff; }
 .st-prog li.done { color: var(--mut); }
 .st-prog li.done b { background: var(--ink); color: #fff; }
-.st-signin { font-size: 14px; font-weight: 550; color: var(--mut); text-decoration: none; flex: none; }
+.st-signin { font-size: 16px; font-weight: 550; color: var(--mut); text-decoration: none; flex: none; }
 .st-signin:hover { color: var(--ink); }
 .st-bar { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--b); transition: width .6s var(--ease); }
 
@@ -532,27 +541,27 @@ const CSS = `
 
 .st-form { padding: clamp(36px, 6vw, 72px) clamp(18px, 5vw, 64px) 64px; max-width: 640px; width: 100%; justify-self: end; animation: stIn .6s var(--ease) both; }
 .st-kick { display: block; font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: var(--b); margin-bottom: 16px; }
-.st-form h1 { font-weight: 640; font-size: clamp(52px, 6vw, 84px); line-height: .9; letter-spacing: -.06em; margin: 0 0 0 -.04em; text-wrap: balance; }
+.st-form h1 { font-weight: 620; font-size: clamp(52px, 6vw, 84px); line-height: .9; letter-spacing: -.04em; margin: 0 0 0 -.04em; text-wrap: balance; }
 .st-form h1 span { color: var(--fade); }
 .st-lede { font-size: 19px; letter-spacing: -.01em; color: var(--mut); line-height: 1.45; margin: 22px 0 34px; max-width: 46ch; }
 
-.st-form label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 22px; color: var(--ink); letter-spacing: -.005em; }
+.st-form label { display: block; font-size: 16px; font-weight: 600; margin-bottom: 22px; color: var(--ink); letter-spacing: -.005em; }
 .st-form label span { color: var(--fade); font-weight: 450; margin-inline-start: 6px; }
 .st-form input:not([type]), .st-form input[type=text], .st-form input[type=time] {
   width: 100%; margin-top: 8px; height: 48px; border: 1px solid var(--line); border-radius: 12px;
-  padding: 0 14px; font: 400 16px inherit; font-family: inherit; background: #fff; color: var(--ink);
+  padding: 0 14px; font-weight: 400; font-size: 16px; font-family: inherit; background: #fff; color: var(--ink);
   transition: border-color .2s, box-shadow .2s;
 }
-.st-form input::placeholder { color: #B4B4C4; }
-.st-form input:hover { border-color: #CFCFDB; }
+.st-form input::placeholder { color: #8F8F8F; }
+.st-form input:hover { border-color: #CCCCCC; }
 .st-form input:focus { outline: none; border-color: var(--b); box-shadow: 0 0 0 4px var(--tint); }
 .st-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 560px) { .st-two { grid-template-columns: 1fr; } }
 
 .st-sectors { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .st-sectors button {
-  background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 11px 16px;
-  font: 550 14px inherit; font-family: inherit; color: var(--mut); cursor: pointer;
+  background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 11px 16px;
+  font-weight: 550; font-size: 16px; font-family: inherit; color: var(--mut); cursor: pointer;
   transition: transform .4s var(--spring), border-color .2s, background .2s, color .2s;
 }
 .st-sectors button:hover { border-color: var(--ink); color: var(--ink); transform: translateY(-1px); }
@@ -560,12 +569,14 @@ const CSS = `
 
 .st-colors { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; align-items: center; }
 .st-colors button {
-  width: 38px; height: 38px; border-radius: 12px; border: 0; cursor: pointer;
+  width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer;
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); transition: transform .4s var(--spring), box-shadow .2s;
 }
 .st-colors button:hover { transform: translateY(-2px); }
 .st-colors button.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); transform: scale(1.05); }
-.st-colors input[type=color] { width: 50px; height: 38px; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; }
+/* Any other colour: a wheel, so it does not read as one more swatch. */
+.st-colors input[type=color] { width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; appearance: none; -webkit-appearance: none; background: conic-gradient(#F5554A, #FFC629, #35B56A, #2F9BD6, #8A55E0, #F06FA8, #F5554A); }
+.st-colors input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } .st-colors input[type=color]::-webkit-color-swatch { opacity: 0; } .st-colors input[type=color]::-moz-color-swatch { opacity: 0; }
 
 .st-svc { margin-bottom: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--wash); }
 .st-svc-row { display: flex; gap: 8px; margin-bottom: 8px; }
@@ -578,8 +589,8 @@ const CSS = `
 }
 .st-x:hover { border-color: #D93A2B; color: #D93A2B; }
 .st-add {
-  background: none; border: 1px dashed #CFCFDB; border-radius: 14px; width: 100%; padding: 14px;
-  font: 600 14px inherit; font-family: inherit; color: var(--mut); cursor: pointer; transition: color .2s, border-color .2s, background .2s;
+  background: none; border: 1px dashed #CCCCCC; border-radius: 14px; width: 100%; padding: 14px;
+  font-weight: 600; font-size: 16px; font-family: inherit; color: var(--mut); cursor: pointer; transition: color .2s, border-color .2s, background .2s;
 }
 .st-add:hover { border-color: var(--b); color: var(--b); background: var(--tint); }
 
@@ -588,7 +599,7 @@ const CSS = `
 .st-toggle { display: flex !important; align-items: center; gap: 12px; margin: 0 !important; cursor: pointer; font-weight: 600 !important; }
 .st-toggle span { color: var(--ink) !important; margin: 0 !important; font-weight: 600 !important; }
 .st-toggle input {
-  appearance: none; -webkit-appearance: none; width: 36px; height: 22px; border-radius: 99px; background: #DCDCE6;
+  appearance: none; -webkit-appearance: none; width: 36px; height: 22px; border-radius: 99px; background: #D4D4D4;
   position: relative; cursor: pointer; margin: 0 !important; transition: background .25s; flex: none;
 }
 .st-toggle input::after {
@@ -598,29 +609,30 @@ const CSS = `
 .st-toggle input:checked { background: var(--ink); }
 .st-toggle input:checked::after { transform: translateX(14px); }
 .st-times { display: flex; align-items: center; gap: 8px; }
-.st-times input { width: 112px !important; margin: 0 !important; height: 40px !important; padding: 0 10px !important; font-size: 14px !important; font-variant-numeric: tabular-nums; }
-.st-times em { font-style: normal; color: var(--fade); font-size: 13px; }
-.st-closed { font-size: 14px; color: var(--fade); }
+.st-times input { width: 112px !important; margin: 0 !important; height: 40px !important; padding: 0 10px !important; font-size: 16px !important; font-variant-numeric: tabular-nums; }
+.st-times em { font-style: normal; color: var(--fade); font-size: 15px; }
+@media (max-width: 480px) { .st-day { gap: 8px; } .st-times { gap: 5px; } .st-times input { width: 90px !important; padding: 0 5px !important; font-size: 15px !important; } .st-toggle { font-size: 15.5px; letter-spacing: -.02em; } }
+.st-closed { font-size: 16px; color: var(--fade); }
 
-.st-err { color: #D93A2B; background: #FDECEA; font-size: 14px; margin-top: 18px; padding: 10px 14px; border-radius: 12px; }
+.st-err { color: #D93A2B; background: #FDECEA; font-size: 16px; margin-top: 18px; padding: 10px 14px; border-radius: 12px; }
 
 /* Google sign-in option on step 1, and the signed-in banner it becomes */
 .st-google-wrap { margin-bottom: 26px; }
 .st-google {
   width: 100%; height: 50px; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  background: #fff; border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
-  font: 600 15px inherit; font-family: inherit; color: var(--ink); letter-spacing: -.01em;
+  background: #fff; border: 1px solid var(--line); border-radius: 99px; cursor: pointer;
+  font-weight: 600; font-size: 15px; font-family: inherit; color: var(--ink); letter-spacing: -.01em;
   transition: transform .45s var(--spring), border-color .2s, box-shadow .2s;
 }
-.st-google:hover { transform: translateY(-1px); border-color: #CFCFDB; box-shadow: 0 8px 20px -12px rgba(11,11,20,.4); }
+.st-google:hover { transform: translateY(-1px); border-color: #CCCCCC; box-shadow: 0 8px 20px -12px rgba(0,0,0,.4); }
 .st-google .g svg { display: block; }
 .st-or { position: relative; text-align: center; margin: 20px 0 2px; }
 .st-or::before { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: var(--line); }
-.st-or span { position: relative; background: #fff; padding: 0 12px; font-size: 13px; color: var(--fade); }
+.st-or span { position: relative; background: #fff; padding: 0 12px; font-size: 15px; color: var(--fade); }
 .st-signed {
   display: flex; align-items: center; gap: 10px; margin-bottom: 26px; padding: 12px 14px;
   background: var(--tint); border: 1px solid color-mix(in oklab, var(--b) 25%, #fff); border-radius: 12px;
-  font-size: 14px; color: var(--ink); line-height: 1.45;
+  font-size: 16px; color: var(--ink); line-height: 1.45;
 }
 .st-signed svg { color: var(--b); flex: none; }
 .st-signed b { font-weight: 650; }
@@ -628,22 +640,22 @@ const CSS = `
 
 /* consent + terms on the final step */
 .st-consent { display: flex !important; align-items: flex-start; gap: 11px; margin: 28px 0 14px !important; font-weight: 450 !important; cursor: pointer; }
-.st-consent input { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; flex: none; margin: 1px 0 0 !important; border: 1px solid #CFCFDB; border-radius: 6px; background: #fff; cursor: pointer; transition: background .2s, border-color .2s; }
+.st-consent input { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; flex: none; margin: 1px 0 0 !important; border: 1px solid #CCCCCC; border-radius: 6px; background: #fff; cursor: pointer; transition: background .2s, border-color .2s; }
 .st-consent input:checked { background: var(--b); border-color: var(--b); }
-.st-consent input:checked::after { content: "✓"; display: grid; place-items: center; color: #fff; font-size: 13px; height: 100%; }
-.st-consent span { font-size: 14px; color: var(--mut); line-height: 1.5; }
-.st-legal { font-size: 13px; color: var(--fade); line-height: 1.5; margin: 0 0 2px; }
+.st-consent input:checked::after { content: "✓"; display: grid; place-items: center; color: #fff; font-size: 15px; height: 100%; }
+.st-consent span { font-size: 16px; color: var(--mut); line-height: 1.5; }
+.st-legal { font-size: 15px; color: var(--fade); line-height: 1.5; margin: 0 0 2px; }
 .st-legal a { color: var(--mut); text-decoration: underline; }
 .st-legal a:hover { color: var(--ink); }
 .st-nav { display: flex; gap: 10px; margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
 .st-btn {
-  height: 50px; padding: 0 26px; border-radius: 12px; border: 1px solid transparent;
-  background: var(--ink); color: #fff; font: 600 15.5px inherit; font-family: inherit; letter-spacing: -.01em;
+  height: 50px; padding: 0 26px; border-radius: 99px; border: 1px solid transparent;
+  background: var(--ink); color: #fff; font-weight: 600; font-size: 15.5px; font-family: inherit; letter-spacing: -.01em;
   cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px -12px rgba(11,11,20,.7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px -12px rgba(0,0,0,.7);
   transition: transform .45s var(--spring), background .3s, opacity .2s;
 }
-.st-btn:hover:not(:disabled) { transform: translateY(-2px); background: var(--b); }
+.st-btn:hover:not(:disabled) { transform: translateY(-2px); background: #2A2A2A; }
 .st-btn:active:not(:disabled) { transform: scale(.97); transition-duration: .1s; }
 .st-btn:disabled { opacity: .3; cursor: default; box-shadow: none; }
 .st-btn.ghost { background: #fff; color: var(--ink); border-color: var(--line); box-shadow: none; }
@@ -651,51 +663,46 @@ const CSS = `
 
 /* preview stage */
 .st-preview {
-  position: relative; padding: clamp(28px, 5vw, 72px) clamp(18px, 4vw, 56px);
-  background: radial-gradient(circle at 1px 1px, rgba(11,11,20,.12) 1px, transparent 1.5px) 0 0/20px 20px, var(--wash);
-  border-left: 1px solid var(--line);
+  /* The whole half is the colour they picked, so choosing one is felt. */
+  position: relative; overflow: clip; border-left: 1px solid var(--line); padding: clamp(28px, 4vw, 64px) clamp(20px, 4vw, 48px);
+  background: var(--c); color: var(--on); transition: background .5s var(--ease), color .3s;
 }
+.st-pv-man { position: absolute; height: 900px; width: auto; top: 200px; right: -90px; color: var(--deep); transition: color .5s var(--ease); }
 .st-pv-wrap { position: sticky; top: 100px; max-width: 440px; }
-.st-pv-label { display: flex; align-items: center; gap: 8px; font: 500 11px "Geist Mono", ui-monospace, monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--mut); margin-bottom: 14px; }
-.st-pv-label i { width: 7px; height: 7px; border-radius: 50%; background: #1DB45A; animation: stPulse 2s infinite; }
-.st-pv {
-  background: #fff; border-radius: 22px; overflow: hidden;
-  box-shadow: 0 0 0 1px rgba(11,11,20,.07), 0 40px 70px -30px rgba(11,11,20,.4), 0 14px 28px -14px rgba(11,11,20,.18);
-}
-.st-pv-top { display: flex; align-items: center; gap: 12px; padding: 16px 18px; background: var(--c); color: #fff; transition: background .4s var(--ease); }
+.st-pv-label { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 500; margin-bottom: 16px; }
+.st-pv-label i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: stPulse 2s infinite; }
+.st-pv { background: #fff; color: var(--ink); border-radius: 26px; overflow: hidden; box-shadow: 0 30px 60px -28px rgba(0,0,0,.5); }
+.st-pv-top { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .st-field { margin-bottom: 26px; }
-.st-flabel { display: block; font-size: 14px; font-weight: 600; margin-bottom: 10px; letter-spacing: -.005em; }
+.st-flabel { display: block; font-size: 16px; font-weight: 600; margin-bottom: 10px; letter-spacing: -.005em; }
 .st-pv-top .af-simple { box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
-.st-pv-mark { width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.2); display: grid; place-items: center; font-size: 18px; font-weight: 760; flex: none; }
-.st-pv-name { font-weight: 700; font-size: 16px; letter-spacing: -.02em; }
-.st-pv-sub { font-size: 12px; opacity: .85; display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-.st-pv-sub i { width: 7px; height: 7px; border-radius: 50%; background: #6FF0A8; display: inline-block; }
+.st-pv-mark { width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.2); display: grid; place-items: center; font-size: 18px; font-weight: 650; flex: none; }
+.st-pv-name { font-weight: 600; font-size: 19px; letter-spacing: -.02em; }
+.st-pv-sub { font-size: 15px; color: var(--mut); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.st-pv-sub i { width: 7px; height: 7px; border-radius: 50%; background: #1DB45A; display: inline-block; }
 .st-pv-log { padding: 18px; display: flex; flex-direction: column; gap: 8px; min-height: 260px; }
 .st-pv-pair { display: flex; flex-direction: column; gap: 8px; }
-.st-pv-b { max-width: 86%; padding: 10px 14px; font-size: 14.5px; line-height: 1.42; border-radius: 18px; animation: stPop .55s var(--spring) both; }
+.st-pv-b { max-width: 86%; padding: 10px 14px; font-size: 16.5px; line-height: 1.42; border-radius: 18px; animation: stPop .55s var(--spring) both; }
 .st-pv-b.a { align-self: flex-start; background: var(--wash); border-bottom-left-radius: 5px; }
-.st-pv-b.c { align-self: flex-end; background: var(--c); color: #fff; border-bottom-right-radius: 5px; margin-top: 6px; transform-origin: bottom right; transition: background .4s var(--ease); }
+.st-pv-b.c { align-self: flex-end; background: var(--c); color: var(--on); border-bottom-right-radius: 5px; margin-top: 6px; transform-origin: bottom right; transition: background .4s var(--ease); }
 .st-pv-pair .st-pv-b.a { animation-delay: .35s; }
-.st-pv-note { font-size: 13.5px; color: var(--mut); margin-top: 18px; line-height: 1.55; }
+.st-pv-note { font-size: 17px; margin: 20px 0 0; line-height: 1.45; }
 
 /* done */
-.st-done { max-width: 600px; margin: 0 auto; padding: clamp(56px, 10vw, 110px) 24px; animation: stIn .7s var(--ease) both; }
-.st-tick {
-  width: 64px; height: 64px; border-radius: 20px; background: var(--c); color: #fff;
-  display: grid; place-items: center; font-size: 28px; margin-bottom: 28px; animation: stPop .7s var(--spring) both;
-  box-shadow: 0 18px 40px -14px color-mix(in oklab, var(--c) 70%, transparent);
-}
-.st-done h1 { font-weight: 640; font-size: clamp(52px, 8vw, 92px); line-height: .9; letter-spacing: -.06em; margin: 0 0 0 -.04em; }
+.st-done { position: relative; z-index: 1; max-width: 640px; margin: 0 auto; padding: clamp(56px, 10vh, 110px) 20px 40px; color: var(--on); animation: stIn .7s var(--ease) both; }
+.st-donelede { font-size: 20px; line-height: 1.45; margin: 20px 0 30px; max-width: 34ch; }
+.st-donecard { background: #fff; color: var(--ink); border-radius: 28px; padding: clamp(18px, 4vw, 28px); box-shadow: 0 30px 60px -28px rgba(0,0,0,.5); }
+.st-done h1 { font-weight: 600; font-size: clamp(64px, 13vw, 128px); line-height: .86; letter-spacing: -.05em; margin: 0 0 0 -.04em; }
 .st-linkbox { display: flex; gap: 8px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 6px 6px 16px; margin: 0 0 14px; }
 .st-linkbox code { flex: 1; font: 13px "Geist Mono", ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); }
-.st-linkbox button { height: 38px; background: var(--ink); color: #fff; border: 0; border-radius: 10px; padding: 0 16px; font: 600 14px inherit; font-family: inherit; cursor: pointer; transition: background .2s; }
-.st-linkbox button:hover { background: var(--b); }
+.st-linkbox button { height: 38px; background: var(--ink); color: #fff; border: 0; border-radius: 99px; padding: 0 16px; font-weight: 600; font-size: 16px; font-family: inherit; cursor: pointer; transition: background .2s; }
+.st-linkbox button:hover { background: #2A2A2A; }
 .st-keys { background: var(--wash); border-radius: 16px; padding: 18px 18px 16px; }
 .st-keys > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.st-keys span { font: 500 11px "Geist Mono", ui-monospace, monospace; color: var(--mut); text-transform: uppercase; letter-spacing: .08em; }
+.st-keys span { font-size:15.5px;font-weight:550; color: var(--mut); }
 .st-keys code { font: 600 17px "Geist Mono", ui-monospace, monospace; background: #fff; padding: 8px 14px; border-radius: 10px; letter-spacing: .06em; box-shadow: 0 0 0 1px var(--line); }
-.st-keys p { font-size: 13.5px; color: var(--mut); margin: 12px 0 0; line-height: 1.5; }
-.st-doneacts { display: flex; gap: 10px; margin-top: 28px; flex-wrap: wrap; }
+.st-keys p { font-size: 15.5px; color: var(--mut); margin: 12px 0 0; line-height: 1.5; }
+.st-doneacts { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 
 @keyframes stIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes stPop { from { opacity: 0; transform: translateY(10px) scale(.94); } to { opacity: 1; transform: none; } }

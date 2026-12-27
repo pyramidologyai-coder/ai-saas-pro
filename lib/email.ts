@@ -9,6 +9,7 @@
  * carries on; nothing pretends to have been delivered.
  */
 
+import { isPale } from "@/lib/colour";
 import { supabaseAdmin } from "@/lib/supabase";
 
 const FROM = process.env.EMAIL_FROM ?? "Automology <onboarding@resend.dev>";
@@ -66,15 +67,15 @@ export async function sendEmail(a: SendArgs): Promise<boolean> {
 /* ── templates ─────────────────────────────────────────────────────────── */
 
 const shell = (color: string, body: string) => `
-<div style="background:#F4F2ED;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
-  <div style="max-width:520px;margin:0 auto;background:#FBFAF7;border-radius:14px;overflow:hidden;border:1px solid #E7E3DC">
-    <div style="height:3px;background:${color}"></div>
-    <div style="padding:32px 28px;color:#12100E;line-height:1.6;font-size:15px">${body}</div>
+<div style="background:#F5F5F5;padding:32px 16px;font-family:Outfit,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+  <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border-radius:22px;overflow:hidden">
+    <div style="height:12px;background:${color}"></div>
+    <div style="padding:32px 28px;color:#0B0B0B;line-height:1.55;font-size:16px">${body}</div>
   </div>
 </div>`;
 
 const btn = (color: string, href: string, label: string) =>
-  `<a href="${href}" style="display:inline-block;background:${color};color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:600;font-size:14px">${label}</a>`;
+  `<a href="${href}" style="display:inline-block;background:${color};color:${isPale(color) ? "#0B0B0B" : "#fff"};text-decoration:none;padding:15px 28px;border-radius:99px;font-weight:600;font-size:16px">${label}</a>`;
 
 export function welcomeEmail(o: {
   business: string; agent: string; slug: string; code: string; color: string; origin: string;
@@ -82,8 +83,8 @@ export function welcomeEmail(o: {
   return {
     subject: `${o.agent} is live at ${o.business}`,
     html: shell(o.color, `
-      <h1 style="font-size:22px;margin:0 0 14px">${o.agent} is answering.</h1>
-      <p style="margin:0 0 20px;color:#66625B">
+      <h1 style="font-size:32px;line-height:1.05;letter-spacing:-.03em;font-weight:600;margin:0 0 16px">${o.agent} is answering.</h1>
+      <p style="margin:0 0 20px;color:#575757">
         Your AI receptionist is live. Share this link with customers — put it on
         your website, your Instagram bio, or send it directly.
       </p>
@@ -91,13 +92,13 @@ export function welcomeEmail(o: {
         <a href="${o.origin}/demo/${o.slug}" style="color:${o.color};font-weight:600">
           ${o.origin}/demo/${o.slug}</a>
       </p>
-      <div style="background:#F4F2ED;border-radius:10px;padding:16px;margin:0 0 24px">
-        <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#A5A099;font-weight:600">
+      <div style="background:#F5F5F5;border-radius:16px;padding:16px;margin:0 0 24px">
+        <div style="font-size:14px;color:#575757">
           Your dashboard key</div>
         <div style="font-family:ui-monospace,Menlo,monospace;font-size:19px;font-weight:600;margin-top:6px">
           ${o.code}</div>
       </div>
-      <p style="margin:0 0 24px;color:#66625B;font-size:13px">
+      <p style="margin:0 0 24px;color:#575757;font-size:14px">
         Keep this key safe — anyone with it can change your prices. Give your
         staff their own keys from the Team page instead of sharing this one.
       </p>
@@ -109,10 +110,10 @@ export function welcomeEmail(o: {
 export function recoverKeyEmail(o: {
   keys: { kind: string; name: string; code: string }[]; origin: string; color?: string;
 }) {
-  const color = o.color ?? "#3A2EFF";
+  const color = o.color ?? "#0E6B50";
   const rows = o.keys.map(k => `
-    <div style="background:#F4F2ED;border-radius:10px;padding:14px 16px;margin:0 0 10px">
-      <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#A5A099;font-weight:600">
+    <div style="background:#F5F5F5;border-radius:16px;padding:14px 16px;margin:0 0 10px">
+      <div style="font-size:14px;color:#575757">
         ${escapeHtml(k.name)}</div>
       <div style="font-family:ui-monospace,Menlo,monospace;font-size:19px;font-weight:600;margin-top:6px">
         ${escapeHtml(k.code)}</div>
@@ -120,18 +121,18 @@ export function recoverKeyEmail(o: {
   return {
     subject: o.keys.length > 1 ? "Your Automology dashboard keys" : "Your Automology dashboard key",
     html: shell(color, `
-      <h1 style="font-size:22px;margin:0 0 14px">Here's your key.</h1>
-      <p style="margin:0 0 20px;color:#66625B">
+      <h1 style="font-size:32px;line-height:1.05;letter-spacing:-.03em;font-weight:600;margin:0 0 16px">Here's your key.</h1>
+      <p style="margin:0 0 20px;color:#575757">
         You asked to recover the key for this email. ${o.keys.length > 1
           ? "These are every login registered to it."
           : "Use it to sign in."}
       </p>
       ${rows}
-      <p style="margin:18px 0 24px;color:#66625B;font-size:13px">
+      <p style="margin:18px 0 24px;color:#575757;font-size:14px">
         Keep this private — anyone with a key can change that business's prices.
       </p>
       ${btn(color, `${o.origin}/login`, "Sign in")}
-      <p style="margin:24px 0 0;color:#A5A099;font-size:12px">
+      <p style="margin:24px 0 0;color:#767676;font-size:13px">
         If you didn't ask for this, you can ignore this email — nothing has
         changed, and your key still works as before.
       </p>
@@ -146,24 +147,24 @@ export function bookingEmail(o: {
   return {
     subject: `Your appointment at ${o.business}`,
     html: shell(o.color, `
-      <h1 style="font-size:22px;margin:0 0 14px">You're booked in.</h1>
-      <p style="margin:0 0 20px;color:#66625B">Hello ${o.name}, here are the details.</p>
+      <h1 style="font-size:32px;line-height:1.05;letter-spacing:-.03em;font-weight:600;margin:0 0 16px">You're booked in.</h1>
+      <p style="margin:0 0 20px;color:#575757">Hello ${o.name}, here are the details.</p>
       <table style="width:100%;border-collapse:collapse;margin:0 0 24px">
-        <tr><td style="padding:9px 0;color:#A5A099;font-size:13px">Service</td>
+        <tr><td style="padding:9px 0;color:#767676;font-size:14px">Service</td>
             <td style="padding:9px 0;text-align:right;font-weight:600">${o.service}</td></tr>
-        <tr><td style="padding:9px 0;color:#A5A099;font-size:13px;border-top:1px solid #E7E3DC">When</td>
-            <td style="padding:9px 0;text-align:right;font-weight:600;border-top:1px solid #E7E3DC">${o.when}</td></tr>
-        <tr><td style="padding:9px 0;color:#A5A099;font-size:13px;border-top:1px solid #E7E3DC">Where</td>
-            <td style="padding:9px 0;text-align:right;font-weight:600;border-top:1px solid #E7E3DC">${o.business}</td></tr>
+        <tr><td style="padding:9px 0;color:#767676;font-size:14px;border-top:1px solid #E8E8E8">When</td>
+            <td style="padding:9px 0;text-align:right;font-weight:600;border-top:1px solid #E8E8E8">${o.when}</td></tr>
+        <tr><td style="padding:9px 0;color:#767676;font-size:14px;border-top:1px solid #E8E8E8">Where</td>
+            <td style="padding:9px 0;text-align:right;font-weight:600;border-top:1px solid #E8E8E8">${o.business}</td></tr>
       </table>
       ${o.manageUrl ? `
       <p style="margin:0 0 18px">
         ${btn(o.color, o.manageUrl, "Change or cancel")}
       </p>
-      <p style="margin:0;color:#A5A099;font-size:12px">
+      <p style="margin:0;color:#767676;font-size:13px">
         That link is personal to this appointment — please don't forward it.
       </p>` : `
-      <p style="margin:0;color:#66625B;font-size:13px">
+      <p style="margin:0;color:#575757;font-size:14px">
         Need to change it?${o.phone ? ` Call us on ${o.phone}.` : " Reply to this email."}
       </p>`}
     `),
@@ -177,12 +178,12 @@ export function alertEmail(o: {
   return {
     subject: `${o.business} — someone needs you`,
     html: shell(o.color, `
-      <h1 style="font-size:20px;margin:0 0 14px">Your AI handed one over.</h1>
-      <p style="margin:0 0 18px;color:#66625B">
+      <h1 style="font-size:32px;line-height:1.05;letter-spacing:-.03em;font-weight:600;margin:0 0 16px">Your AI handed one over.</h1>
+      <p style="margin:0 0 18px;color:#575757">
         <b>${escapeHtml(o.customer)}</b> — ${escapeHtml(o.reason.replace(/_/g, " "))}
       </p>
-      <div style="background:#F4F2ED;border-radius:10px;padding:16px;margin:0 0 24px;
-                  font-size:14px;color:#12100E">${escapeHtml(o.message)}</div>
+      <div style="background:#F5F5F5;border-radius:16px;padding:16px;margin:0 0 24px;
+                  font-size:14px;color:#0B0B0B">${escapeHtml(o.message)}</div>
       ${btn(o.color, `${o.origin}/dashboard/${o.slug}/chats`, "Open the conversation")}
     `),
   };

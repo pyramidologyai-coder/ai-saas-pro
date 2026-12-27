@@ -22,7 +22,7 @@ import type { Cover, Figure, Trade } from "@/lib/looks";
 
 export type GuidePose = "idle" | "wave" | "walk" | "crouch" | "cheer" | "hop" | "bounce" | "point" | "look" | "think";
 
-export function Guide({ pose = "idle", seated, color = "#3A2EFF", height = 44, figure = "man", cover, trade, accent, className, style }: {
+export function Guide({ pose = "idle", seated, color = "#0B0B0B", height = 44, figure = "man", cover, trade, accent, className, style }: {
   pose?: GuidePose;
   /** Sitting on an edge, legs over the front. Poses then only move the upper body. */
   seated?: boolean; color?: string; height?: number;
@@ -72,7 +72,7 @@ export function Guide({ pose = "idle", seated, color = "#3A2EFF", height = 44, f
               brand colour as well as a light one. */}
           {cover === "shemagh" && <g fill="none" strokeLinecap="round">
             <g stroke="#fff" strokeWidth="6"><path d={IQAL[0]} /><path d={IQAL[1]} /></g>
-            <g stroke="#0B0B14" strokeWidth="3.4"><path d={IQAL[0]} /><path d={IQAL[1]} /></g></g>}
+            <g stroke="#0B0B0B" strokeWidth="3.4"><path d={IQAL[0]} /><path d={IQAL[1]} /></g></g>}
           {trade === "kitchen" && !covered && <g fill="currentColor"><rect x="46" y="3" width="28" height="7" rx="2" />
             <circle cx="49" cy="-2" r="7.5" /><circle cx="60" cy="-6" r="9" /><circle cx="71" cy="-2" r="7.5" /></g>}
           {trade === "support" && <g>
@@ -494,8 +494,8 @@ export const GUIDE_CSS = `
 .gd-spot.front { z-index: 2; }
 .gd-say {
   position: absolute; left: calc(100% + 6px); top: -4px; white-space: nowrap;
-  background: #fff; color: #0B0B14; font-weight: 600; font-size: 12px; line-height: 1; letter-spacing: -.01em;
-  padding: 7px 10px; border-radius: 10px 10px 10px 3px; box-shadow: 0 0 0 1px #E6E6EE, 0 8px 18px -10px rgba(11,11,20,.35);
+  background: #fff; color: #0B0B0B; font-weight: 600; font-size: 12px; line-height: 1; letter-spacing: -.01em;
+  padding: 7px 10px; border-radius: 10px 10px 10px 3px; box-shadow: 0 0 0 1px #E8E8E8, 0 8px 18px -10px rgba(0,0,0,.35);
   opacity: 0; transform: translateY(4px) scale(.92); transform-origin: bottom left;
   transition: opacity .2s, transform .35s cubic-bezier(.34,1.35,.64,1);
 }

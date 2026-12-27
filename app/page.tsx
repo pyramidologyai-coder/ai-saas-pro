@@ -3,55 +3,73 @@
 /**
  * Automology's own page. Not a tenant's page — this is the product.
  *
- * Direction: the receptionist is a person, so the page is built around a face
- * and a conversation. Nadia fills the stage and changes expression with a live
- * exchange: listening while the customer writes, thinking while she replies,
- * pleased when the booking lands. Geist, heavy and tight, black on white with
- * the second half of each sentence in grey, one Ultramarine accent, thin rules
- * dividing the sections. Pictures run right up to the rules.
+ * Direction: Automology itself is black and white, because every business that
+ * uses it brings its own colour. So the colour on this page belongs to the
+ * four businesses it shows: a clinic, a salon, a gym and a restaurant. The top
+ * of the page plays a short conversation with each in turn, and the whole
+ * stage takes that business's colour.
+ *
+ * Behind the chat stands the Simple man, cut large and one shade off the
+ * colour he stands on (see BrushMan). He is never animated there.
  */
 
 import { useState, useEffect, useRef } from "react";
 import { photoToDataUrl, type Figure, type Trade } from "@/lib/looks";
 import { Guide, PerchButton, StepWalker, GUIDE_CSS, type GuidePose } from "@/components/Guide";
+import { BrushMan } from "@/components/BrushMan";
 import { LiveFace, LIVE_FACE_CSS } from "@/components/LiveFace";
 import { supabaseBrowser } from "@/lib/supabase";
 
 type Line = { role: "c" | "a" | "bk"; text: string };
-
-const SCRIPT: Line[] = [
-  { role: "c", text: "hi, how much for a full health screening?" },
-  { role: "a", text: "The full screening is RM 380, about an hour. You'll need to fast for 10 hours beforehand. Shall I find you a slot?" },
-  { role: "c", text: "tuesday afternoon if you have it" },
-  { role: "a", text: "Tuesday 3pm is free. Can I take your name?" },
-  { role: "c", text: "Ahmad" },
-  { role: "bk", text: "" },
-];
-
 type Mood = "listen" | "think" | "pleased";
 const FACE = { listen: "listening", think: "thinking", pleased: "booked" } as const;
 
-// figure and trade are how each one appears in the Simple look: dressed for
-// the business, the same as a customer's own receptionist would be.
-const CAST: { k: string; name: string; role: string; mkt: string; tint: string;
-  figure: Figure; trade: Trade; say: string; desc: string; chips: string[] }[] = [
-  { k: "nadia", name: "Nadia", role: "Receptionist", mkt: "Clinic", tint: "#0F5FA8", figure: "woman", trade: "clinic",
+/**
+ * The four businesses the page is shown through. field is the business's
+ * colour, deep is the same colour a shade darker (the big figure is cut from
+ * it) and on is what sits on them; the pairs all read at 4.5:1 or better.
+ * figure and trade dress the Simple look for the business, the same as a
+ * customer's own receptionist would be.
+ */
+const CAST: { k: string; name: string; role: string; mkt: string; place: string; field: string; deep: string; on: string;
+  figure: Figure; trade: Trade; say: string; desc: string; chips: string[];
+  talk: string[]; slip: [string, string][]; done: string }[] = [
+  { k: "nadia", name: "Nadia", role: "Receptionist", mkt: "Clinic", place: "Damai Family Clinic",
+    field: "#0E6B50", deep: "#0A5740", on: "#FFFFFF", figure: "woman", trade: "clinic",
     say: "Your screening is Tuesday at 3pm. Please fast for 10 hours before.",
     desc: "Calm and exact. Quotes the price list, never gives medical advice, and sends chest pain straight to emergency services.",
-    chips: ["Screenings", "Dental", "Physio"] },
-  { k: "layla", name: "Layla", role: "Stylist", mkt: "Salon", tint: "#BE185D", figure: "woman", trade: "salon",
+    chips: ["Screenings", "Dental", "Physio"],
+    talk: ["hi, how much for a full health screening?",
+      "The full screening is RM 380, about an hour. You'll need to fast for 10 hours beforehand. Shall I find you a slot?",
+      "tuesday afternoon if you have it", "Tuesday 3pm is free. Can I take your name?", "Ahmad"],
+    slip: [["Full health screening", "RM 380"], ["Tuesday", "3:00 pm"], ["Name", "Ahmad"]], done: "Booked. See you then, Ahmad." },
+  { k: "layla", name: "Layla", role: "Stylist", mkt: "Salon", place: "Hair salon",
+    field: "#F5A8C7", deep: "#EE8DB4", on: "#4A0A26", figure: "woman", trade: "salon",
     say: "Saturday at 11 is free with me. Add a treatment with the cut?",
     desc: "Warm and confident. Suggests a treatment with the cut, and knows which stylist has Saturday free.",
-    chips: ["Hair", "Nails", "Brows"] },
-  { k: "marcus", name: "Marcus", role: "Coach", mkt: "Gym", tint: "#C2410C", figure: "man", trade: "fitness",
+    chips: ["Hair", "Nails", "Brows"],
+    talk: ["anything free on saturday?", "Saturday at 11 is free with me. Just a cut, or a treatment with it?",
+      "both please", "Lovely. That's RM 160, about an hour and a half. What name shall I put down?", "Mei Ling"],
+    slip: [["Cut and treatment", "RM 160"], ["Saturday", "11:00 am"], ["Name", "Mei Ling"]], done: "Booked. See you Saturday, Mei Ling." },
+  { k: "marcus", name: "Marcus", role: "Coach", mkt: "Gym", place: "Gym",
+    field: "#FFC629", deep: "#F3AE00", on: "#1F1600", figure: "man", trade: "fitness",
     say: "Trial class is free. Tomorrow 7am or 6pm?",
     desc: "Upbeat and direct. Books trial sessions, explains memberships, and follows up with members who stopped coming.",
-    chips: ["Trials", "Memberships", "PT"] },
-  { k: "luca", name: "Luca", role: "Host", mkt: "Restaurant", tint: "#0E7C66", figure: "man", trade: "kitchen",
+    chips: ["Trials", "Memberships", "PT"],
+    talk: ["can i try a class before i join?", "Of course, the first one is free. Tomorrow at 7am or 6pm?",
+      "6pm", "6pm it is. What's your name?", "Daniel"],
+    slip: [["Trial class", "Free"], ["Tomorrow", "6:00 pm"], ["Name", "Daniel"]], done: "You're in. See you at 6, Daniel." },
+  { k: "luca", name: "Luca", role: "Host", mkt: "Restaurant", place: "Restaurant",
+    field: "#CF3519", deep: "#B32A11", on: "#FFFFFF", figure: "man", trade: "kitchen",
     say: "A table for four at 8 tonight? Inside or on the terrace?",
     desc: "Welcoming and quick. Takes table bookings, answers menu questions, and always finds you a table.",
-    chips: ["Tables", "Menus", "Events"] },
+    chips: ["Tables", "Menus", "Events"],
+    talk: ["table for 4 tonight?", "There's one at 8. Inside, or out on the terrace?",
+      "terrace pls", "Good choice. What name is it under?", "Sofia"],
+    slip: [["Table for 4", "Terrace"], ["Tonight", "8:00 pm"], ["Name", "Sofia"]], done: "Your table is held, Sofia." },
 ];
+const paint = (c: { field: string; deep: string; on: string }) =>
+  ({ "--field": c.field, "--deep": c.deep, "--on": c.on }) as React.CSSProperties;
 
 const LANGS: [string, string, string, "ltr" | "rtl"][] = [
   ["English", "How much for a full screening?", "It's RM 380 and takes about an hour.", "ltr"],
@@ -122,72 +140,96 @@ function Mark() {
   );
 }
 
-/** The hero: Nadia's face beside the conversation she is having. */
+/**
+ * The stage and the list that drives it. Each business gets its conversation,
+ * then the next one takes over, until the visitor picks one: from then on it
+ * stays with their choice.
+ */
 function HeroDemo({ reduce }: { reduce: boolean }) {
+  const [who, setWho] = useState(0);
+  const [held, setHeld] = useState(false);
   const [shown, setShown] = useState(2);
   const [typing, setTyping] = useState(false);
   const [mood, setMood] = useState<Mood>("listen");
   const logRef = useRef<HTMLDivElement>(null);
+  const c = CAST[who];
+  const script: Line[] = [
+    ...c.talk.map((text, i): Line => ({ role: i % 2 ? "a" : "c", text })), { role: "bk", text: "" },
+  ];
 
   useEffect(() => {
-    if (reduce) { setShown(SCRIPT.length); setMood("pleased"); return; }
-    if (shown >= SCRIPT.length) {
+    if (reduce) { setShown(script.length); setMood("pleased"); return; }
+    if (shown >= script.length) {
       setMood("pleased");
-      const r = setTimeout(() => { setShown(0); setMood("listen"); }, 5200);
-      return () => clearTimeout(r);
-    }
-    const next = SCRIPT[shown];
-    if (next.role === "c") {
-      setMood("listen");
-      const t = setTimeout(() => setShown(s => s + 1), shown === 0 ? 900 : 1100);
+      const t = setTimeout(() => {
+        if (!held) setWho(w => (w + 1) % CAST.length);
+        setShown(1); setMood("listen");
+      }, 4600);
       return () => clearTimeout(t);
     }
-    setMood("think");
-    setTyping(true);
-    const t = setTimeout(() => { setTyping(false); setShown(s => s + 1); }, next.role === "bk" ? 1500 : 1300);
+    if (script[shown].role === "c") {
+      setMood("listen");
+      const t = setTimeout(() => setShown(n => n + 1), 1100);
+      return () => clearTimeout(t);
+    }
+    setMood("think"); setTyping(true);
+    const t = setTimeout(() => { setTyping(false); setShown(n => n + 1); }, 1400);
     return () => clearTimeout(t);
-  }, [shown, reduce]);
+  // The script is rebuilt on every render from who, which is listed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, reduce, who, held]);
 
   useEffect(() => {
     const el = logRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [shown, typing]);
 
-  const visible = SCRIPT.slice(0, shown);
+  function pick(i: number) {
+    setHeld(true); setWho(i); setTyping(false); setMood("listen");
+    setShown(reduce ? CAST[i].talk.length + 1 : 1);
+  }
+
   return (
-    <div className="stage">
-      <div className="toast" aria-hidden>
-        <i>✓</i>
-        <div><b>New booking</b><span>Tue 3:00pm · Ahmad</span></div>
-      </div>
-      <div className="stage-in">
+    <>
+      <div className="stage" style={paint(c)}>
+        <BrushMan className="stamp" />
         <div className="face" aria-hidden>
-          <LiveFace look={{ style: "portrait", src: "nadia" }} mood={FACE[mood]} name="Nadia" />
+          {CAST.map((x, i) => (
+            <span key={x.k} className={`face-l ${i === who ? "on" : ""}`}>
+              {i === who
+                ? <LiveFace look={{ style: "portrait", src: x.k }} mood={FACE[mood]} name={x.name} />
+                : <img src={`/agents/${x.k}-portrait.jpg`} alt="" />}
+            </span>
+          ))}
           <span className="face-tag"><i className="live" />{mood === "think" ? "Typing…" : mood === "pleased" ? "Booked" : "Listening"}</span>
         </div>
-        <div className="win" aria-label="Example conversation with Nadia">
+        <div className="win" aria-label={`Example conversation with ${c.name}`}>
           <div className="win-top">
-            <span className="av" />
-            <div className="who"><b>Nadia</b><small><i className="live" />Receptionist · Damai Family Clinic</small></div>
-            <div className="lang" aria-hidden><span className="on">EN</span><span>BM</span><span>中</span><span>ع</span></div>
+            <img className="av" src={`/agents/${c.k}-portrait.jpg`} alt="" />
+            <div className="who"><b>{c.name}</b><small>{c.role} · {c.place}</small></div>
           </div>
-          <div className="msgs" ref={logRef}>
-            {visible.map((m, i) => m.role === "bk" ? (
+          <div className="msgs" ref={logRef} key={who}>
+            {script.slice(0, shown).map((m, i) => m.role === "bk" ? (
               <div key={i} className="m bk">
-                <div className="r"><span>Full health screening</span><b>RM 380</b></div>
-                <div className="r"><span>Tuesday</span><b>3:00 pm</b></div>
-                <div className="r"><span>Name</span><b>Ahmad</b></div>
-                <div className="ok"><i>✓</i>Booked. See you then, Ahmad.</div>
+                {c.slip.map(([k, v]) => <div key={k} className="r"><span>{k}</span><b>{v}</b></div>)}
+                <div className="ok"><i>✓</i>{c.done}</div>
               </div>
             ) : (
               <div key={i} className={`m ${m.role}`}>{m.text}</div>
             ))}
             {typing && <div className="typing"><i /><i /><i /></div>}
           </div>
-          <div className="compose"><div>Message Nadia…</div><b aria-hidden>↑</b></div>
+          <div className="compose" aria-hidden><div>Message {c.name}…</div><b><svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg></b></div>
         </div>
       </div>
-    </div>
+      <div className="pick" role="group" aria-label="See it for another business">
+        {CAST.map((x, i) => (
+          <button key={x.k} type="button" aria-pressed={i === who} onClick={() => pick(i)} style={paint(x)}>
+            <i aria-hidden /><b>{x.mkt}</b><span>{x.name}</span>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -202,14 +244,14 @@ function ThreeLooks() {
   return (
     <div className="looks">
       <div className="look-card">
-        <div className="look-pic"><img src="/agents/nadia-portrait.jpg" alt="Nadia, a realistic portrait" loading="lazy" /></div>
+        <div className="look-pic"><img src="/agents/layla-portrait.jpg" alt="Layla, a realistic portrait" loading="lazy" /></div>
         <h3>Realistic</h3>
         <p>A professional portrait from our cast. Calm, friendly, never uncanny.</p>
       </div>
       <div className="look-card">
-        <div className="look-pic simple" style={{ "--tint": "#0F5FA8" } as React.CSSProperties}>
-          <span role="img" aria-label="Nadia as a simple drawn figure, with a stethoscope">
-            <Guide pose="wave" color="#fff" figure="woman" trade="clinic" height={150} />
+        <div className="look-pic simple" style={paint(CAST[1])}>
+          <span role="img" aria-label="Layla as a simple drawn figure, with scissors">
+            <Guide pose="wave" color={CAST[1].on} accent="#fff" figure="woman" trade="salon" height={150} />
           </span>
         </div>
         <h3>Simple</h3>
@@ -239,6 +281,23 @@ function ThreeLooks() {
   );
 }
 
+const STEPS = [
+  { h: "Tell us about your business", p: "Name, services, prices, opening hours. Two minutes, one form.",
+    pic: <div className="sp-form">
+      <div><span>Business name</span><b>Damai Family Clinic</b></div>
+      <div><span>Full health screening</span><b>RM 380</b></div>
+      <div><span>Monday to Friday</span><b>9am to 6pm</b></div>
+    </div> },
+  { h: "We build your receptionist", p: "Your brand colour, your receptionist's name and face, your rules. Nothing says Automology.",
+    pic: <div className="sp-build">
+      <img src="/agents/nadia-portrait.jpg" alt="" loading="lazy" />
+      <div>{CAST.map((c, i) => <i key={c.k} className={i ? "" : "on"} style={{ background: c.field }} />)}</div>
+    </div> },
+  { h: "Share your link", p: "Put it on your website, your Instagram bio, your WhatsApp. It starts answering.",
+    pic: <div className="sp-share">{["Your website", "Instagram bio", "WhatsApp"].map(x =>
+      <div key={x}><b>{x}</b><i>✓</i></div>)}</div> },
+];
+
 /** Four small loops that show the product doing its job. */
 function FeatureDemos({ reduce }: { reduce: boolean }) {
   const [price, setPrice] = useState(0);
@@ -264,7 +323,7 @@ function FeatureDemos({ reduce }: { reduce: boolean }) {
   return (
     <div className="feats">
       <div className="feat">
-        <div className="demo"><div className="price">
+        <div className="demo" style={paint(CAST[0])}><BrushMan className="stamp" /><div className="price">
           <div className="card"><span>Full health screening</span><b className={`pv ${price ? "flip" : ""}`}>{p}</b></div>
           <div className="m a">The full screening is <b className={price ? "hi" : ""}>{p}</b>, about an hour. Shall I find you a slot?</div>
         </div></div>
@@ -272,7 +331,7 @@ function FeatureDemos({ reduce }: { reduce: boolean }) {
         <p>It reads from your price list. Change a price in your dashboard and it quotes the new one on the next message.</p>
       </div>
       <div className="feat">
-        <div className="demo"><div className="diary card">
+        <div className="demo" style={paint(CAST[2])}><BrushMan className="stamp" /><div className="diary card">
           <span />
           {days.map(d => <span key={d} className="h">{d}</span>)}
           {times.map((t, r) => [
@@ -288,7 +347,7 @@ function FeatureDemos({ reduce }: { reduce: boolean }) {
         <p>It checks your opening hours, refuses double bookings, and writes the appointment down. You confirm or cancel with one tap.</p>
       </div>
       <div className="feat">
-        <div className="demo"><div className="hand">
+        <div className="demo" style={paint(CAST[3])}><BrushMan className="stamp" /><div className="hand">
           <div className="m c">I was charged twice, I want a refund</div>
           <div className="m a">I&apos;m sorry about that. I&apos;ve passed this to the clinic manager, who will message you today.</div>
           <div className={`chip ${handed ? "" : "off"}`}><i />Handed to you · refund request</div>
@@ -297,7 +356,7 @@ function FeatureDemos({ reduce }: { reduce: boolean }) {
         <p>Complaints, refunds, anything it isn&apos;t allowed to decide. It passes them to you instead of guessing.</p>
       </div>
       <div className="feat">
-        <div className="demo"><div className="langs">
+        <div className="demo" style={paint(CAST[1])}><BrushMan className="stamp" /><div className="langs">
           <div className="row">{LANGS.map(([n], i) => <span key={n} className={i === lang ? "on" : ""}>{n}</span>)}</div>
           <div key={`q${lang}`} className="m c fade-in" dir={dir}>{q}</div>
           <div key={`a${lang}`} className="m a fade-in" dir={dir}>{a}</div>
@@ -341,10 +400,6 @@ export default function Landing() {
 
   return (
     <div className="al">
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-      <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
-
       <div className="wrap">
         <nav className="top">
           <a className="logo" href="/"><Mark />Automology</a>
@@ -402,11 +457,11 @@ export default function Landing() {
           <div className={`cast ${look}`}>
             {CAST.map(c => (
               <article key={c.k} className="who-card" tabIndex={0}>
-                <div className="frame" style={{ "--tint": c.tint } as React.CSSProperties}>
+                <div className="frame" style={paint(c)}>
                   <span className="tag">{c.mkt}</span>
                   <div className="say">{c.say}</div>
                   <img className="photo" src={`/agents/${c.k}-portrait.jpg`} alt={`${c.name}, ${c.role.toLowerCase()}`} loading="lazy" />
-                  <CastFigure tint={c.tint} i={CAST.indexOf(c)} on={look === "line"} figure={c.figure} trade={c.trade} />
+                  <CastFigure tint={c.on} i={CAST.indexOf(c)} on={look === "line"} figure={c.figure} trade={c.trade} />
                   <div className="ownph" aria-hidden>
                     <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" /></svg>
                     <b>Your front-desk person</b>
@@ -427,12 +482,11 @@ export default function Landing() {
             <h2>Three steps. <span>About two minutes.</span></h2>
           </div>
           <div className="steps">
-            {[
-              ["Tell us about your business", "Name, services, prices, opening hours. Two minutes, one form."],
-              ["We build your receptionist", "Your brand colour, your receptionist's name and face, your rules. Nothing says Automology."],
-              ["Share your link", "Put it on your website, your Instagram bio, your WhatsApp. It starts answering."],
-            ].map(([h, p], i) => (
-              <div key={h} className="step"><span className="n">Step {i + 1}</span><h3>{h}</h3><p>{p}</p></div>
+            {STEPS.map(({ h, p, pic }, i) => (
+              <div key={h} className="step">
+                <div className="step-pic" aria-hidden>{pic}</div>
+                <span className="n">Step {i + 1}</span><h3>{h}</h3><p>{p}</p>
+              </div>
             ))}
             <StepWalker stops={3} />
           </div>
@@ -478,12 +532,14 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* The page signs off with the name, as wide as the page. */}
-        <div className="bye" aria-hidden><span>Automology</span></div>
-
         <footer className="foot">
-          <span>Automology</span>
-          <div><a href="/demo/damai-clinic">Live demo</a><a href="/start">Get started</a><a href="/login">Sign in</a></div>
+          <div className="foot-cols">
+            <div><b>Product</b><a href="#cast">Receptionists</a><a href="#how">How it works</a><a href="#does">What it does</a><a href="#pricing">Pricing</a></div>
+            <div><b>Try it</b><a href="/demo/damai-clinic">Live demo</a><a href="/start">Start free</a><a href="/login">Log in</a></div>
+            <div><b>Legal</b><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+          </div>
+          {/* The page signs off with the name, as wide as the page. */}
+          <div className="bye" aria-hidden><span>Automology</span></div>
         </footer>
       </div>
 
@@ -501,10 +557,9 @@ html, body { margin: 0; }
 html { scroll-behavior: smooth; }
 
 .al {
-  --ink: #0B0B14; --ink-2: #55556A; --ink-3: #85859B; --line: #E6E6EE;
-  --ground: #FFFFFF; --wash: #F5F5F9; --b: #3A2EFF; --tint: #ECEBFF; --spark: #FFB547;
-  --f: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --ink: #0B0B0B; --ink-2: #575757; --ink-3: #8A8A8A; --line: #E8E8E8;
+  --ground: #FFFFFF; --wash: #F5F5F5; --b: #0B0B0B; --tint: #EFEFEF; --spark: #FFB547;
+  --f: "Outfit", "Alexandria", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ease: cubic-bezier(.22,1,.36,1);
   --spring: cubic-bezier(.34,1.35,.64,1);
   background: var(--ground); color: var(--ink); font-family: var(--f);
@@ -513,7 +568,7 @@ html { scroll-behavior: smooth; }
 }
 .al a { color: inherit; text-decoration: none; }
 .wrap { max-width: 1400px; margin-inline: auto; border-inline: 1px solid var(--line); }
-.lbl { font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: var(--b); }
+.lbl { font-size: 17px; font-weight: 500; color: var(--ink-2); }
 
 /* nav */
 .top {
@@ -522,7 +577,7 @@ html { scroll-behavior: smooth; }
   backdrop-filter: blur(18px) saturate(170%); -webkit-backdrop-filter: blur(18px) saturate(170%);
   border-bottom: 1px solid var(--line);
 }
-.logo { display: flex; align-items: center; gap: 10px; font-weight: 760; font-size: 19px; letter-spacing: -.04em; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 21px; letter-spacing: -.03em; }
 .mark { width: 26px; height: 26px; border-radius: 8px; background: var(--ink); display: grid; place-items: center; }
 .mark svg { width: 16px; height: 16px; }
 .links { display: flex; gap: 28px; font-size: 14.5px; color: var(--ink-2); font-weight: 500; }
@@ -530,32 +585,32 @@ html { scroll-behavior: smooth; }
 .nav-cta { display: flex; gap: 8px; align-items: center; }
 
 /* buttons */
-.btn { height: 54px; padding: 0 22px; border-radius: 15px; font: 600 16px var(--f); letter-spacing: -.015em;
+.btn { height: 54px; padding: 0 22px; border-radius: 99px; font: 600 16px var(--f); letter-spacing: -.015em;
   border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   white-space: nowrap; transition: transform .45s var(--spring), box-shadow .3s, background .3s; }
 .btn:hover { transform: translateY(-2px); }
 .btn:active { transform: scale(.97); transition-duration: .1s; }
 .btn:focus-visible, .seg button:focus-visible, .who-card:focus-visible { outline: 2px solid var(--b); outline-offset: 2px; }
-.btn.pri { background: var(--ink); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px -10px rgba(11,11,20,.7); }
-.btn.pri:hover { background: var(--b); }
+.btn.pri { background: var(--ink); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px -10px rgba(0,0,0,.7); }
+.btn.pri:hover { background: #2A2A2A; }
 .btn.sec { background: var(--ground); border-color: var(--line); color: var(--ink); }
 .btn.ghost { background: transparent; color: var(--ink); }
-.btn.sm { height: 42px; padding: 0 16px; font-size: 15px; border-radius: 12px; }
+.btn.sm { height: 42px; padding: 0 16px; font-size: 15px; border-radius: 99px; }
 .g { width: 20px; height: 20px; border-radius: 50%; background: #fff; display: grid; place-items: center; flex: none; }
 .g svg { width: 13px; height: 13px; }
 
 /* hero */
-.hero { display: grid; grid-template-columns: minmax(0, .62fr) minmax(0, 1fr); }
+.hero { display: grid; grid-template-columns: minmax(0, .58fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; }
 /* The sentence is the page: it runs the full width, and everything else sits
    under it. */
 .hero-head { grid-column: 1 / -1; padding: clamp(26px, 2.6vw, 38px) 32px clamp(30px, 3vw, 42px); display: grid; gap: clamp(18px, 1.8vw, 26px); border-bottom: 1px solid var(--line); }
-.hero-copy { padding: 40px 32px; display: flex; flex-direction: column; gap: 24px; border-right: 1px solid var(--line); }
+.hero-copy { padding: 36px 32px 28px; display: flex; flex-direction: column; gap: 22px; }
 .eyebrow {
   justify-self: start; display: inline-flex; align-items: center; gap: 10px; padding: 5px 14px 5px 5px;
   border: 1px solid var(--line); border-radius: 99px; font-size: 13.5px; font-weight: 500; color: var(--ink-2);
 }
-.eyebrow b { background: var(--b); color: #fff; font-size: 11.5px; font-weight: 650; padding: 3px 9px; border-radius: 99px; }
-.hero h1 { margin: 0 0 0 -.045em; font-size: min(8.7vw, 126px); line-height: .9; letter-spacing: -.062em; font-weight: 640; color: var(--ink-3); }
+.eyebrow b { background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; padding: 4px 11px; border-radius: 99px; }
+.hero h1 { margin: 0 0 0 -.04em; font-size: min(8.3vw, 120px); line-height: .9; letter-spacing: -.045em; font-weight: 600; color: var(--ink-3); }
 .hero h1 .ink { color: var(--ink); }
 .hero h1 .w { display: inline; animation: rise .9s var(--ease) both; }
 .hero-copy > p { margin: 0; font-size: 20px; line-height: 1.45; letter-spacing: -.01em; color: var(--ink-2); max-width: 36ch; }
@@ -564,78 +619,87 @@ html { scroll-behavior: smooth; }
 .facts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
 .facts div { padding: 30px 32px 34px; display: grid; gap: 8px; }
 .facts div + div { border-left: 1px solid var(--line); }
-.facts b { font-size: clamp(48px, 7vw, 104px); font-weight: 600; letter-spacing: -.065em; line-height: .9; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.facts span { font-size: 16px; color: var(--ink-2); }
+.facts b { font-size: clamp(52px, 7.4vw, 110px); font-weight: 500; letter-spacing: -.05em; line-height: .9; white-space: nowrap; }
+.facts span { font-size: 17px; color: var(--ink-2); }
 @keyframes rise { from { opacity: 0; transform: translateY(.3em); } to { opacity: 1; transform: none; } }
 
-/* stage */
+/* stage: the business's colour, its receptionist, and their conversation */
 .stage {
-  position: relative; display: grid; overflow: hidden; background: var(--b);
+  grid-column: 2; grid-row: 2 / span 2; position: relative; overflow: hidden; min-height: clamp(600px, 45vw, 660px);
+  display: grid; align-items: end; justify-items: end; padding: 28px;
+  background: var(--field); transition: background .6s var(--ease); border-left: 1px solid var(--line);
 }
-/* She fills the stage and the conversation sits on it, over her shoulder. */
-.stage-in { position: relative; min-height: clamp(600px, 44vw, 640px); display: grid; align-items: end; justify-items: end; padding: 32px; }
-.face {
-  position: absolute; inset: 0 40% 0 0; overflow: hidden; background: #ddd;
-}
+/* He stands behind the chat, so his head and raised hand show over the top. */
+.stamp { position: absolute; height: 104%; width: auto; right: 1%; top: -3%; color: var(--deep); transition: color .6s var(--ease); }
+/* In the four panels he is larger than the panel, which crops him at the hip.
+   He changes sides from one to the next, so the four do not look stamped out. */
+.demo .stamp { height: 178%; top: -10%; right: -3%; }
+.feat:nth-child(2) .stamp, .feat:nth-child(3) .stamp { right: auto; left: -3%; transform: scaleX(-1); }
+.demo > :not(.stamp) { position: relative; }
+.face { position: absolute; z-index: 0; inset: 0 50% 0 0; overflow: hidden; background: #DDD; }
+.face-l { position: absolute; inset: 0; opacity: 0; transition: opacity .5s var(--ease); }
+.face-l.on { opacity: 1; z-index: 1; }
+.face-l > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
 .face-tag {
-  position: absolute; left: 20px; bottom: 20px; display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 14px; border-radius: 99px; background: rgba(255,255,255,.88); backdrop-filter: blur(8px);
-  font: 600 14px var(--f); color: var(--ink);
+  position: absolute; z-index: 2; left: 18px; bottom: 18px; display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 15px; border-radius: 99px; background: #fff; font: 500 15px var(--f); color: var(--ink);
 }
 .win {
-  position: relative; width: min(390px, 56%); background: #fff; border-radius: 24px; overflow: hidden;
-  box-shadow: 0 0 0 1px rgba(11,11,20,.07), 0 40px 70px -30px rgba(11,11,20,.4), 0 14px 28px -14px rgba(11,11,20,.18);
+  position: relative; z-index: 1; width: min(380px, 46%); background: #fff; border-radius: 26px; overflow: hidden;
+  box-shadow: 0 30px 60px -28px rgba(0,0,0,.5);
 }
-.win-top { display: flex; align-items: center; gap: 11px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
-.av { width: 38px; height: 38px; border-radius: 12px; flex: none; background: url(/agents/nadia-square.jpg) center 30%/cover; }
-.who { display: grid; gap: 2px; min-width: 0; }
-.who b { font-size: 15px; font-weight: 680; letter-spacing: -.02em; }
-.who small { font-size: 12px; color: var(--ink-2); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.av { width: 42px; height: 42px; border-radius: 50%; flex: none; object-fit: cover; object-position: center 18%; }
+.who { display: grid; gap: 1px; min-width: 0; }
+.who b { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.who small { font-size: 14px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* the list of businesses: tap one and the stage is theirs */
+.pick { grid-column: 1; grid-row: 3; display: grid; align-content: end; }
+.pick button {
+  display: flex; align-items: center; gap: 14px; padding: 15px 32px; border: 0; border-top: 1px solid var(--line); background: none;
+  font-family: var(--f); color: var(--ink-3); cursor: pointer; text-align: start; transition: color .3s, background .3s;
+}
+.pick i { width: 14px; height: 14px; border-radius: 50%; background: var(--field); flex: none; transition: transform .5s var(--spring); }
+.pick b { font-size: 27px; font-weight: 500; letter-spacing: -.035em; line-height: 1.1; }
+.pick span { margin-left: auto; font-size: 16px; color: var(--ink-2); }
+.pick button:hover, .pick button[aria-pressed="true"] { color: var(--ink); }
+.pick button[aria-pressed="true"] i { transform: scale(1.7); }
+.pick button:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
 .live { width: 7px; height: 7px; border-radius: 50%; background: #1DB45A; flex: none; display: inline-block; animation: pulse 2s infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(29,180,90,.5); } 70%, 100% { box-shadow: 0 0 0 6px rgba(29,180,90,0); } }
-.lang { margin-left: auto; display: flex; gap: 2px; font-size: 11px; font-weight: 600; color: var(--ink-3); }
-.lang span { padding: 3px 6px; border-radius: 6px; }
-.lang span.on { background: var(--ink); color: #fff; }
-.msgs { padding: 16px; display: flex; flex-direction: column; gap: 8px; height: 340px; overflow-y: auto; scrollbar-width: none; }
+.msgs { padding: 16px; display: flex; flex-direction: column; gap: 8px; height: 272px; overflow-y: auto; scrollbar-width: none; }
 .msgs::-webkit-scrollbar { display: none; }
-.m { max-width: 84%; padding: 10px 13px; border-radius: 17px; font-size: 14.5px; line-height: 1.42; animation: pop .55s var(--spring) both; transform-origin: bottom left; }
-.m.c { align-self: flex-end; background: var(--ink); color: #fff; border-bottom-right-radius: 5px; transform-origin: bottom right; }
+.m { max-width: 86%; padding: 10px 14px; border-radius: 19px; font-size: 16px; line-height: 1.38; animation: pop .55s var(--spring) both; transform-origin: bottom left; }
+.m.c { align-self: flex-end; background: var(--field, var(--ink)); color: var(--on, #fff); border-bottom-right-radius: 5px; transform-origin: bottom right; }
 .m.a { align-self: flex-start; background: var(--wash); border-bottom-left-radius: 5px; }
 .m.bk { align-self: flex-start; background: #fff; border: 1px solid var(--line); width: 84%; display: grid; gap: 6px; padding: 12px 14px; }
-.bk .r { display: flex; justify-content: space-between; font-size: 13.5px; }
+.bk .r { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .bk .r span { color: var(--ink-2); }
-.bk .ok { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--b); }
-.bk .ok i { width: 18px; height: 18px; border-radius: 50%; background: var(--b); color: #fff; display: grid; place-items: center; font-style: normal; font-size: 10px; }
+.bk .ok { display: flex; align-items: center; gap: 9px; margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 15px; font-weight: 500; color: var(--ink); }
+.bk .ok i { width: 20px; height: 20px; border-radius: 50%; background: var(--field); color: var(--on); display: grid; place-items: center; font-style: normal; font-size: 12px; flex: none; }
 .typing { align-self: flex-start; background: var(--wash); border-radius: 17px; border-bottom-left-radius: 5px; padding: 13px 14px; display: flex; gap: 4px; }
 .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); animation: bob 1.1s infinite; }
 .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes bob { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
 @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.94); } to { opacity: 1; transform: none; } }
 .compose { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
-.compose div { flex: 1; height: 40px; border-radius: 12px; background: var(--wash); display: flex; align-items: center; padding: 0 14px; font-size: 14px; color: var(--ink-3); }
-.compose b { width: 40px; height: 40px; border-radius: 12px; background: var(--ink); display: grid; place-items: center; color: #fff; }
-.toast {
-  position: absolute; right: 18px; top: 22px; z-index: 2; background: #fff; border-radius: 14px; padding: 10px 12px;
-  display: flex; gap: 10px; align-items: center; font-size: 13px; animation: drift 1s var(--ease) 1.2s both;
-  box-shadow: 0 0 0 1px rgba(11,11,20,.07), 0 18px 30px -16px rgba(11,11,20,.35);
-}
-.toast i { width: 28px; height: 28px; border-radius: 9px; background: var(--tint); color: var(--b); display: grid; place-items: center; font-style: normal; font-weight: 700; }
-.toast b { display: block; font-weight: 650; }
-.toast span { color: var(--ink-2); font-size: 12px; }
-@keyframes drift { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+.compose div { flex: 1; height: 44px; border-radius: 99px; background: var(--wash); display: flex; align-items: center; padding: 0 16px; font-size: 15px; color: #767676; }
+.compose b { width: 44px; height: 44px; border-radius: 50%; background: var(--field); color: var(--on); display: grid; place-items: center; transition: background .6s var(--ease); }
+.compose svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* sections */
 .sec { border-top: 1px solid var(--line); }
 .sec-head { padding: clamp(64px, 8vw, 120px) 32px clamp(36px, 4vw, 60px); display: grid; gap: 20px; max-width: 1240px; }
-.sec-head h2 { margin: 0 0 0 -.04em; font-size: clamp(46px, 7.2vw, 104px); line-height: .92; letter-spacing: -.058em; font-weight: 630; text-wrap: balance; }
+.sec-head h2 { margin: 0 0 0 -.03em; font-size: clamp(48px, 7.4vw, 108px); line-height: .92; letter-spacing: -.045em; font-weight: 600; text-wrap: balance; }
 .sec-head h2 span, .feat h3 span, .who-card h3 span, .close h2 span { color: var(--ink-3); }
 .sec-head p { margin: 0; font-size: 20px; line-height: 1.45; letter-spacing: -.01em; color: var(--ink-2); max-width: 52ch; }
 
 /* cast */
 .cast-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 0 32px 28px; }
-.seg { display: inline-flex; padding: 4px; background: var(--wash); border: 1px solid var(--line); border-radius: 12px; gap: 2px; }
-.seg button { border: 0; background: transparent; font: 600 13.5px var(--f); color: var(--ink-2); padding: 8px 14px; border-radius: 9px; cursor: pointer; transition: background .3s, color .3s; }
-.seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(11,11,20,.12), 0 0 0 1px var(--line); }
+.seg { display: inline-flex; padding: 4px; background: var(--wash); border: 1px solid var(--line); border-radius: 99px; gap: 2px; }
+.seg button { border: 0; background: transparent; font: 600 13.5px var(--f); color: var(--ink-2); padding: 8px 14px; border-radius: 99px; cursor: pointer; transition: background .3s, color .3s; }
+.seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 0 0 1px var(--line); }
 .cast { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
 .who-card { padding: 0 0 30px; display: grid; gap: 12px; align-content: start; }
 .who-card > :not(.frame) { margin-inline: 24px; }
@@ -648,28 +712,26 @@ html { scroll-behavior: smooth; }
 .frame .fig .body { stroke: var(--ink); stroke-width: 7; stroke-linecap: round; fill: none; }
 .cast.line .photo, .cast.own .photo { display: none; }
 .cast.line .fig { display: block; }
-.cast.line .frame { background: color-mix(in oklab, var(--tint) 12%, #fff); }
-.frame .fig .head { fill: var(--tint, var(--ink)); }
-.frame .fig .body { stroke: var(--tint, var(--ink)); }
+.cast.line .frame { background: var(--field); }
 .frame .fig.gd { height: auto; width: 44%; bottom: 13%; overflow: visible; z-index: 1; }
 /* Something to stand on, so a hop leaves the ground rather than the frame. */
-.cast.line .frame::after { content: ""; position: absolute; left: 50%; bottom: calc(13% - 5px); width: 34%; height: 10px; transform: translateX(-50%); border-radius: 50%; background: color-mix(in oklab, var(--tint) 20%, transparent); }
-.ownph { position: absolute; inset: 10px; border: 1.5px dashed #CFCFDB; border-radius: 14px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 16px; color: var(--ink-2); }
+.cast.line .frame::after { content: ""; position: absolute; left: 50%; bottom: calc(13% - 5px); width: 34%; height: 10px; transform: translateX(-50%); border-radius: 50%; background: color-mix(in oklab, var(--field) 84%, #000); }
+.ownph { position: absolute; inset: 10px; border: 1.5px dashed #CCCCCC; border-radius: 14px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 16px; color: var(--ink-2); }
 .ownph svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; margin-bottom: 4px; }
 .ownph b { font-size: 15px; color: var(--ink); letter-spacing: -.02em; }
-.ownph span { font-size: 12.5px; line-height: 1.35; }
+.ownph span { font-size: 13px; line-height: 1.35; }
 .cast.own .ownph { display: flex; }
 .cast.own .say { display: none; }
 @keyframes wave { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-24deg); } 60% { transform: rotate(10deg); } }
 
 /* three looks */
-.looks { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
-.look-card { padding: 0 0 34px; display: grid; gap: 10px; align-content: start; position: relative; }
-.look-card > :not(.look-pic) { margin-inline: 24px; }
+.looks { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--line); }
+.look-card { padding: 0 0 40px; display: grid; gap: 10px; align-content: start; position: relative; }
+.look-card > :not(.look-pic) { margin-inline: 32px; }
 .look-card + .look-card { border-left: 1px solid var(--line); }
 .look-pic { aspect-ratio: 1; width: 100%; overflow: hidden; background: var(--wash); position: relative; margin-bottom: 14px; display: grid; place-items: center; }
 .look-pic img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
-.look-pic.simple { background: var(--b); }
+.look-pic.simple { background: var(--field); color: var(--on); }
 .look-pic.simple > span { height: 100%; display: grid; place-items: end center; }
 .look-pic.simple svg { width: auto; height: 86%; }
 .look-pic.mine { width: 100%; border: 0; cursor: pointer; font-family: inherit; color: var(--ink-2); padding: 0; transition: border-color .2s, background .2s; }
@@ -680,28 +742,40 @@ html { scroll-behavior: smooth; }
 .look-pic .try b { font-size: 20px; color: var(--ink); letter-spacing: -.02em; }
 .look-pic .try small { font-size: 14px; }
 .look-pic .bubble { position: absolute; left: 10px; right: 10px; bottom: 10px; background: rgba(255,255,255,.94); backdrop-filter: blur(10px); border-radius: 14px; border-bottom-left-radius: 4px; padding: 10px 12px; font-size: 13px; line-height: 1.35; text-align: left; color: var(--ink); animation: pop .55s var(--spring) both; }
-.look-card h3 { margin-block: 0; font-size: 38px; font-weight: 630; letter-spacing: -.055em; line-height: 1; }
+.look-card h3 { margin-block: 0; font-size: 40px; font-weight: 600; letter-spacing: -.04em; line-height: 1; }
 .look-card p { margin-block: 0; font-size: 17px; line-height: 1.45; color: var(--ink-2); }
 .frame .tag { position: absolute; left: 12px; top: 12px; z-index: 2; background: rgba(255,255,255,.9); backdrop-filter: blur(8px); border-radius: 99px; padding: 5px 10px; font: 600 13px var(--f); color: var(--ink); }
 .frame .say {
   position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2; background: rgba(255,255,255,.94); backdrop-filter: blur(10px);
   border-radius: 14px; border-bottom-left-radius: 4px; padding: 10px 12px; font-size: 13px; line-height: 1.35;
-  box-shadow: 0 10px 24px -14px rgba(11,11,20,.4); opacity: 0; transform: translateY(8px) scale(.97);
+  box-shadow: 0 10px 24px -14px rgba(0,0,0,.4); opacity: 0; transform: translateY(8px) scale(.97);
   transition: opacity .35s var(--ease), transform .5s var(--spring);
 }
 .who-card:hover .say, .who-card:focus-within .say, .who-card:focus .say { opacity: 1; transform: none; }
-.who-card h3 { margin-block: 0; font-size: 34px; font-weight: 630; letter-spacing: -.05em; line-height: 1; }
-.who-card h3 span { font-weight: 620; }
+.who-card h3 { margin-block: 0; font-size: 36px; font-weight: 600; letter-spacing: -.04em; line-height: 1; }
+.who-card h3 span { font-weight: 500; }
 .who-card p { margin-block: 0; font-size: 16px; line-height: 1.45; color: var(--ink-2); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.chips span { font-size: 12px; font-weight: 550; padding: 5px 10px; border-radius: 99px; background: var(--wash); border: 1px solid var(--line); color: var(--ink-2); }
+.chips span { font-size: 13px; font-weight: 550; padding: 5px 10px; border-radius: 99px; background: var(--wash); border: 1px solid var(--line); color: var(--ink-2); }
 
 /* steps */
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); position: relative; }
-.step { padding: 30px 32px 38px; display: grid; gap: 12px; align-content: start; }
+.step { padding: 0 0 38px; display: grid; gap: 12px; align-content: start; }
+.step > :not(.step-pic) { margin-inline: 32px; }
+.step-pic { height: 270px; background: var(--wash); border-bottom: 1px solid var(--line); margin-bottom: 18px; display: grid; place-items: center; padding: 24px; }
+.sp-form { width: 100%; max-width: 300px; display: grid; gap: 8px; }
+.sp-form div { background: #fff; border-radius: 16px; padding: 12px 16px; display: grid; gap: 1px; box-shadow: 0 0 0 1px var(--line); }
+.sp-form span { font-size: 14px; color: var(--ink-2); } .sp-form b { font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
+.sp-build { display: grid; justify-items: center; gap: 20px; }
+.sp-build img { width: 148px; height: 148px; border-radius: 50%; object-fit: cover; object-position: center 16%; box-shadow: 0 0 0 5px #fff, 0 0 0 10px #0E6B50; }
+.sp-build div { display: flex; gap: 14px; }
+.sp-build i { width: 26px; height: 26px; border-radius: 50%; } .sp-build i.on { box-shadow: 0 0 0 3px var(--wash), 0 0 0 5px var(--ink); }
+.sp-share { width: 100%; max-width: 280px; display: grid; gap: 8px; }
+.sp-share div { display: flex; align-items: center; justify-content: space-between; background: #fff; border-radius: 99px; padding: 12px 12px 12px 20px; box-shadow: 0 0 0 1px var(--line); }
+.sp-share b { font-size: 17px; font-weight: 500; } .sp-share i { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-style: normal; font-size: 14px; }
 .step + .step { border-left: 1px solid var(--line); }
-.step .n { font: 600 16px var(--f); color: var(--b); }
-.step h3 { margin: 0; font-size: clamp(28px, 2.7vw, 38px); letter-spacing: -.05em; font-weight: 630; line-height: 1; }
+.step .n { font: 500 17px var(--f); color: var(--ink-2); }
+.step h3 { margin: 0; font-size: clamp(28px, 2.8vw, 38px); letter-spacing: -.035em; font-weight: 600; line-height: 1.02; }
 .step p { margin: 0; font-size: 17px; line-height: 1.5; color: var(--ink-2); }
 
 /* features */
@@ -709,37 +783,37 @@ html { scroll-behavior: smooth; }
 .feat { padding: 32px; display: grid; gap: 22px; align-content: start; border-bottom: 1px solid var(--line); }
 .feat:nth-child(odd) { border-right: 1px solid var(--line); }
 .feat:nth-last-child(-n+2) { border-bottom: 0; }
-.feat h3 { margin: 0; font-size: clamp(30px, 3.1vw, 44px); letter-spacing: -.055em; font-weight: 630; line-height: .98; }
+.feat h3 { margin: 0; font-size: clamp(32px, 3.3vw, 46px); letter-spacing: -.04em; font-weight: 600; line-height: 1; }
 .feat p { margin: 0; font-size: 17px; line-height: 1.5; color: var(--ink-2); max-width: 46ch; }
-.demo { height: 300px; border-radius: 0; margin: -32px -32px 6px; background: var(--wash); position: relative; overflow: hidden; display: grid; place-items: center; padding: 20px; }
-.card { background: #fff; border-radius: 14px; box-shadow: 0 0 0 1px rgba(11,11,20,.07), 0 14px 26px -16px rgba(11,11,20,.35); }
+.demo { height: 320px; border-radius: 0; background: var(--field); margin: -32px -32px 6px; position: relative; overflow: hidden; display: grid; place-items: center; padding: 20px; }
+.card { background: #fff; border-radius: 14px; box-shadow: 0 0 0 1px rgba(0,0,0,.07), 0 14px 26px -16px rgba(0,0,0,.35); }
 .demo .m { animation: none; }
-/* The demo panels sit on the same wash as an agent bubble, so the bubble needs its own ground. */
-.demo .m.a { background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.demo .m.a, .demo .m.c { background: #fff; color: var(--ink); }
+.demo .m.c { background: var(--ink); color: #fff; }
 .price { width: 100%; max-width: 340px; display: grid; gap: 10px; }
 .price .card { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; font-size: 14px; }
 .price .card span { color: var(--ink-2); }
-.price .m { max-width: 100%; font-size: 13.5px; }
+.price .m { max-width: 100%; font-size: 16px; }
 .pv { font-variant-numeric: tabular-nums; display: inline-block; transition: transform .5s var(--spring), color .3s; }
-.pv.flip, .price .hi { color: var(--b); }
+.pv.flip, .price .hi { color: var(--field); }
 .pv.flip { transform: translateY(-2px) scale(1.06); }
-.diary { width: 100%; max-width: 360px; padding: 12px; display: grid; grid-template-columns: 34px repeat(5, 1fr); gap: 4px; font: 10.5px var(--mono); color: var(--ink-3); }
+.diary { width: 100%; max-width: 430px; padding: 16px; display: grid; grid-template-columns: 44px repeat(5, 1fr); gap: 5px; font-size: 13px; color: var(--ink-2); }
 .diary .h { text-align: center; padding-bottom: 2px; }
-.diary .t { text-align: right; padding-right: 4px; line-height: 22px; }
-.diary .s { height: 22px; border-radius: 5px; background: var(--wash); }
-.diary .s.x { background: rgba(11,11,20,.1); }
-.diary .s.new { background: var(--b); color: #fff; font: 600 9.5px var(--f); display: grid; place-items: center; animation: pop .6s var(--spring) both; }
+.diary .t { text-align: right; padding-right: 6px; line-height: 30px; white-space: nowrap; }
+.diary .s { height: 30px; border-radius: 8px; background: var(--wash); }
+.diary .s.x { background: rgba(0,0,0,.1); }
+.diary .s.new { background: var(--field); color: var(--on); font: 600 13px var(--f); display: grid; place-items: center; animation: pop .6s var(--spring) both; }
 .hand { width: 100%; max-width: 340px; display: grid; gap: 8px; }
-.hand .m { font-size: 13.5px; }
-.hand .chip { justify-self: start; display: flex; gap: 8px; align-items: center; background: #fff; border-radius: 12px; padding: 8px 12px; font-size: 12.5px; font-weight: 600; box-shadow: 0 0 0 1px var(--line); transition: opacity .4s, transform .5s var(--spring); }
+.hand .m { font-size: 16px; }
+.hand .chip { justify-self: start; display: flex; gap: 8px; align-items: center; background: #fff; border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px var(--line); transition: opacity .4s, transform .5s var(--spring); }
 .hand .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--spark); }
 .hand .chip.off { opacity: 0; transform: translateY(6px); }
 .langs { width: 100%; max-width: 340px; display: grid; gap: 8px; }
-.langs .m { font-size: 14px; }
+.langs .m { font-size: 16px; }
 .langs .fade-in { animation: fadeIn .35s var(--ease) both; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .langs .row { display: flex; gap: 6px; flex-wrap: wrap; }
-.langs .row span { font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px var(--line); color: var(--ink-2); transition: background .3s, color .3s; }
+.langs .row span { font-size: 13px; font-weight: 600; padding: 4px 9px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px var(--line); color: var(--ink-2); transition: background .3s, color .3s; }
 .langs .row span.on { background: var(--ink); color: #fff; box-shadow: none; }
 
 /* pricing */
@@ -749,8 +823,8 @@ html { scroll-behavior: smooth; }
 .plan.best { background: var(--ink); color: #fff; }
 .plan.best .pn, .plan.best li, .plan.best .pd { color: rgba(255,255,255,.72); }
 .pn { font-size: 20px; font-weight: 600; letter-spacing: -.02em; color: var(--ink-2); display: flex; justify-content: space-between; align-items: center; }
-.badge { font-size: 11.5px; font-weight: 650; padding: 4px 10px; border-radius: 99px; background: var(--b); color: #fff; }
-.pp { font-size: clamp(64px, 6.6vw, 94px); font-weight: 620; letter-spacing: -.07em; line-height: .9; font-variant-numeric: tabular-nums; }
+.badge { font-size: 14px; font-weight: 500; letter-spacing: 0; padding: 5px 12px; border-radius: 99px; background: #fff; color: var(--ink); }
+.pp { font-size: clamp(64px, 6.6vw, 94px); font-weight: 500; letter-spacing: -.055em; line-height: .9; }
 .pp small { display: block; font-size: 17px; font-weight: 500; letter-spacing: 0; line-height: 1.4; opacity: .7; margin-top: 6px; min-height: 1.4em; }
 .pd { font-size: 17px; color: var(--ink-2); margin: 0; }
 .plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -763,18 +837,22 @@ html { scroll-behavior: smooth; }
 
 /* close */
 .close { background: var(--ink); color: #fff; display: grid; gap: 56px; padding: clamp(64px, 8vw, 120px) 32px 0; }
-.close h2 { margin: 0 0 0 -.04em; font-size: clamp(50px, 8.4vw, 124px); line-height: .9; letter-spacing: -.062em; font-weight: 630; text-wrap: balance; }
+.close h2 { margin: 0 0 0 -.03em; font-size: clamp(52px, 8.8vw, 130px); line-height: .9; letter-spacing: -.045em; font-weight: 600; text-wrap: balance; }
 .close h2 span { color: rgba(255,255,255,.55); }
 .close .ctas { margin-top: 26px; }
 .close .btn.pri { background: #fff; color: var(--ink); }
 .close .btn.sec { background: transparent; color: #fff; border-color: rgba(255,255,255,.25); }
 .close-faces { display: grid; grid-template-columns: repeat(4, 1fr); margin-inline: -32px; }
 .close-faces img { width: 100%; aspect-ratio: 4/5; object-fit: cover; object-position: center 25%; display: block; }
-.bye { container-type: inline-size; overflow: hidden; background: var(--b); color: #fff; }
-.bye span { display: block; text-align: center; white-space: nowrap; font-size: 18.6cqw; font-weight: 640; letter-spacing: -.07em; line-height: .8; padding: .14em .06em .2em 0; }
-.foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 24px 32px; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink-2); }
-.foot div { display: flex; gap: 20px; }
-.foot a:hover { color: var(--ink); }
+.foot { border-top: 1px solid var(--line); }
+.foot-cols { display: grid; grid-template-columns: repeat(3, 1fr); }
+.foot-cols div { padding: 34px 32px 44px; display: grid; gap: 4px; justify-items: start; align-content: start; }
+.foot-cols div + div { border-left: 1px solid var(--line); }
+.foot-cols b { font-size: 17px; font-weight: 500; color: var(--ink-3); margin-bottom: 8px; }
+.foot-cols a { font-size: 19px; letter-spacing: -.01em; padding: 5px 0; }
+.foot-cols a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.bye { container-type: inline-size; overflow: hidden; border-top: 1px solid var(--line); }
+.bye span { display: block; text-align: center; white-space: nowrap; font-size: 19.6cqw; font-weight: 600; letter-spacing: -.055em; line-height: .8; padding: .12em .05em .2em 0; }
 
 @media (max-width: 1060px) {
   .cast { grid-template-columns: 1fr 1fr; }
@@ -785,7 +863,14 @@ html { scroll-behavior: smooth; }
   .looks { grid-template-columns: 1fr; }
   .look-card + .look-card { border-left: 0; border-top: 1px solid var(--line); }
   .links { display: none; }
-  .hero { grid-template-columns: minmax(0, 1fr); }
+  /* One column: the sentence, the stage, the list of businesses, then the rest. */
+  .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .hero > * { grid-column: 1 !important; grid-row: auto !important; }
+  .stage { order: 1; border-left: 0; } .pick { order: 2; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+  .pick button { justify-content: center; padding: 18px 8px; border-top: 0; }
+  .pick button + button { border-left: 1px solid var(--line); }
+  .pick b { font-size: 19px; } .pick span { display: none; }
+  .hero-copy { order: 3; } .facts { order: 4; }
   .hero-copy { border-right: 0; border-bottom: 1px solid var(--line); padding-block: 26px 30px; }
   .steps, .plans { grid-template-columns: 1fr; }
   /* Stacked steps have no row to walk along. */
@@ -796,20 +881,25 @@ html { scroll-behavior: smooth; }
   .feat:nth-last-child(2) { border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 560px) {
-  .nav-cta .ghost { display: none; }
-  .hero-head, .hero-copy, .sec-head, .feat, .step, .plan, .close, .facts div { padding-inline: 18px; }
-  .hero h1 { font-size: 15.1vw; }
+  /* Owners come back on their phones, so Log in stays in the bar. */
+  .top { padding: 11px 14px; gap: 8px; } .top .logo { font-size: 19px; gap: 8px; }
+  .nav-cta { gap: 0; } .top .btn.sm { padding: 0 13px; }
+  .foot-cols { grid-template-columns: 1fr 1fr; } .foot-cols div { padding: 26px 18px 30px; } .foot-cols div:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); grid-column: 1 / -1; }
+  .step > :not(.step-pic) { margin-inline: 18px; } .step-pic { height: 240px; }
+  .hero-head, .hero-copy, .sec-head, .feat, .plan, .close, .facts div { padding-inline: 18px; }
+  .hero h1 { font-size: 15.6vw; }
   .hero-copy > p { font-size: 18px; }
   .hero-copy .ctas .btn { width: 100%; }
   .who-card > :not(.frame), .look-card > :not(.look-pic) { margin-inline: 18px; }
   .cast-bar { padding-inline: 18px; }
   /* She used to be hidden here, on the screen most people see. Now she comes
      straight after the headline; the bar above keeps Start free in reach. */
-  .stage { order: 1; } .hero-copy { order: 2; } .facts { order: 3; }
   .hero-copy { border-bottom: 0; }
-  .win-top .lang { display: none; }
-  .stage-in { min-height: 0; padding: 82vw 14px 14px; }
-  .face { inset: 0 0 auto; height: 104vw; }
+  .stage { min-height: 0; padding: 88vw 12px 12px; }
+  .face { inset: 0 0 auto; height: 106vw; }
+  .stage .stamp { display: none; }
+  .hero-copy .gd-perch, .hero-copy .gd-perch > a { width: 100%; }
+  .pick button { flex-direction: column; gap: 9px; padding: 15px 2px 13px; } .pick b { font-size: 15.5px; letter-spacing: -.02em; }
   .face-tag { left: 14px; top: 14px; bottom: auto; }
   .win { width: 100%; }
   .msgs { height: 300px; }
@@ -821,7 +911,6 @@ html { scroll-behavior: smooth; }
   .facts div + div { border-left: 0; border-top: 1px solid var(--line); }
   .facts div { padding-block: 22px; }
   .facts b { font-size: 72px; }
-  .toast { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .al *, .al *::before, .al *::after { animation: none !important; transition-duration: .01s !important; }

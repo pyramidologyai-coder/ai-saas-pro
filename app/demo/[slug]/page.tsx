@@ -25,7 +25,8 @@ import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { LIVE_FACE_CSS } from "@/components/LiveFace";
 import { lookFontHref, LOOK_FACE, LOOK_WEIGHT } from "@/lib/lookFonts";
-import { useBrandPair, isLight } from "@/lib/logoColour";
+import { useBrandPair } from "@/lib/logoColour";
+import { isPale } from "@/lib/colour";
 import { lookImage, tradeFor, type Look } from "@/lib/looks";
 import { useVoice } from "@/lib/voice";
 
@@ -271,7 +272,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   }, [busy, session, slug, agentParam]);
 
   // Before the loading return, because a hook has to run on every render.
-  const [C, C2] = useBrandPair(cfg?.color || "#3A2EFF", cfg?.logo_url);
+  const [C, C2] = useBrandPair(cfg?.color || "#0E6B50", cfg?.logo_url);
 
   if (!cfg) return (
     <div className="rx-loading" role="status" aria-label="Loading">
@@ -281,7 +282,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   );
 
   // White on a pale brand colour cannot be read, so those get ink instead.
-  const pale = isLight(C);
+  const pale = isPale(C);
   const simple = !lookImage(cfg.look);
   const style = simple ? "simple" : cfg.look!.style;
   // The heading in two colours, split before its last word. Chinese has no
@@ -297,8 +298,8 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
     <div dir={rtl ? "rtl" : "ltr"} className="rx" data-look={simple ? "simple" : "face"} data-face={simple ? undefined : style} data-lang={lang} data-pale={pale ? "" : undefined}
          style={{
            "--display": LOOK_FACE[style], "--dw": LOOK_WEIGHT[style],
-           "--c": C, "--c2": C2, "--prop": pale ? C2 : `color-mix(in oklab, ${C} 58%, #0B0B14)`, "--fig": pale ? "#0B0B14" : "#fff", "--on": pale ? "#0B0B14" : "#fff", "--c-text": pale ? "#0B0B14" : C, "--desk-ink": pale ? "#0B0B14" : "#fff",
-           "--desk": pale ? `color-mix(in oklab, ${C} 45%, #fff)` : `color-mix(in oklab, ${C} 58%, #0B0B14)`,
+           "--c": C, "--c2": C2, "--prop": pale ? C2 : `color-mix(in oklab, ${C} 58%, #0B0B0B)`, "--fig": pale ? "#0B0B0B" : "#fff", "--on": pale ? "#0B0B0B" : "#fff", "--c-text": pale ? "#0B0B0B" : C, "--desk-ink": pale ? "#0B0B0B" : "#fff",
+           "--desk": pale ? `color-mix(in oklab, ${C} 45%, #fff)` : `color-mix(in oklab, ${C} 58%, #0B0B0B)`,
          } as React.CSSProperties}>
       {/* Each look's own face is loaded here, only when it is used, rather
           than in the root layout where every page would pay for it. */}
@@ -571,15 +572,15 @@ function fallbackText(error?: string) {
  */
 const CSS = `
 .rx {
-  --ink: #0B0B14; --ink-2: #55556A; --ink-3: #9C9CB0; --line: #E6E6EE; --wash: #F5F5F9; --ok: #1DB45A;
+  --ink: #0B0B0B; --ink-2: #575757; --ink-3: #767676; --line: #E8E8E8; --wash: #F5F5F5; --ok: #1DB45A;
   /* --c is the business's colour, set inline */
   --ease: cubic-bezier(.22,1,.36,1); --spring: cubic-bezier(.34,1.35,.64,1);
   min-height: 100vh; background: #fff; color: var(--ink);
-  font-family: "Geist", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Outfit", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.5; overflow-x: hidden;
 }
 .rx-loading { min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 6px; background: #fff; }
-.rx-loading i { width: 8px; height: 8px; border-radius: 50%; background: #9C9CB0; animation: rxBob 1.1s infinite; }
+.rx-loading i { width: 8px; height: 8px; border-radius: 50%; background: #767676; animation: rxBob 1.1s infinite; }
 .rx-loading i:nth-child(2) { animation-delay: .15s; } .rx-loading i:nth-child(3) { animation-delay: .3s; }
 
 .rx-shell { max-width: 1200px; margin: 0 auto; border-inline: 1px solid var(--line); min-height: 100vh; }
@@ -616,7 +617,7 @@ const CSS = `
 .rx-langmenu {
   position: absolute; top: calc(100% + 8px); inset-inline-end: 0; min-width: 180px; padding: 6px;
   background: #fff; border-radius: 14px; z-index: 40; animation: rxPop .3s var(--spring) both; transform-origin: top right;
-  box-shadow: 0 0 0 1px rgba(11,11,20,.07), 0 24px 40px -16px rgba(11,11,20,.35);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.07), 0 24px 40px -16px rgba(0,0,0,.35);
 }
 .rx-langmenu button {
   display: block; width: 100%; text-align: start; background: none; border: 0; border-radius: 9px;
@@ -663,7 +664,7 @@ const CSS = `
 .rx-chat {
   width: 100%; max-width: 480px; background: #fff; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column;
   height: clamp(420px, 62vh, 540px); animation: rxIn .8s var(--ease) .1s both;
-  box-shadow: 0 0 0 1px rgba(11,11,20,.07), 0 40px 70px -30px rgba(11,11,20,.4), 0 14px 28px -14px rgba(11,11,20,.18);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.07), 0 40px 70px -30px rgba(0,0,0,.4), 0 14px 28px -14px rgba(0,0,0,.18);
 }
 .rx-chat-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .rx-ava { width: 40px; height: 40px; border-radius: 12px; flex: none; color: #fff; font-weight: 760; font-size: 17px; display: grid; place-items: center; background: var(--c); }
@@ -746,7 +747,7 @@ const CSS = `
   width: min(440px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 8px;
   background: rgba(255,255,255,.92); backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%);
   border: 0; border-radius: 22px; cursor: pointer; font: inherit; color: var(--ink); text-align: start;
-  box-shadow: 0 0 0 1px rgba(11,11,20,.08), 0 18px 40px -16px rgba(11,11,20,.45);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 18px 40px -16px rgba(0,0,0,.45);
   animation: rxDock .6s var(--spring) both;
 }
 .rx-dock:active { transform: translateX(-50%) scale(.98); }
@@ -787,7 +788,7 @@ const CSS = `
 .rx-chat-top { background: #fff; }
 .rx-log { background: color-mix(in oklab, var(--c) 6%, #fff); }
 .rx-foot { background: #fff; }
-.rx-b.a { background: #fff; box-shadow: 0 1px 2px rgba(11,11,20,.06), 0 6px 16px -10px rgba(11,11,20,.2); }
+.rx-b.a { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 6px 16px -10px rgba(0,0,0,.2); }
 .rx[data-look="simple"] .rx-chat-top { background: var(--desk); color: var(--desk-ink); border: 0; min-height: 74px; }
 .rx[data-look="simple"] .rx-csub { color: inherit; opacity: .82; }
 .rx[data-look="simple"] .rx-snd:not(.on), .rx[data-look="simple"] .rx-x { background: color-mix(in oklab, currentColor 16%, transparent); color: inherit; }
@@ -802,7 +803,7 @@ const CSS = `
 @media (min-width: 901px) {
   .rx[data-look="face"] .rx-hero { grid-template-columns: .74fr 1.26fr; }
   .rx[data-look="face"] .rx-window { max-width: 720px; display: grid; grid-template-columns: minmax(0, .74fr) minmax(0, 1fr); border-radius: 28px; overflow: hidden;
-    box-shadow: 0 0 0 1px rgba(11,11,20,.06), 0 50px 80px -44px rgba(11,11,20,.5); animation: rxIn .8s var(--ease) .1s both; }
+    box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 50px 80px -44px rgba(0,0,0,.5); animation: rxIn .8s var(--ease) .1s both; }
   .rx[data-look="face"] .rx-chat { max-width: none; border-radius: 0; box-shadow: none; animation: none; height: clamp(460px, 68vh, 600px); }
   /* The face is right there; a second small one beside the name is clutter. */
   .rx[data-look="face"] .rx-chat-top > :first-child { display: none !important; }

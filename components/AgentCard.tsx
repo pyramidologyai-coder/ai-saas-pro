@@ -16,6 +16,7 @@
 
 import { useState } from "react";
 import { AgentFace } from "@/components/AgentFace";
+import { brandVars } from "@/lib/colour";
 import { reachLinks } from "@/lib/reach";
 import type { Look, Trade } from "@/lib/looks";
 
@@ -48,7 +49,7 @@ export function AgentCard({ agent, biz, pair, look, trade, canEdit, onEditLook }
   }
 
   return (
-    <article className="ac" style={{ "--a": a, "--b": b } as React.CSSProperties}>
+    <article className="ac" style={{ ...brandVars(a), "--a": a, "--b": b } as React.CSSProperties}>
       <div className="ac-band">
         <svg className="ac-ghost" viewBox="0 6 120 172" aria-hidden>
           <circle cx="60" cy="28" r="17" fill="currentColor" />
@@ -111,34 +112,34 @@ export const AGENT_CARD_CSS = `
 .ac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
 .ac-grid > .pf-lookedit { grid-column: 1 / -1; }
 .ac { position: relative; display: flex; flex-direction: column; background: #fff; border-radius: 22px;
-      overflow: hidden; border: 1px solid #ECE7F0; min-width: 0; }
-.ac-band { position: relative; height: 92px; padding: 12px 14px; display: flex; align-items: flex-start;
+      overflow: hidden; border: 1px solid #E8E8E8; min-width: 0; }
+.ac-band { position: relative; height: 132px; padding: 12px 14px; display: flex; align-items: flex-start;
            justify-content: space-between; gap: 8px; overflow: hidden;
-           background: linear-gradient(130deg, var(--a), var(--b)); color: #fff; }
-.ac-ghost { position: absolute; left: 58%; top: 36px; height: 120px; width: auto; color: #fff; opacity: .2; }
+           background: var(--a); color: var(--on); }
+.ac-ghost { position: absolute; left: 44%; top: 8px; height: 300px; width: auto; color: var(--deep); }
 .ac-biz { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ac-logo { width: 30px; height: 30px; border-radius: 9px; background: #fff; object-fit: contain; padding: 3px; flex: none; }
 .ac-mono { display: grid; place-items: center; padding: 0; color: var(--a); font-weight: 700; font-size: 15px; }
-.ac-bizname { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-bizname { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-tags { position: relative; display: flex; gap: 5px; flex: none; }
-.ac-tag { font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
-          background: rgba(255,255,255,.24); backdrop-filter: blur(6px); }
+.ac-tag { font-size: 15px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
+          background: #fff; color: #0B0B0B; }
 .ac-body { position: relative; padding: 0 16px 14px; display: flex; flex-direction: column; flex: 1; }
 .ac-face { margin-top: -40px; align-self: flex-start; padding: 4px; background: #fff; border-radius: 28px; display: inline-grid; }
-.ac-name { margin: 10px 0 0; font-size: 21px; line-height: 1.15; letter-spacing: -.01em; }
-.ac-role { margin: 2px 0 0; font-size: 14px; color: #6B6577; text-transform: capitalize; }
-.ac-stat { margin: 10px 0 0; font-size: 13px; color: #6B6577; }
-.ac-stat b { color: #17131F; font-size: 15px; }
-.ac-where { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: #6B6577; padding: 10px 12px;
-            border-radius: 12px; background: #F6F3F8; }
+.ac-name { margin: 12px 0 0; font-size: 30px; font-weight: 600; line-height: 1; letter-spacing: -.035em; }
+.ac-role { margin: 6px 0 0; font-size: 16px; color: #575757; text-transform: capitalize; }
+.ac-stat { margin: 10px 0 0; font-size: 15px; color: #575757; }
+.ac-stat b { color: #0B0B0B; font-size: 15px; }
+.ac-where { margin: 12px 0 0; font-size: 15px; line-height: 1.45; color: #575757; padding: 10px 12px;
+            border-radius: 12px; background: #F5F5F5; }
 .ac-acts { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
-.ac-go, .ac-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
-                  padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
+.ac-go, .ac-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px;
+                  padding: 0 14px; border-radius: 999px; font-size: 16px; font-weight: 600;
                   text-decoration: none; cursor: pointer; font-family: inherit; }
-.ac-go { color: #fff; background: linear-gradient(130deg, var(--a), var(--b)); border: 0; flex: 1 1 100%; }
-.ac-btn { background: #fff; color: #17131F; border: 1px solid #E2DCE8; flex: 1 1 0; }
+.ac-go { color: #fff; background: #0B0B0B; border: 0; flex: 1 1 100%; }
+.ac-btn { background: #fff; color: #0B0B0B; border: 1px solid #D9D9D9; flex: 1 1 0; }
 .ac-foot { margin-top: auto; padding-top: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
-.ac-foot a, .ac-foot button { font-size: 13px; font-weight: 600; color: var(--a); background: none; border: 0;
+.ac-foot a, .ac-foot button { font-size: 15px; font-weight: 600; color: var(--ct); background: none; border: 0;
                               padding: 8px 0; cursor: pointer; text-decoration: none; font-family: inherit; }
-.ac-foot button { margin-left: auto; color: #6B6577; }
+.ac-foot button { margin-left: auto; color: #575757; }
 `;

@@ -12,6 +12,7 @@
  * phone-first shell as the customer portal — staff use this from their phones.
  */
 
+import { Dots } from "@/components/Dots";
 import { useEffect, useRef, useState, useCallback } from "react";
 
 type Agent = { slug: string; name: string };
@@ -58,7 +59,7 @@ export default function Staff({ params }: { params: { slug: string } }) {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [msgs, sending]);
 
-  if (!me) return <Shell><p className="po-quiet">…</p></Shell>;
+  if (!me) return <Shell><Dots /></Shell>;
 
   // ── signed out ─────────────────────────────────────────────────────────────
   if (!me.ok) {
@@ -199,25 +200,25 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 const CSS = `
-.po{--ink:#0B0B14;--mut:#55556A;--fade:#9C9CB0;--line:#E6E6EE;--wash:#F5F5F9;
+.po{--ink:#0B0B0B;--mut:#575757;--fade:#767676;--line:#E8E8E8;--wash:#F5F5F5;
   --spring:cubic-bezier(.34,1.35,.64,1);--ease:cubic-bezier(.22,1,.36,1);
-  min-height:100vh;color:var(--ink);font-family:"Geist",system-ui,sans-serif;
-  background:radial-gradient(circle at 1px 1px,rgba(11,11,20,.12) 1px,transparent 1.5px) 0 0/20px 20px,var(--wash);
+  min-height:100vh;color:var(--ink);font-family:"Outfit",system-ui,sans-serif;
+  background:var(--wash);
   display:flex;justify-content:center;padding:clamp(20px,5vw,56px) 16px 32px}
 .po main{width:100%;max-width:480px;animation:poIn .6s var(--ease) both}
 .po-quiet{text-align:center;color:var(--fade);padding:80px 0}
 .po-card{background:#fff;border-radius:22px;padding:clamp(20px,5vw,28px);margin-bottom:12px;
-  box-shadow:0 0 0 1px rgba(11,11,20,.07),0 24px 50px -30px rgba(11,11,20,.3)}
+  box-shadow:0 0 0 1px rgba(0,0,0,.07),0 24px 50px -30px rgba(0,0,0,.3)}
 .po-signin{margin-top:6vh;padding:clamp(24px,6vw,36px)}
-.po h1{font-weight:780;font-size:clamp(34px,8vw,46px);letter-spacing:-.05em;line-height:.95;margin:0 0 12px}
+.po h1{font-weight:650;font-size:clamp(46px,12vw,60px);letter-spacing:-.04em;line-height:.95;margin:0 0 12px}
 .po-lede{font-size:16px;color:var(--mut);line-height:1.5;margin:0 0 22px}
 .po input{width:100%;height:50px;border:1px solid var(--line);border-radius:12px;padding:0 15px;font-size:16px;font-family:inherit;
   background:#fff;color:var(--ink);transition:border-color .2s,box-shadow .2s}
 .po input:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 4px var(--wash)}
 .po-signin input{margin-bottom:12px}
 .po-btn{display:flex;align-items:center;justify-content:center;width:100%;height:50px;background:var(--ink);color:#fff;border:0;
-  border-radius:12px;font-size:15.5px;font-weight:650;cursor:pointer;font-family:inherit;text-decoration:none;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 24px -12px rgba(11,11,20,.6);transition:transform .45s var(--spring),filter .2s,opacity .2s}
+  border-radius:99px;font-size:15.5px;font-weight:650;cursor:pointer;font-family:inherit;text-decoration:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 24px -12px rgba(0,0,0,.6);transition:transform .45s var(--spring),filter .2s,opacity .2s}
 .po-btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.1)}
 .po-btn:active:not(:disabled){transform:scale(.97);transition-duration:.1s}
 .po-btn:disabled{opacity:.3;cursor:default;box-shadow:none}
@@ -225,22 +226,22 @@ const CSS = `
 .po-foot{font-size:13px;color:var(--fade);margin:22px 0 0;line-height:1.5;padding-top:18px;border-top:1px solid var(--line)}
 .po-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
 .po-brand{display:flex;align-items:center;gap:12px}
-.po-mark{width:44px;height:44px;border-radius:12px;color:#fff;display:grid;place-items:center;font-size:19px;font-weight:760}
-.st-mark{background:#3A2EFF}
-.po-biz{font-weight:720;font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
-.st-role{font:500 10px "Geist Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);
+.po-mark{width:44px;height:44px;border-radius:12px;color:#fff;display:grid;place-items:center;font-size:19px;font-weight:650}
+.st-mark{background:#0B0B0B}
+.po-biz{font-weight:650;font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.st-role{font-size:13.5px;font-weight:550;color:var(--mut);
   background:var(--wash);padding:3px 7px;border-radius:99px}
 .po-hi{font-size:13.5px;color:var(--mut);margin-top:2px}
-.po-out{height:38px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:13.5px;font-weight:600;
+.po-out{height:38px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:0 14px;font-size:13.5px;font-weight:600;
   color:var(--ink);cursor:pointer;font-family:inherit;transition:border-color .2s}
 .po-out:hover{border-color:var(--ink)}
 .po-empty{background:#fff;border-radius:22px;padding:36px 24px;text-align:center;color:var(--mut);font-size:15px;
-  box-shadow:0 0 0 1px rgba(11,11,20,.07)}
+  box-shadow:0 0 0 1px rgba(0,0,0,.07)}
 
 .st-chat{padding:0;overflow:hidden;display:flex;flex-direction:column;height:min(70vh,620px)}
 .st-log{flex:1;overflow-y:auto;padding:clamp(16px,4vw,22px);display:flex;flex-direction:column;gap:10px}
 .st-intro{color:var(--mut);font-size:15px;line-height:1.55}
-.st-hi{font-weight:760;font-size:22px;letter-spacing:-.03em;color:var(--ink);margin-bottom:6px}
+.st-hi{font-weight:650;font-size:22px;letter-spacing:-.03em;color:var(--ink);margin-bottom:6px}
 .st-intro p{margin:0 0 16px}
 .st-chips{display:flex;flex-wrap:wrap;gap:8px}
 .st-chips button{background:var(--wash);border:1px solid var(--line);border-radius:99px;padding:9px 14px;font-size:13.5px;
@@ -260,6 +261,6 @@ const CSS = `
 .st-compose input{flex:1;height:46px}
 .st-send{width:auto;padding:0 20px;height:46px;flex:0 0 auto}
 @keyframes stB{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
-.po button:focus-visible,.po a:focus-visible,.po input:focus-visible{outline:2px solid #3A2EFF;outline-offset:2px}
+.po button:focus-visible,.po a:focus-visible,.po input:focus-visible{outline:2px solid #0B0B0B;outline-offset:2px}
 @keyframes poIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 `;

@@ -114,7 +114,7 @@ export default function Embed({ params }: { params: { slug: string } }) {
       <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS }} /></div>
   );
 
-  const C = cfg.color || "#3A2EFF";
+  const C = cfg.color || "#0E6B50";
   const simple = !lookImage(cfg.look);
   const mood: Mood = busy ? "thinking" : voice.listening ? "listening" : voice.speaking ? "replied"
     : flash ?? (input.trim() ? "listening" : "idle");
@@ -201,12 +201,12 @@ function fallback(error?: string) {
 const CSS = `
 html,body{margin:0;height:100%;background:#fff}
 .em-load{height:100vh;display:flex;align-items:center;justify-content:center;gap:6px}
-.em-load i{width:7px;height:7px;border-radius:50%;background:#9C9CB0;animation:emBob 1.1s infinite}
+.em-load i{width:7px;height:7px;border-radius:50%;background:#767676;animation:emBob 1.1s infinite}
 .em-load i:nth-child(2){animation-delay:.15s}.em-load i:nth-child(3){animation-delay:.3s}
-.em{--line:#E6E6EE;--ink:#0B0B14;--ink-2:#55556A;--fade:#9C9CB0;--wash:#F5F5F9;
+.em{--line:#E8E8E8;--ink:#0B0B0B;--ink-2:#575757;--fade:#767676;--wash:#F5F5F5;
   --spring:cubic-bezier(.34,1.35,.64,1);
   height:100vh;display:flex;flex-direction:column;background:#fff;color:var(--ink);
-  font-family:"Geist","IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",sans-serif}
+  font-family:"Outfit","IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",sans-serif}
 .em{position:relative;isolation:isolate}
 .em-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);flex:none;background:#fff}
 .em-mark{width:38px;height:38px;border-radius:12px;background:var(--c);color:#fff;
@@ -221,7 +221,7 @@ html,body{margin:0;height:100%;background:#fff}
 .em-bub{max-width:84%;padding:10px 14px;font-size:14.5px;line-height:1.45;border-radius:18px;
   white-space:pre-wrap;animation:emPop .5s var(--spring) both}
 .em-bub.user{background:var(--c);color:#fff;border-end-end-radius:5px;transform-origin:bottom right}
-.em-bub.agent{background:#fff;box-shadow:0 1px 2px rgba(11,11,20,.06),0 6px 16px -10px rgba(11,11,20,.2);border-end-start-radius:5px;transform-origin:bottom left}
+.em-bub.agent{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 16px -10px rgba(0,0,0,.2);border-end-start-radius:5px;transform-origin:bottom left}
 .em-dots{display:flex;gap:4px;align-items:center;padding:14px}
 .em-dots i{width:6px;height:6px;border-radius:50%;background:var(--fade);animation:emBob 1.1s infinite}
 .em-dots i:nth-child(2){animation-delay:.15s}.em-dots i:nth-child(3){animation-delay:.3s}

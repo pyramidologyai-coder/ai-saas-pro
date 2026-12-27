@@ -37,6 +37,18 @@ artifact, "Automology — Where We Are".
   on for `damai-clinic` and `pyramidology-4`, and old alerts are waiting in the
   outbox. Clear those before switching cron back on.
 
+- 🟢 **Every page redesigned, 27 Dec, on the preview only.** No blue and no
+  Geist (Tarek turned both down). Automology itself is black, white and Outfit;
+  colour comes from the businesses, with the Simple man cut huge into it.
+  Landing, sign-in, signup, dashboard, chats, customer pages, bookings, portal,
+  reviews, staff, agency, group, master, 404 and error pages.
+  - Fixed on the way: fields drew at 13px because their font rule was invalid
+    (iPhones zoom on tap at that size); clients' shared links and tabs carried
+    Automology's name; phone modules rail, opening hours, finance figures and
+    the chats list broke on a phone; Copy buttons said nothing.
+  - Checked in a browser with sample data at 390 and 1440 wide. Not yet checked:
+    signed in with real data, on a real phone, or the email templates.
+  - Before this round: branch `draft-geist-blue`.
 - ✅ **Sign-in codes and money hidden by role (27 Dec).** Every role was sent
   the owner's and the team's codes. Codes now go to the owner only, money to
   owner and manager, cut on the server in `lib/role-view.ts`. Codes seen before

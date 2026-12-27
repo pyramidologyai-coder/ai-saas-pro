@@ -1,20 +1,18 @@
 "use client";
 
 /**
- * The owner's dashboard.
+ * Chats and bookings: conversations, the diary, and whoever is waiting.
  *
- * Design brief: a clinic reception desk runs on a day book — ruled lines, times
- * in the left margin, figures in a column you can scan down. That's the model
- * here: a ledger, not a SaaS dashboard. Figures are tabular and monospaced so
- * they line up; rows sit on hairline rules; the accent is the tenant's own
- * brand colour, so the page belongs to them rather than to us.
- *
- * Everything is quiet except one thing: the price field. That's the demo
- * closer, so that's where the boldness is spent.
+ * Read on a phone between customers, so each row is one thing with its actions
+ * beside it, and prices can be changed from here without opening the rest of
+ * the dashboard. The business's colour marks what can be pressed; brandVars
+ * swaps it for ink when they chose a pale one.
  */
 
 import { useState, useEffect, useCallback } from "react";
 import { Assistant } from "@/components/Assistant";
+import { Dots } from "@/components/Dots";
+import { brandVars } from "@/lib/colour";
 
 type Item = {
   id: string; name: string; description: string | null;
@@ -133,12 +131,13 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
     } finally { setActing(null); }
   }
 
-  if (!data) return <Shell><div style={S.quiet}>Loading</div></Shell>;
+  if (!data) return <Shell><Dots /></Shell>;
   if (!data.ok || !data.business) {
     return <Shell><div style={S.quiet}>No business found for &ldquo;{slug}&rdquo;.</div></Shell>;
   }
 
-  const C = data.business.color || "#3A2EFF";
+  const V = brandVars(data.business.color);
+  const C = V["--ct"];
   const st = data.stats!;
   const TABS: { id: Tab; label: string; n?: number }[] = [
     { id: "services", label: "Services & prices" },
@@ -149,13 +148,11 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
 
   return (
     <Shell>
-      <div style={{ ...S.accent, background: C }} />
-
       <header style={S.head}>
         <div>
           <h1 style={S.biz}>{data.business.name}</h1>
           <p style={S.sub}>
-            <span style={{ ...S.live, background: C }} />
+            <span style={S.live} />
             {data.business.agent} is answering
             {/* Money is only sent to owners and managers (lib/role-view.ts). */}
             {data.business.wallet != null && <> · credit{" "}
@@ -171,7 +168,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
         </div>
       </header>
 
-      <section style={S.figures}>
+      <section className="ch-figs" style={S.figures}>
         <Fig n={st.conversations} l="conversations" />
         <Fig n={st.messages} l="messages" />
         <Fig n={st.bookings} l="upcoming" />
@@ -185,7 +182,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
           const on = tab === t.id;
           return (
             <button key={t.id} role="tab" aria-selected={on} onClick={() => setTab(t.id)}
-              style={{ ...S.tab, color: on ? "#0B0B14" : "#55556A",
+              style={{ ...S.tab, color: on ? "#0B0B0B" : "#575757",
                        borderBottomColor: on ? C : "transparent" }}>
               {t.label}
               {t.n ? <span style={S.count}>{t.n}</span> : null}
@@ -222,8 +219,8 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
                       onKeyDown={e => { if (e.key === "Enter" && dirty) savePrice(item); }}
                       style={{
                         ...S.price,
-                        borderBottomColor: dirty ? C : "#E6E6EE",
-                        color: dirty ? C : "#0B0B14",
+                        borderBottomColor: dirty ? C : "#E8E8E8",
+                        color: dirty ? C : "#0B0B0B",
                       }}
                     />
                     <button onClick={() => savePrice(item)}
@@ -231,9 +228,9 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
                       style={{
                         ...S.save,
                         background: dirty ? C : "transparent",
-                        color: dirty ? "#fff" : "#B4B3AC",
+                        color: dirty ? "#fff" : "#767676",
                         cursor: dirty ? "pointer" : "default",
-                        borderColor: dirty ? C : "#E6E6EE",
+                        borderColor: dirty ? C : "#E8E8E8",
                       }}>
                       {saving === item.id ? "Saving" : "Save"}
                     </button>
@@ -253,7 +250,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
                   <span style={S.rowMain}>
                     <span style={S.name}>
                       {c.customer}
-                      {c.status === "escalated" && <span style={S.flag}>escalated</span>}
+                      {c.status === "escalated" && <span style={S.flag}>Needs you</span>}
                     </span>
                     <span style={S.desc}>{c.last_message ?? "—"}</span>
                   </span>
@@ -271,12 +268,12 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
           (data.bookings ?? []).length === 0
             ? <Empty text="No bookings yet. Try booking through the chat." />
             : (data.bookings ?? []).map(b => (
-                <div key={b.id} data-row style={S.row}>
-                  <div style={{ ...S.mono, ...S.time, color: C }}>{b.local_time}</div>
+                <div key={b.id} data-row className="ch-book" style={S.row}>
+                  <div className="ch-time" style={{ ...S.mono, ...S.time, color: C }}>{b.local_time}</div>
                   <div style={S.rowMain}>
                     <div style={S.name}>
                       {b.service ?? "—"}
-                      {b.first_visit && <span style={S.flag}>first visit</span>}
+                      {b.first_visit && <span style={S.flag}>First visit</span>}
                     </div>
                     <div style={S.desc}>
                       {b.customer}
@@ -284,7 +281,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
                       {b.reason ? ` · ${b.reason}` : ""}
                     </div>
                   </div>
-                  <div style={S.rightCol}>
+                  <div className="ch-right" style={S.rightCol}>
                     {b.price != null && (
                       <div style={S.mono}>{b.currency} {Number(b.price).toFixed(2)}</div>
                     )}
@@ -315,7 +312,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
                 <div key={e.id} data-row style={S.row}>
                   <div style={S.rowMain}>
                     <div style={S.name}>{e.customer}</div>
-                    <div style={S.desc}>{e.reason.replace(/_/g, " ")}</div>
+                    <div style={S.desc}>{sentence(e.reason)}</div>
                   </div>
                   <div style={S.rightCol}>
                     <div style={{ ...S.mono, ...S.faint }}>
@@ -330,7 +327,7 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
                         Mark handled
                       </button>
                     ) : (
-                      <div style={{ ...S.faint, ...S.mono }}>resolved</div>
+                      <div style={{ ...S.faint, ...S.mono }}>Handled</div>
                     )}
                   </div>
                 </div>
@@ -345,20 +342,20 @@ export default function Dashboard({ params }: { params: { slug: string } }) {
               <div>
                 <div style={S.name}>{thread.customer ?? "Conversation"}</div>
                 <div style={S.desc}>
-                  {thread.status ?? ""}
+                  {sentence(thread.status ?? "")}
                   {thread.cost != null && ` · $${Number(thread.cost).toFixed(4)}`}
                 </div>
               </div>
               <button onClick={() => setThread(null)} style={S.close} aria-label="Close">×</button>
             </div>
             <div style={S.panelBody}>
-              {threadBusy && <div style={S.quiet}>Loading</div>}
+              {threadBusy && <Dots />}
               {!threadBusy && (thread.messages ?? []).length === 0 && (
                 <div style={S.quiet}>No messages.</div>
               )}
               {(thread.messages ?? []).map((m, i) => (
                 <div key={i} style={m.sender_type === "customer" ? S.msgIn : S.msgOut}>
-                  <div style={{ ...S.mono, ...S.faint, marginBottom: 3 }}>
+                  <div style={{ ...S.mono, ...S.faint, color: "inherit", opacity: 0.65, marginTop: 0, marginBottom: 3 }}>
                     {m.sender_type === "customer" ? thread.customer : data.business!.agent} · {m.at}
                   </div>
                   <div style={S.msgBody}>{m.body}</div>
@@ -385,6 +382,16 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div style={S.page}>
       <div style={S.sheet}>{children}</div>
       <style>{`
+        .ch-figs { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; }
+        @media (max-width: 640px) { .ch-figs { grid-template-columns: repeat(3, auto); } }
+        /* When, what, then the price and its buttons on one line: side by side
+           they wrapped into each other on a phone. */
+        @media (max-width: 640px) {
+          .ch-book { gap: 6px !important; padding: 18px 0 !important; }
+          .ch-time { width: 100% !important; }
+          .ch-right { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-top: 8px; text-align: start !important; }
+        }
+        [role=tablist]::-webkit-scrollbar { display: none; }
         input:focus-visible, button:focus-visible, a:focus-visible {
           outline: 2px solid currentColor; outline-offset: 3px;
         }
@@ -403,71 +410,75 @@ function Shell({ children }: { children: React.ReactNode }) {
 function Fig({ n, l, alert }: { n: number | string; l: string; alert?: boolean }) {
   return (
     <div>
-      <div style={{ ...S.figN, color: alert ? "#D93A2B" : "#0B0B14" }}>{n}</div>
+      <div style={{ ...S.figN, color: alert ? "#D93A2B" : "#0B0B0B" }}>{n}</div>
       <div style={S.figL}>{l}</div>
     </div>
   );
+}
+
+/** "wants_a_person" as someone would write it. */
+function sentence(t: string): string {
+  const s = t.replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function Empty({ text }: { text: string }) {
   return <div style={S.empty}>{text}</div>;
 }
 
-const MONO = "\"Geist Mono\", ui-monospace, Menlo, monospace";
-const SANS = "\"Geist\", system-ui, -apple-system, 'Segoe UI', sans-serif";
+const SANS = "\"Outfit\", \"Alexandria\", system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 const S: Record<string, React.CSSProperties> = {
-  page: { minHeight: "100vh", background: "#F5F5F9", fontFamily: SANS, color: "#0B0B14", paddingBottom: 60 },
-  sheet: { maxWidth: 960, margin: "0 auto", background: "#FFFFFF", minHeight: "100vh", boxShadow: "0 0 0 1px #E6E6EE" },
-  accent: { display: "none" },
-  quiet: { padding: "80px 28px", textAlign: "center", color: "#9C9CB0", fontSize: 14 },
+  page: { minHeight: "100vh", background: "#F5F5F5", fontFamily: SANS, color: "#0B0B0B", paddingBottom: 60 },
+  sheet: { maxWidth: 1040, margin: "0 auto", background: "#FFFFFF", minHeight: "100vh", boxShadow: "0 0 0 1px #E8E8E8" },
+  quiet: { padding: "80px 28px", textAlign: "center", color: "#767676", fontSize: 17 },
 
-  head: { padding: "40px 32px 28px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" },
-  biz: { fontSize: 44, fontWeight: 780, letterSpacing: "-0.05em", lineHeight: 0.95, margin: 0 },
-  sub: { fontSize: 15, color: "#55556A", marginTop: 12, display: "flex", alignItems: "center", gap: 7 },
-  live: { width: 6, height: 6, borderRadius: "50%", display: "inline-block" },
-  link: { fontSize: 13, textDecoration: "none", border: "1px solid", borderRadius: 10, padding: "7px 13px", fontWeight: 500 },
+  head: { padding: "36px clamp(18px, 4vw, 32px) 28px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" },
+  biz: { fontSize: "clamp(44px, 7vw, 76px)", fontWeight: 600, letterSpacing: "-0.045em", lineHeight: 0.92, margin: 0 },
+  sub: { fontSize: 17, color: "#575757", marginTop: 12, display: "flex", alignItems: "center", gap: 7 },
+  live: { width: 8, height: 8, background: "#1DB45A", borderRadius: "50%", display: "inline-block" },
+  link: { fontSize: 15.5, textDecoration: "none", border: "1px solid", borderRadius: 99, padding: "11px 18px", fontWeight: 500 },
 
-  figures: { display: "flex", gap: 40, padding: "0 32px 28px", flexWrap: "wrap", borderBottom: "1px solid #E6E6EE" },
-  figN: { fontSize: 34, fontWeight: 760, letterSpacing: "-0.05em", lineHeight: 1, fontVariantNumeric: "tabular-nums" },
-  figL: { fontFamily: MONO, fontSize: 11, color: "#55556A", textTransform: "uppercase", letterSpacing: ".08em", marginTop: 8 },
+  figures: { gap: "24px 20px", padding: "0 clamp(18px, 4vw, 32px) 30px", borderBottom: "1px solid #E8E8E8" },
+  figN: { fontSize: 44, fontWeight: 500, letterSpacing: "-0.04em", lineHeight: 1, fontVariantNumeric: "tabular-nums" },
+  figL: { fontSize: 15, color: "#575757", marginTop: 8 },
 
-  tabs: { display: "flex", padding: "0 26px", borderBottom: "1px solid #E6E6EE", overflowX: "auto" },
-  tab: { background: "none", border: 0, borderBottom: "2px solid transparent", padding: "15px 8px", margin: "0 6px -1px", fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" },
-  count: { marginLeft: 7, fontFamily: MONO, fontSize: 11.5, color: "#9C9CB0" },
+  tabs: { display: "flex", padding: "0 clamp(4px, 2.6vw, 18px)", borderBottom: "1px solid #E8E8E8", overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" },
+  tab: { background: "none", border: 0, borderBottom: "2px solid transparent", padding: "16px 8px", margin: "0 6px", fontSize: 17, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" },
+  count: { marginLeft: 7, fontSize: 15, color: "#767676" },
 
-  main: { padding: "8px 32px 0" },
-  lead: { fontSize: 15, color: "#55556A", lineHeight: 1.55, margin: "16px 0 6px", maxWidth: "60ch" },
+  main: { padding: "8px clamp(18px, 4vw, 32px) 0" },
+  lead: { fontSize: 17, color: "#575757", lineHeight: 1.55, margin: "16px 0 6px", maxWidth: "60ch" },
 
-  row: { display: "flex", alignItems: "center", gap: 16, padding: "15px 0", borderBottom: "1px solid #EEEEF4", flexWrap: "wrap" },
-  rowMain: { flex: 1, minWidth: 180 },
-  name: { fontSize: 15.5, fontWeight: 650, letterSpacing: "-0.015em" },
-  desc: { fontSize: 13.5, color: "#55556A", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "52ch" },
-  mono: { fontFamily: MONO, fontSize: 12.5, fontVariantNumeric: "tabular-nums" },
-  faint: { color: "#9C9CB0", fontSize: 11.5, marginTop: 3 },
-  dur: { color: "#9C9CB0", width: 40, textAlign: "right" },
-  time: { width: 108, fontSize: 13, fontWeight: 500 },
+  row: { display: "flex", alignItems: "center", gap: 16, padding: "15px 0", borderBottom: "1px solid #EFEFEF", flexWrap: "wrap" },
+  rowMain: { flex: 1, minWidth: 170, display: "block", overflow: "hidden" },
+  name: { display: "block", fontSize: 18, fontWeight: 600, letterSpacing: "-0.015em" },
+  desc: { display: "block", fontSize: 15, color: "#575757", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "52ch" },
+  mono: { fontSize: 16, fontVariantNumeric: "tabular-nums" },
+  faint: { color: "#767676", fontSize: 14, marginTop: 3 },
+  dur: { color: "#767676", width: 40, textAlign: "right" },
+  time: { width: 132, fontSize: 16, fontWeight: 600 },
   rightCol: { textAlign: "right", minWidth: 76 },
-  flag: { marginLeft: 8, fontFamily: MONO, fontSize: 10, color: "#D93A2B", border: "1px solid #F3C4BE", padding: "1px 5px", borderRadius: 10, textTransform: "uppercase", letterSpacing: ".05em" },
+  flag: { display: "inline-block", whiteSpace: "nowrap", marginLeft: 8, fontSize: 14, fontWeight: 500, letterSpacing: 0, color: "#C2301F", background: "#FDECEA", padding: "3px 9px", borderRadius: 99, },
 
   priceGroup: { display: "flex", alignItems: "baseline", gap: 8 },
-  cur: { fontFamily: MONO, fontSize: 11, color: "#9C9CB0" },
-  price: { width: 84, border: 0, borderBottom: "2px solid", background: "transparent", padding: "3px 0", fontSize: 17, fontFamily: MONO, fontVariantNumeric: "tabular-nums", textAlign: "right", fontWeight: 500 },
-  save: { border: "1px solid", borderRadius: 10, padding: "6px 14px", fontSize: 12.5, fontWeight: 500, fontFamily: "inherit", transition: "background .15s" },
+  cur: { fontSize: 15, color: "#767676" },
+  price: { width: 84, border: 0, borderBottom: "2px solid", background: "transparent", padding: "3px 0", fontSize: 20, fontVariantNumeric: "tabular-nums", textAlign: "right", fontWeight: 500 },
+  save: { border: "1px solid", borderRadius: 99, height: 40, padding: "0 18px", fontSize: 15, fontWeight: 500, fontFamily: "inherit", transition: "background .15s" },
 
-  empty: { padding: "44px 0", textAlign: "center", color: "#9C9CB0", fontSize: 13.5 },
-  rowBtn: { background: "none", border: 0, borderBottom: "1px solid #EEEEF4", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit", color: "inherit" },
-  linkQuiet: { fontSize: 13, textDecoration: "none", border: "1px solid #E6E6EE", color: "#55556A", borderRadius: 10, padding: "7px 13px" },
+  empty: { padding: "72px 0", textAlign: "center", color: "#767676", fontSize: 17 },
+  rowBtn: { background: "none", border: 0, borderBottom: "1px solid #EFEFEF", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit", color: "inherit" },
+  linkQuiet: { fontSize: 15.5, textDecoration: "none", border: "1px solid #E8E8E8", color: "#575757", borderRadius: 99, padding: "11px 18px" },
   actions: { display: "flex", gap: 6, justifyContent: "flex-end", marginTop: 5 },
-  act: { background: "none", border: "1px solid", borderRadius: 10, padding: "4px 10px", fontSize: 11.5, cursor: "pointer", fontFamily: "inherit" },
-  actQuiet: { background: "none", border: "1px solid #E6E6EE", color: "#9C9CB0", borderRadius: 10, padding: "4px 10px", fontSize: 11.5, cursor: "pointer", fontFamily: "inherit" },
-  overlay: { position: "fixed", inset: 0, background: "rgba(11,11,20,.32)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "flex-end", zIndex: 40 },
+  act: { background: "none", border: "1px solid", borderRadius: 99, height: 40, padding: "0 16px", fontSize: 15, fontWeight: 550, cursor: "pointer", fontFamily: "inherit" },
+  actQuiet: { background: "none", border: "1px solid #E8E8E8", color: "#767676", borderRadius: 99, height: 40, padding: "0 16px", fontSize: 15, fontWeight: 550, cursor: "pointer", fontFamily: "inherit" },
+  overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,.32)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "flex-end", zIndex: 90 },
   panel: { width: "min(460px, 100vw)", background: "#FFFFFF", height: "100vh", display: "flex", flexDirection: "column", boxShadow: "-8px 0 40px rgba(20,23,26,.16)" },
-  panelHead: { padding: "20px 22px", borderBottom: "1px solid #E6E6EE", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
-  close: { background: "none", border: 0, fontSize: 22, lineHeight: 1, color: "#9C9CB0", cursor: "pointer", padding: 0 },
+  panelHead: { padding: "20px 22px", borderBottom: "1px solid #E8E8E8", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
+  close: { background: "#F5F5F5", borderRadius: "50%", border: 0, fontSize: 22, lineHeight: 1, color: "#575757", cursor: "pointer", padding: 0, width: 44, height: 44 },
   panelBody: { flex: 1, overflowY: "auto", padding: "18px 22px" },
-  msgIn: { marginBottom: 16 },
-  msgOut: { marginBottom: 16, paddingLeft: 20 },
-  msgBody: { fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-wrap" },
-  toast: { position: "fixed", left: "50%", bottom: 26, transform: "translateX(-50%)", background: "#0B0B14", color: "#FFFFFF", borderLeft: "4px solid", borderRadius: 14, padding: "13px 18px", fontSize: 14.5, fontWeight: 550, boxShadow: "0 20px 40px -16px rgba(11,11,20,.6)", maxWidth: "min(92vw, 460px)", lineHeight: 1.5 },
+  msgIn: { marginBottom: 14, marginRight: 36, padding: "11px 15px", borderRadius: "20px 20px 20px 6px", background: "#F5F5F5" },
+  msgOut: { marginBottom: 14, marginLeft: 36, padding: "11px 15px", borderRadius: "20px 20px 6px 20px", background: "#0B0B0B", color: "#fff" },
+  msgBody: { fontSize: 16.5, lineHeight: 1.55, whiteSpace: "pre-wrap" },
+  toast: { position: "fixed", left: "50%", bottom: 26, transform: "translateX(-50%)", background: "#0B0B0B", color: "#FFFFFF", borderLeft: "4px solid", borderRadius: 14, padding: "13px 18px", fontSize: 14.5, fontWeight: 550, boxShadow: "0 20px 40px -16px rgba(0,0,0,.6)", maxWidth: "min(92vw, 460px)", lineHeight: 1.5 },
 };

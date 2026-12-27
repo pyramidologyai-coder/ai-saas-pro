@@ -10,6 +10,9 @@ export const metadata = {
     title: "Automology",
     description: "An AI receptionist for small businesses.",
     type: "website",
+    // A client's own pages replace this whole block (lib/tenantMeta.ts), so the
+    // picture with our name on it never appears on their links.
+    images: [{ url: "/brand/og.jpg", width: 1200, height: 630, alt: "Automology: the front desk that never closes." }],
   },
 };
 

@@ -113,8 +113,8 @@ export const PRESENCE_CSS = `
 .ps-photo { background: color-mix(in oklab, var(--c) 11%, #fff); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 26px 20px; }
 .ps-photo .ps-disc { position: absolute; z-index: -1; width: 120%; aspect-ratio: 1; border-radius: 50%; left: -10%; top: 46%; background: color-mix(in oklab, var(--c2) 26%, #fff); }
 .ps-arch { position: relative; width: min(214px, 76%); aspect-ratio: 4 / 5; flex: none; border-radius: 999px 999px 26px 26px; overflow: hidden;
-  outline: 2px solid var(--c); outline-offset: 6px; box-shadow: 0 26px 40px -26px rgba(11,11,20,.55); transition: outline-color .3s; }
+  outline: 2px solid var(--c); outline-offset: 6px; box-shadow: 0 26px 40px -26px rgba(0,0,0,.55); transition: outline-color .3s; }
 .ps-arch.busy { outline-color: var(--c2); }
-.ps-photo .ps-plate { text-align: center; color: #0B0B14; }
-.ps-photo .ps-plate small { justify-content: center; font-size: 13.5px; color: #55556A; margin-top: 4px; }
+.ps-photo .ps-plate { text-align: center; color: #0B0B0B; }
+.ps-photo .ps-plate small { justify-content: center; font-size: 13.5px; color: #575757; margin-top: 4px; }
 `;
