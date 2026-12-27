@@ -133,14 +133,21 @@ export async function POST(req: NextRequest) {
 
     // Domain whitelist — before spending anything.
     // The browser sets Origin; it cannot be forged by page JavaScript.
-    const origin = req.headers.get("origin");
-    const { data: allowed } = await db.rpc("is_domain_allowed", {
-      p_slug: slug,
-      p_origin: origin,
-    });
-    if (allowed !== true) {
-      console.warn(`blocked origin "${origin}" for tenant "${slug}"`);
-      return NextResponse.json({ error: "origin_not_allowed" }, { status: 403 });
+    //
+    // Our own webhooks have no web page, so they send no Origin, and the
+    // database allows that for trial businesses only. Every WhatsApp and
+    // Telegram message to a paying business was refused here, and the customer
+    // got silence. They have already proved who they are, for this slug, above.
+    if (!viaChannel) {
+      const origin = req.headers.get("origin");
+      const { data: allowed } = await db.rpc("is_domain_allowed", {
+        p_slug: slug,
+        p_origin: origin,
+      });
+      if (allowed !== true) {
+        console.warn(`blocked origin "${origin}" for tenant "${slug}"`);
+        return NextResponse.json({ error: "origin_not_allowed" }, { status: 403 });
+      }
     }
 
     // Which agent. A business can run several: a public receptionist, an
