@@ -10,10 +10,10 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { isRtl, detectLang, type LangCode } from "@/lib/i18n";
+import { isRtl, detectLang, COPY, fill, type LangCode } from "@/lib/i18n";
 import { GUIDE_CSS, type Mood } from "@/components/Guide";
 import { LIVE_FACE_CSS } from "@/components/LiveFace";
-import { ChatRoom, CHAT_CSS, roomVars, refreshBookings, useKeptChat, type Msg, type RoomService } from "@/components/ChatRoom";
+import { ChatRoom, CHAT_CSS, roomVars, refreshBookings, useKeptChat, useStaffReplies, type Msg, type RoomService } from "@/components/ChatRoom";
 import { useBrandPair } from "@/lib/logoColour";
 import { lookImage, type Look } from "@/lib/looks";
 import { lookFontHref, LOOK_FACE, LOOK_WEIGHT } from "@/lib/lookFonts";
@@ -80,6 +80,7 @@ export default function Embed({ params }: { params: { slug: string } }) {
   }, [slug]);
 
   useKeptChat(`automology-chat-${slug}`, messages, setMessages);
+  const held = useStaffReplies(slug, session, messages, setMessages);
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
 
@@ -111,7 +112,8 @@ export default function Embed({ params }: { params: { slug: string } }) {
         body: JSON.stringify({ slug, session, message: clean }),
       });
       const d = await res.json();
-      setMessages(m => [...m, { role: "agent", text: d.reply ?? fallback(d.error),
+      // Empty while a person has the conversation; see useStaffReplies.
+      if (!d.held) setMessages(m => [...m, { role: "agent", text: d.reply || fallback(d.error),
                                 booking: d.booking ?? undefined, times: d.times?.length ? d.times : undefined }]);
       if (d.changed) refreshBookings(messagesRef.current).then(fresh =>
         setMessages(now => now.map((m, i) => (fresh[i]?.booking ? { ...m, booking: fresh[i].booking } : m))));
@@ -147,7 +149,7 @@ export default function Embed({ params }: { params: { slug: string } }) {
                 input={input} setInput={setInput} onSend={send} inputRef={inputRef}
                 voice={voice} sound={sound} onSound={toggleSound} onTalk={talk}
                 onClose={framed ? () => { voice.hush(); window.parent.postMessage("automology:close", "*"); } : undefined}
-                note={cfg.business_name} />
+                note={held ? fill(COPY[lang].inPerson, { business: cfg.business_name }) : cfg.business_name} />
       <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS + LIVE_FACE_CSS + CHAT_CSS }} />
     </div>
   );

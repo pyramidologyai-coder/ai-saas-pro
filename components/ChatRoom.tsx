@@ -20,7 +20,7 @@
  * the voice, because the two pages differ there.
  */
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { Guide, useMoodPose, useReducedMotion, type Mood } from "@/components/Guide";
 import { LiveFace } from "@/components/LiveFace";
 import { AgentFace } from "@/components/AgentFace";
@@ -38,6 +38,8 @@ export type Booking = {
 export type Msg = {
   role: "user" | "agent"; text: string;
   booking?: Booking; times?: { label: string; time: string }[];
+  /** Written by a person in the inbox, not the agent. id stops it being drawn twice. */
+  staff?: boolean; id?: string;
 };
 export type RoomService = { name: string; price: number | null; currency: string; minutes: number | null };
 
@@ -79,6 +81,64 @@ export function useKeptChat(key: string, messages: Msg[], setMessages: (m: Msg[]
     try { sessionStorage.setItem(key, JSON.stringify(messages.slice(-60))); } catch { /* private mode */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, messages]);
+}
+
+/**
+ * Replies a person writes in the inbox, fetched while the page is open.
+ *
+ * Polls every 15 seconds while the tab is in view, and only for a session that
+ * has a conversation worth watching: one the customer spoke in on this page,
+ * one with activity in the last day, or one a person is holding. A visitor who
+ * only looks at the prices costs one request. The last reply seen is kept in
+ * localStorage, so a reply written after the customer left is shown when they
+ * come back, and not shown twice.
+ *
+ * Returns whether a person has the conversation, for the line under the name.
+ */
+export function useStaffReplies(
+  slug: string, session: string, messages: Msg[], setMessages: Dispatch<SetStateAction<Msg[]>>,
+): boolean {
+  const [held, setHeld] = useState(false);
+  const seen = useRef(messages);
+  seen.current = messages;
+  const spoke = messages.some(m => m.role === "user");
+  useEffect(() => {
+    if (!slug || !session) return;
+    const key = `automology-seen-${slug}`;
+    let after = "";
+    try { after = localStorage.getItem(key) ?? ""; } catch { /* private mode */ }
+    let live = true;
+    let timer: number | undefined;
+    const tick = async () => {
+      let watch = spoke;
+      if (document.visibilityState === "visible") {
+        try {
+          const qs = new URLSearchParams({ slug, session });
+          if (after) qs.set("after", after);
+          const d = await (await fetch(`/api/chat/replies?${qs}`, { cache: "no-store" })).json();
+          if (!live) return;
+          if (d?.ok) {
+            setHeld(!!d.held);
+            const got = (d.messages ?? []) as { id: string; body: string; at: string }[];
+            const fresh = got.filter(m => !seen.current.some(x => x.id === m.id));
+            if (fresh.length) {
+              setMessages(cur => [...cur, ...fresh.map(m => ({ role: "agent" as const, text: m.body, staff: true, id: m.id }))]);
+            }
+            if (got.length) {
+              after = got[got.length - 1].at;
+              try { localStorage.setItem(key, after); } catch { /* private mode */ }
+            }
+            const recent = !!d.last_at && Date.now() - Date.parse(d.last_at) < 86_400_000;
+            watch = spoke || !!d.held || (!!d.conversation && recent);
+          }
+        } catch { /* the next tick tries again */ }
+      }
+      if (live && watch) timer = window.setTimeout(tick, 15_000);
+    };
+    tick();
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [slug, session, spoke, setMessages]);
+  return held;
 }
 
 /** After a move or a cancellation, the cards already on screen are out of date.
@@ -172,7 +232,8 @@ export function ChatRoom({
       <div className="cr-log" ref={log} role="log" aria-live="polite">
         <div className="cr-col">
           {messages.map((m, i) => (
-            <div key={i} className={`cr-row ${m.role} ${messages[i + 1]?.role === m.role ? "" : "end"}`}>
+            <div key={i} className={`cr-row ${m.role} ${m.staff ? "staff" : ""} ${messages[i + 1]?.role === m.role ? "" : "end"}`}>
+              {m.staff && !messages[i - 1]?.staff && <span className="cr-from">{fill(t.fromTeam, { business })}</span>}
               <div className="cr-b" dir="auto">{m.text}</div>
               {m.booking && <Ticket b={m.booking} business={business} lang={lang} timezone={timezone}
                                     address={address} mapUrl={mapUrl} fresh={i === messages.length - 1} />}
@@ -397,6 +458,7 @@ export const CHAT_CSS = `
 [dir="rtl"] .cr-row.agent .cr-b, .cr-row.user .cr-b { transform-origin: 100% 100%; }
 [dir="rtl"] .cr-row.user .cr-b { transform-origin: 0 100%; }
 .cr-row.user .cr-b { background: var(--me); color: #fff; }
+.cr-from { font-size: 12px; opacity: .75; margin: 6px 4px 3px; }
 .cr-row.agent.end .cr-b { border-end-start-radius: 6px; }
 .cr-row.user.end .cr-b { border-end-end-radius: 6px; }
 .cr[data-fresh] .cr-b { font-size: 19px; line-height: 1.35; padding: 16px 20px; border-radius: 28px; border-end-start-radius: 6px; max-width: 88%; }

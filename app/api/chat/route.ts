@@ -110,6 +110,13 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (dupe) {
+      // A repeat of a message sent while a person held the conversation had no
+      // agent reply. Answering it with the last one would resend an old answer.
+      const { data: held } = await db.from("conversations").select("human_until")
+        .eq("id", dupe.conversation_id).maybeSingle();
+      if (held?.human_until && new Date(held.human_until) > new Date()) {
+        return NextResponse.json({ reply: "", held: true, conversation_id: dupe.conversation_id });
+      }
       const { data: prev } = await db
         .from("messages")
         .select("body")
@@ -207,7 +214,7 @@ export async function POST(req: NextRequest) {
 
     let { data: conversation } = await db
       .from("conversations")
-      .select("id, ai_cost_usd, status, ai_employee_id")
+      .select("id, ai_cost_usd, status, ai_employee_id, human_until")
       .eq("tenant_id", tenant.id)
       .eq("customer_id", customer.id)
       .in("status", ["open", "escalated"])
@@ -224,7 +231,7 @@ export async function POST(req: NextRequest) {
           customer_id: customer.id,
           channel,
         })
-        .select("id, ai_cost_usd, status, ai_employee_id")
+        .select("id, ai_cost_usd, status, ai_employee_id, human_until")
         .single();
       conversation = created!;
     }
@@ -263,6 +270,19 @@ export async function POST(req: NextRequest) {
           reply: "One moment please.", conversation_id: conversation.id, error: "rate_limited",
         }, { status: 429 });
       }
+    }
+    // A person has this conversation (they replied from the inbox within the
+    // last 30 minutes). Keep what the customer says for them and stay quiet:
+    // two voices answering at once is worse than either. The empty reply is
+    // what the Telegram and WhatsApp webhooks already treat as "send nothing";
+    // the web page reads held and waits for the person's answer.
+    if ((conversation as any).human_until && new Date((conversation as any).human_until) > new Date()) {
+      const { error: heldError } = await db.from("messages").insert({
+        tenant_id: tenant.id, conversation_id: conversation.id,
+        sender_type: "customer", body: message, idempotency_key: idempotencyKey,
+      });
+      if (heldError) console.error(`messages insert failed for ${conversation.id}:`, heldError.message);
+      return NextResponse.json({ reply: "", held: true, conversation_id: conversation.id });
     }
     if (Number(tenant.wallet_balance_usd) <= 0) {
       return NextResponse.json({

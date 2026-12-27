@@ -24,7 +24,7 @@ import { BrushMan } from "@/components/BrushMan";
 import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { LIVE_FACE_CSS } from "@/components/LiveFace";
-import { ChatRoom, RoomScene, CHAT_CSS, roomVars, refreshBookings, useKeptChat, type Msg } from "@/components/ChatRoom";
+import { ChatRoom, RoomScene, CHAT_CSS, roomVars, refreshBookings, useKeptChat, useStaffReplies, type Msg } from "@/components/ChatRoom";
 import { lookFontHref, LOOK_FACE, LOOK_WEIGHT } from "@/lib/lookFonts";
 import { useBrandPair } from "@/lib/logoColour";
 import { isPale } from "@/lib/colour";
@@ -142,6 +142,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   // while the agent still remembered everything.
   useKeptChat(`automology-chat-${slug}`, messages, setMessages);
   useEffect(() => { if (messages.length > 1) pinnedAgent.current = null; }, [messages]);
+  const held = useStaffReplies(slug, session, messages, setMessages);
 
   useEffect(() => {
     const m = window.matchMedia("(max-width: 900px)");
@@ -271,7 +272,9 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
       const d = await res.json();
       // Spent the pin: the conversation owns the agent from here on.
       pinnedAgent.current = null;
-      setMessages(m => [...m, { role: "agent", text: d.reply ?? fallbackText(d.error),
+      // While a person has the conversation the agent stays quiet and the
+      // reply is empty; theirs arrives through useStaffReplies.
+      if (!d.held) setMessages(m => [...m, { role: "agent", text: d.reply || fallbackText(d.error),
                                 booking: d.booking ?? undefined, times: d.times?.length ? d.times : undefined }]);
       if (d.changed) refreshBookings(messagesRef.current).then(fresh =>
         setMessages(now => now.map((m, i) => (fresh[i]?.booking ? { ...m, booking: fresh[i].booking } : m))));
@@ -396,7 +399,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
                         messages={messages} busy={busy} suggestions={cfg.suggestions} services={cfg.services}
                         input={input} setInput={setInput} onSend={send} inputRef={inputRef}
                         voice={voice} sound={sound} onSound={toggleSound} onTalk={talk}
-                        onClose={phone ? closeChat : undefined} note={phone ? cfg.business_name : t.poweredNote} />
+                        onClose={phone ? closeChat : undefined} note={held ? fill(t.inPerson, { business: cfg.business_name }) : phone ? cfg.business_name : t.poweredNote} />
             </div>
           </div>
         </section>
