@@ -37,6 +37,13 @@ artifact, "Automology — Where We Are".
   on for `damai-clinic` and `pyramidology-4`, and old alerts are waiting in the
   outbox. Clear those before switching cron back on.
 
+- 🟢 **The page's opening screen on a phone is the same room, 27 Dec, preview.**
+  The receptionist fills the screen with the headline standing in it, so opening
+  the chat changes only the words. The footer has the Simple man cut into it.
+  - Fixed on the way: the page header never stuck to the top while scrolling;
+    dark greens and reds were treated as black and lost their second colour.
+  - Damai's saved colour is now deep forest `#0B3B2E` (was blue). Same database
+    as production, so the live page has the new colour with the old design.
 - 🟢 **The customer chat is a room, 27 Dec, on the preview only.** One component,
   `components/ChatRoom.tsx`, on the business's page and in the website widget.
   Their colour edge to edge; the Simple man greets large, then steps back into

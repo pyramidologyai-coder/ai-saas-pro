@@ -24,7 +24,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { Guide, useMoodPose, useReducedMotion, type Mood } from "@/components/Guide";
 import { LiveFace } from "@/components/LiveFace";
 import { AgentFace } from "@/components/AgentFace";
-import { isPale, shade } from "@/lib/colour";
+import { isGrey, isPale, shade, standsOut } from "@/lib/colour";
 import { companion } from "@/lib/logoColour";
 import { COPY, fill, type LangCode } from "@/lib/i18n";
 import { lookImage, tradeFor, type Look } from "@/lib/looks";
@@ -48,11 +48,13 @@ export function roomVars(c: string, c2?: string): Record<string, string> {
   const nearBlack = !isPale(c) && /^#(?:[0-3][0-9a-f]){3}$/i.test(c);
   // The companion of a black is a slightly lighter black, which nobody would
   // see a button in.
-  const second = nearBlack && (!c2 || c2 === companion(c)) ? "#E6E6E6" : c2 ?? companion(c);
+  const second = nearBlack && isGrey(c) && (!c2 || c2 === companion(c)) ? "#E6E6E6" : c2 ?? companion(c);
   return {
     "--c": c, "--c2": second, "--wall": `color-mix(in oklab, ${shade(shade(c))} 68%, ${c})`,
     "--on": isPale(c) ? "#0B0B0B" : "#fff", "--on2": isPale(second) ? "#0B0B0B" : "#fff",
     "--me": nearBlack ? `color-mix(in oklab, ${c} 74%, #fff)` : `color-mix(in oklab, ${c} 26%, #0B0B0B)`,
+    // The second colour as lettering on the first, where it can be read there.
+    "--pop": standsOut(c, second) ? second : isPale(c) ? "#0B0B0B" : "#fff",
     "--prop": isPale(c) ? second : `color-mix(in oklab, ${c} 58%, #0B0B0B)`,
     "--fig": isPale(c) ? "#0B0B0B" : "#fff",
   };
@@ -139,12 +141,7 @@ export function ChatRoom({
 
   return (
     <div className="cr" data-look={face ? "face" : "simple"} data-fresh={fresh ? "" : undefined} data-mood={mood}>
-      <div className="cr-scene" aria-hidden>
-        <span className="cr-sun" />
-        {face
-          ? <span className="cr-photo"><LiveFace look={look!} mood={mood} name="" /></span>
-          : <Stander look={look} mood={mood} sector={sector} />}
-      </div>
+      <RoomScene look={look} mood={mood} sector={sector} />
 
       <header className="cr-top">
         {face && <span className="cr-mini"><AgentFace look={look} name={name} color={color} size={42} radius={21} mood={mood} /></span>}
@@ -239,6 +236,20 @@ export function ChatRoom({
               </button>}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The receptionist and the wall behind them, without the conversation. The
+    page's opening screen on a phone uses it too, so opening the chat does not
+    change the picture, only what is said in it. */
+export function RoomScene({ look, mood, sector }: { look?: Look; mood: Mood; sector?: string }) {
+  return (
+    <div className="cr-scene" aria-hidden>
+      <span className="cr-sun" />
+      {lookImage(look)
+        ? <span className="cr-photo"><LiveFace look={look!} mood={mood} name="" /></span>
+        : <Stander look={look} mood={mood} sector={sector} />}
     </div>
   );
 }

@@ -16,12 +16,29 @@ function parse(h: string): RGB | null {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+function luminance(c: RGB): number {
+  const [r, g, b] = c.map(v => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 /** Whether dark ink reads better than white on this colour. */
 export function isPale(colour: string): boolean {
   const c = parse(colour);
-  if (!c) return false;
-  const [r, g, b] = c.map(v => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3;
+  return !!c && luminance(c) > 0.3;
+}
+
+/** Whether one can be read on the other at headline size (3 to 1). */
+export function standsOut(on: string, colour: string): boolean {
+  const a = parse(on), b = parse(colour);
+  if (!a || !b) return false;
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05) >= 3;
+}
+
+/** Black or a grey, rather than a dark green or a dark red. */
+export function isGrey(colour: string): boolean {
+  const c = parse(colour);
+  return !!c && Math.max(...c) - Math.min(...c) < 18;
 }
 
 /** One shade off: darker, or lighter when the colour is already near black. */

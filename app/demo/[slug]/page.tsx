@@ -20,11 +20,11 @@ import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import {
   LANGUAGES, COPY, isRtl, fill, detectLang, type LangCode,
 } from "@/lib/i18n";
-import { Presence, SeatedFigure, PRESENCE_CSS } from "@/components/Presence";
+import { BrushMan } from "@/components/BrushMan";
 import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { LIVE_FACE_CSS } from "@/components/LiveFace";
-import { ChatRoom, CHAT_CSS, roomVars, refreshBookings, useKeptChat, type Msg } from "@/components/ChatRoom";
+import { ChatRoom, RoomScene, CHAT_CSS, roomVars, refreshBookings, useKeptChat, type Msg } from "@/components/ChatRoom";
 import { lookFontHref, LOOK_FACE, LOOK_WEIGHT } from "@/lib/lookFonts";
 import { useBrandPair } from "@/lib/logoColour";
 import { isPale } from "@/lib/colour";
@@ -84,6 +84,14 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   // Whether the chat card is on screen; on a computer the bar only appears
   // once it has scrolled away.
   const [stageSeen, setStageSeen] = useState(true);
+  // On a phone the header lies over the opening picture until the page moves.
+  const [atTop, setAtTop] = useState(true);
+  useEffect(() => {
+    const on = () => setAtTop(window.scrollY < 16);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
 
   const t = COPY[lang];
   const rtl = isRtl(lang);
@@ -282,7 +290,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   if (!cfg) return (
     <div className="rx-loading" role="status" aria-label="Loading">
       <i /><i /><i />
-      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS + LIVE_FACE_CSS + PRESENCE_CSS + CHAT_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS + LIVE_FACE_CSS + CHAT_CSS }} />
     </div>
   );
 
@@ -310,10 +318,16 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
       <link rel="stylesheet" href={lookFontHref(style, lang)} />
       <div className="rx-shell">
         {/* ── header ─────────────────────────────────────────── */}
-        <header className="rx-head">
+        <header className="rx-head" data-over={phone && atTop ? "" : undefined}>
           <div className="rx-brand">
             {cfg.logo_url && <img src={cfg.logo_url} alt="" className="rx-logo" />}
-            <span className="rx-word">{cfg.business_name}</span>
+            <span className="rx-name">
+              <span className="rx-word">{cfg.business_name}</span>
+              {status && (
+                <small className="rx-open-s"><i className={status.open ? "on" : ""} />
+                  {status.open ? t.openNow : t.closedNow}{status.text !== t.closedNow && `, ${status.text}`}</small>
+              )}
+            </span>
             {status && (
               <span className={`rx-hpill ${status.open ? "on" : ""} ${cfg.business_name.length > 14 ? "tight" : ""}`}>
                 <span className={`rx-dot ${status.open ? "on" : ""}`} /><span>{status.open ? t.openNow : t.closedNow}</span>
@@ -342,7 +356,25 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
 
         {/* ── hero: copy left, live chat right ───────────────── */}
         <section className="rx-hero">
-          <div className="rx-copy">
+          {/* On a phone the opening screen is the room the chat happens in,
+              with the headline standing in it. */}
+          {phone && (
+            <div className="cr rx-opening" data-look={simple ? "simple" : "face"} data-fresh="" data-mood={mood}>
+              <RoomScene look={cfg.look} mood={mood} sector={cfg.vertical} />
+              <h1 className="rx-h1" data-long={t.askUs.length > 17 ? "" : undefined}>
+                {cut < 0 ? t.askUs : <><span>{t.askUs.slice(0, cut)}</span> <em>{t.askUs.slice(cut + 1)}</em></>}
+              </h1>
+              {cfg.suggestions.length > 0 && (
+                <div className="rx-asks">
+                  {cfg.suggestions.slice(0, 3).map(q => (
+                    <button key={q} dir="auto" onClick={() => ask(q)}>{q}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {!phone && <div className="rx-copy">
             {cfg.tagline && <p className="rx-eyebrow">{cfg.tagline}</p>}
             <h1 className="rx-h1">{cut < 0 ? t.askUs : <><span>{t.askUs.slice(0, cut)}</span> <em>{t.askUs.slice(cut + 1)}</em></>}</h1>
             <p className="rx-lede"><span className="rx-lede-x">{fill(t.chatWith, { name: cfg.agent_name })} — </span>{t.poweredNote}</p>
@@ -352,25 +384,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </button>
             </div>
-          </div>
-
-          {/* On a phone the rest of the first screen is the receptionist, with
-              the bar that opens the chat for a desk and the common questions
-              beside them. */}
-          {phone && (
-            <div className="rx-panel">
-              {simple
-                ? <><span className="rx-disc" aria-hidden /><SeatedFigure standing look={cfg.look} mood={mood} sector={cfg.vertical} height="128%" /></>
-                : <Presence className="rx-meet" look={cfg.look} mood={mood} name={cfg.agent_name} business={cfg.business_name} />}
-              {cfg.suggestions.length > 0 && (
-                <div className="rx-asks">
-                  {cfg.suggestions.slice(0, 3).map(q => (
-                    <button key={q} className="rx-chip" dir="auto" onClick={() => ask(q)}>{q}</button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          </div>}
 
           {/* On a computer this is the other half of the page; on a phone, a
               sheet over all of it. One room either way. */}
@@ -432,7 +446,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
                 <p className="rx-lbl">{t.findUs}</p>
                 <p className="rx-addr">
                   {cfg.address}
-                  {cfg.map_url && <>{cfg.address ? <br /> : null}<a href={cfg.map_url} target="_blank" rel="noreferrer">{t.findUs} ↗</a></>}
+                  {cfg.map_url && <>{cfg.address ? <br /> : null}<a href={cfg.map_url} target="_blank" rel="noreferrer">{t.directions} ↗</a></>}
                   {cfg.phone && <a className="rx-tel" dir="ltr" href={`tel:${cfg.phone.replace(/\s/g, "")}`}>{cfg.phone}</a>}
                 </p>
               </div>
@@ -443,6 +457,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
         {/* The page signs off with the business's own name, as wide as the
             page. Set by its length, so a long name shrinks to fit. */}
         <footer className="rx-bye" style={{ "--n": Math.max(6, cfg.business_name.length) } as React.CSSProperties}>
+          <BrushMan />
           <span>{cfg.business_name}</span>
         </footer>
       </div>
@@ -468,7 +483,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
         </button>
       )}
 
-      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS + LIVE_FACE_CSS + PRESENCE_CSS + CHAT_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS + LIVE_FACE_CSS + CHAT_CSS }} />
     </div>
   );
 }
@@ -498,7 +513,10 @@ const CSS = `
   --ease: cubic-bezier(.22,1,.36,1); --spring: cubic-bezier(.34,1.35,.64,1);
   min-height: 100vh; background: #fff; color: var(--ink);
   font-family: "Outfit", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
-  line-height: 1.5; overflow-x: hidden;
+  line-height: 1.5;
+  /* Clip, not hidden: hidden makes this a scroller of its own, and the header
+     inside it then never sticks to the top of the screen. */
+  overflow-x: hidden; overflow-x: clip;
 }
 .rx-loading { min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 6px; background: #fff; }
 .rx-loading i { width: 8px; height: 8px; border-radius: 50%; background: #767676; animation: rxBob 1.1s infinite; }
@@ -525,6 +543,8 @@ const CSS = `
 .rx-hpill span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rx-dot { width: 7px; height: 7px; border-radius: 50%; background: #C9C9D6; flex: none; }
 .rx-dot.on { background: var(--ok); animation: rxPulse 2s infinite; }
+.rx-name { min-width: 0; display: grid; }
+.rx-open-s { display: none; }
 .rx-langwrap { position: relative; margin-inline-start: auto; }
 .rx-langbtn {
   font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); height: 38px; padding: 0 14px;
@@ -612,8 +632,8 @@ const CSS = `
 .rx-dock {
   position: fixed; z-index: 50; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   width: min(440px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 8px;
-  background: rgba(255,255,255,.92); backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%);
-  border: 0; border-radius: 22px; cursor: pointer; font: inherit; color: var(--ink); text-align: start;
+  background: #fff;
+  border: 0; border-radius: 99px; cursor: pointer; font: inherit; color: var(--ink); text-align: start;
   box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 18px 40px -16px rgba(0,0,0,.45);
   animation: rxDock .6s var(--spring) both;
 }
@@ -634,12 +654,14 @@ const CSS = `
   .rx-chat:not(.sheet) { display: none; }
   .rx-chat.sheet {
     position: fixed; inset: auto; left: 0; right: 0; top: var(--vvt, 0); z-index: 60;
-    height: var(--vvh, 100dvh); animation: rxSheet .5s var(--ease) both;
+    height: var(--vvh, 100dvh); animation: rxSheet .28s ease-out both;
   }
   /* Room at the bottom so the bar never covers the last line of the page. */
   .rx-shell { padding-bottom: 92px; }
 }
-@keyframes rxSheet { from { transform: translateY(100%); } to { transform: none; } }
+/* A dissolve, not a slide: on the opening screen the same room is already
+   behind it, so only the words appear to change. */
+@keyframes rxSheet { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 900px) {
   /* The stage must not form its own layer on a phone, or the full-screen
@@ -679,8 +701,6 @@ const CSS = `
 .rx-chip { border-radius: 14px; }
 .rx[data-look="face"] :is(.rx-btn, .rx-chip) { border-radius: 99px; }
 
-.rx-disc { position: absolute; z-index: 0; aspect-ratio: 1; border-radius: 50%; background: var(--c2); animation: rxDisc 1s var(--ease) both; }
-@keyframes rxDisc { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 
 @media (min-width: 901px) {
   .rx-hero { min-height: clamp(600px, calc(100vh - 67px), 960px); }
@@ -718,47 +738,60 @@ const CSS = `
 .rx-srow.now :is(.rx-k, .rx-v) { color: inherit; font-weight: 650; }
 .rx-addr { font-size: 17px; }
 .rx-addr .rx-tel { display: block; width: fit-content; margin-top: 18px; font-size: clamp(32px, 3.9vw, 56px); font-weight: var(--dw); line-height: 1; letter-spacing: var(--tight); text-decoration-thickness: 3px; text-underline-offset: 7px; }
-.rx-bye { overflow: hidden; background: var(--c); color: var(--on); container-type: inline-size; line-height: .8; }
-.rx-bye span { display: block; white-space: nowrap; text-align: center; font-size: min(calc(205cqw / var(--n)), 30cqw); letter-spacing: var(--tight); padding: .22em 0 .04em; margin-bottom: -.08em; }
+.rx-bye { position: relative; isolation: isolate; overflow: hidden; background: var(--c); color: var(--on); container-type: inline-size; line-height: .8; padding-bottom: 104px; }
+/* He stands behind the name, cut off by both edges, one shade off the wall. */
+.rx-bye svg { position: absolute; z-index: -1; color: var(--wall); height: 150%; width: auto; top: 6%; left: 50%; transform: translateX(-50%); }
+.rx-bye span { display: block; white-space: nowrap; text-align: center; font-size: min(calc(205cqw / var(--n)), 30cqw); letter-spacing: var(--tight); padding: max(.6em, 15cqw) 0 .04em; margin-bottom: -.08em; }
 .rx[data-look="face"] .rx-bye span { font-size: min(calc(165cqw / var(--n)), 24cqw); padding-bottom: .12em; margin-bottom: 0; }
 
 @media (max-width: 900px) {
-  .rx-hero { display: flex; flex-direction: column; min-height: calc(100svh - 67px); }
-  .rx-copy { padding: 22px 18px 20px; flex: none; }
-  .rx-eyebrow { display: none; }
-  .rx-h1 { font-size: clamp(70px, 28.5vw, 220px); margin: 0; }
-  .rx[data-look="face"] .rx-h1 { font-size: clamp(56px, 21.5vw, 170px); line-height: .9; }
-  .rx[data-lang="ar"] .rx-h1, .rx[data-lang="zh"] .rx-h1 { font-size: clamp(50px, 15.5vw, 110px) !important; }
-  .rx-lede { margin: 16px 0 0; font-size: 17px; }
-  .rx-lede-x { display: none; }
+  /* The opening screen runs under the header, to the top of the glass. */
+  .rx-hero { display: block; border: 0; margin-top: calc(-1 * var(--head)); }
+  .rx-head { height: var(--head); padding-block: 0; transition: background .25s, border-color .25s, color .25s; }
+  .rx { --head: calc(68px + env(safe-area-inset-top)); }
+  .rx-head { padding-top: env(safe-area-inset-top); }
+  .rx-hpill { display: none; }
+  .rx-word { line-height: 1.1; }
+  .rx-open-s { display: flex; align-items: center; gap: 7px; font-size: 13.5px; line-height: 1.3; margin-top: 2px; white-space: nowrap; }
+  .rx-open-s i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #A8A8A8; } .rx-open-s i.on { background: #2FD06E; }
+  .rx-langbtn { height: 44px; border-radius: 99px; border-color: transparent; background: var(--wash); }
+  .rx-head[data-over] { background: none; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--on); }
+  .rx-head[data-over] .rx-langbtn { background: #fff; }
+  .rx[data-look="face"] .rx-head[data-over] { color: #fff; }
 
-  .rx-panel { position: relative; flex: 1; min-height: 370px; overflow: hidden; background: var(--c); }
-  .rx-panel .ps-sit { bottom: auto; top: 6%; height: var(--h); inset-inline-start: -14vw; }
-  .rx-panel .ps-sit .gd { height: 100%; }
-  .rx-panel .rx-disc { width: 104%; inset-inline-start: 42%; top: 30%; }
-  .rx-asks { position: absolute; z-index: 3; bottom: 100px; inset-inline-end: 16px; width: 50%; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  .rx-asks .rx-chip { background: #fff; border: 0; border-radius: 19px; border-end-start-radius: 5px; font-weight: 600; font-size: 15px; line-height: 1.25; padding: 11px 15px; box-shadow: 0 14px 24px -14px rgba(0,0,0,.5); animation: rxPop .5s var(--spring) both; }
-  .rx-asks .rx-chip:nth-child(2) { animation-delay: .1s; } .rx-asks .rx-chip:nth-child(3) { animation-delay: .2s; }
+  .rx .rx-opening { height: 100vh; height: 100svh; min-height: 560px; justify-content: flex-end; }
+  .rx-opening .rx-h1 { padding: 0 18px; margin: 0; font-size: 28vw; color: var(--on); }
+  .rx-opening .rx-h1 span, .rx-opening .rx-h1 em { display: block; }
+  .rx-opening .rx-h1 em { color: var(--pop) !important; background: none !important; }
+  .rx[data-look="face"] .rx-opening .rx-h1 { font-size: 21.5vw; line-height: .9; }
+  .rx[data-look="simple"] .rx-opening .rx-h1[data-long] { font-size: 15.6vw; line-height: .9; }
+  .rx[data-look="face"] .rx-opening .rx-h1[data-long] { font-size: 12.4vw; }
+  .rx[data-lang="ar"] .rx-opening .rx-h1, .rx[data-lang="zh"] .rx-opening .rx-h1 { font-size: 15.5vw !important; line-height: 1.25; }
+  /* Kept clear of the headline, which has to be read on the wall alone. */
+  .rx-opening .cr-sun { width: min(80cqw, 44cqh); top: 7cqh; margin-left: -6cqw; }
+  .rx .rx-opening .cr-man { height: 84cqh; top: 10cqh; -webkit-mask-image: linear-gradient(#000 34%, transparent 54%); mask-image: linear-gradient(#000 34%, transparent 54%); }
+  .rx .rx-opening .cr-photo { height: 70cqh; -webkit-mask-image: linear-gradient(#000 48%, transparent 88%); mask-image: linear-gradient(#000 48%, transparent 88%); }
 
-  /* Beside a face the questions run along the bottom, clear of it. */
-  .rx-panel .rx-meet { position: absolute; inset: 0; }
-  .rx-meet.ps-portrait .ps-plate { padding: 0; height: 46%; } .rx-meet.ps-portrait .ps-plate > * { display: none; }
-  .rx[data-look="face"] .rx-asks { inset-inline: 0; width: auto; flex-direction: row; align-items: stretch; overflow-x: auto; padding: 4px 16px 10px; bottom: 88px; scrollbar-width: none; }
-  .rx[data-look="face"] .rx-asks .rx-chip { flex: none; border-radius: 99px; }
-  .rx-meet.ps-photo { padding: 0; }
-  .rx-meet .ps-arch { position: absolute; bottom: 0; width: auto; height: 90%; aspect-ratio: auto; left: 13vw; right: 13vw; border-radius: 999px 999px 0 0; }
-  .rx-meet.ps-photo .ps-plate { display: none; }
+  /* A short phone, or one with the browser's bars showing: a smaller figure,
+     so the headline still has bare wall behind it. */
+  @media (max-height: 640px) { .rx .rx-opening .cr-man { height: 66cqh; top: 11cqh; } }
+
+  .rx-asks { flex: none; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 18px 16px calc(100px + env(safe-area-inset-bottom)); }
+  .rx-asks::-webkit-scrollbar { display: none; }
+  .rx-asks button { flex: none; min-height: 46px; padding: 0 18px; border-radius: 99px; background: var(--me); color: #fff; font-size: 15.5px; font-weight: 550; }
 
   .rx-band { grid-template-columns: 1fr; }
   .rx-band > div { padding-block: 44px; border-inline-start: 0 !important; }
   .rx-lbl { font-size: 46px; } .rx-item-n, .rx-item-p { font-size: 29px; }
   .rx-addr .rx-tel { font-size: 42px; }
   .rx-shell { padding-bottom: 0; }
-  .rx-bye { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .rx-bye { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .rx-bye span { padding-top: 26cqw !important; }
+  .rx-dock { border-radius: 99px; background: #fff; box-shadow: 0 10px 30px -12px rgba(0,0,0,.45); }
+  .rx-dock > :first-child { border-radius: 50% !important; }
+  .rx-dock-go { border-radius: 50%; }
   .rx-dock-t b { font-size: 18px; }
-  /* Beside a long name the status is only its dot; the words stay for a
-     screen reader, and the hours are on the page. */
-  .rx-hpill.tight { flex: none; gap: 0; padding-inline: 10px; } .rx-hpill.tight > :last-child { font-size: 0; }
+}
 }
 
 /* A face is quieter than a drawing: softer shapes, nothing that springs. */
