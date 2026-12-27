@@ -1498,25 +1498,40 @@ function Connections({ d, C, act, busy, role, slug }:
 
 /* ── Messaging channels ────────────────────────────────────────────────── */
 // Live channels, as opposed to the stored keys below: these go through
-// /api/channels, which checks the token with the platform and points its
-// webhook at us before saving. The token is never sent back to the browser.
+// /api/channels, which checks the credentials with the platform before saving.
+// Tokens and secrets are never sent back to the browser.
 type Conn = { id: string; provider: string; phone_display: string | null;
-              status: string; token_set: boolean };
+              status: string; token_set: boolean;
+              webhook?: { callback_url: string; verify_token: string | null } };
 
-const CHANNEL_ERRORS: Record<string, string> = {
-  bad_token: "That doesn't look like a bot token. It's the long line BotFather sends, with a colon in it.",
-  token_rejected_by_telegram: "Telegram didn't accept that token. Check it, or make a new one with /token in BotFather.",
-  number_in_use: "That bot is already connected to another business.",
-  not_configured: "Telegram isn't switched on for the platform yet (the server key is missing).",
-  webhook_rejected_by_telegram: "Telegram refused our webhook address. Try again in a minute.",
+const CHANNEL_ERRORS: Record<string, Record<string, string>> = {
+  telegram: {
+    bad_token: "That doesn't look like a bot token. It's the long line BotFather sends, with a colon in it.",
+    token_rejected_by_telegram: "Telegram didn't accept that token. Check it, or make a new one with /token in BotFather.",
+    number_in_use: "That bot is already connected to another business.",
+    not_configured: "Telegram isn't switched on for the platform yet (the server key is missing).",
+    webhook_rejected_by_telegram: "Telegram refused our webhook address. Try again in a minute.",
+  },
+  whatsapp: {
+    missing_fields: "Fill in the phone number ID, the access token and the app secret.",
+    bad_phone_number_id: "The phone number ID is a long number from WhatsApp → API Setup, not the phone number itself.",
+    bad_token: "That doesn't look like a Meta access token.",
+    bad_app_secret: "The app secret is 32 letters and numbers, from App settings → Basic.",
+    bad_waba_id: "The WhatsApp Business Account ID should be a long number.",
+    rejected_by_meta: "Meta didn't accept that token for this number. Check both, and that the token hasn't expired.",
+    subscribe_rejected_by_meta: "Meta wouldn't link your app to that WhatsApp Business Account. Check the ID, or leave it empty.",
+    number_in_use: "That number is already connected to another business.",
+  },
+};
+const COMMON_ERRORS: Record<string, string> = {
   not_allowed: "Only an owner or manager can connect a channel.",
 };
 
 function MessagingChannels({ slug, C, role }: { slug: string; C: string; role: string }) {
   const can = role === "owner" || role === "manager";
   const [conns, setConns] = useState<Conn[] | null>(null);
-  const [open, setOpen] = useState(false);
-  const [token, setToken] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const [f, setF] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -1527,21 +1542,35 @@ function MessagingChannels({ slug, C, role }: { slug: string; C: string; role: s
   }, [slug]);
   useEffect(() => { load(); }, [load]);
 
-  const telegram = (conns ?? []).filter(c => c.provider === "telegram");
+  const of = (p: string) => (conns ?? []).filter(c => c.provider === p);
+  const set = (k: string) => (e: { target: { value: string } }) => setF(x => ({ ...x, [k]: e.target.value }));
+  const toggle = (p: string) => { setOpen(open === p ? null : p); setF({}); setMsg(null); };
 
-  async function connect() {
+  async function connect(provider: string, body: Record<string, string>) {
     setBusy(true); setMsg(null);
     try {
       const r = await fetch("/api/channels", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, provider: "telegram", bot_token: token.trim() }),
+        body: JSON.stringify({ slug, provider, ...body }),
       });
       const d = await r.json().catch(() => null);
-      if (d?.ok) { setOpen(false); setToken(""); setMsg("Telegram connected."); await load(); }
-      else setMsg(CHANNEL_ERRORS[d?.reason] ?? "Couldn't connect just now. Try again in a minute.");
+      if (d?.ok) {
+        setOpen(null); setF({});
+        setMsg(provider === "whatsapp"
+          ? "WhatsApp saved. One step left: paste the callback URL and verify token below into your Meta app."
+          : "Telegram connected.");
+        await load();
+      } else {
+        setMsg(CHANNEL_ERRORS[provider]?.[d?.reason] ?? COMMON_ERRORS[d?.reason]
+          ?? "Couldn't connect just now. Try again in a minute.");
+      }
     } finally { setBusy(false); }
   }
+
+  const tags = (p: string) => of(p).map(c => (
+    <span key={c.id} className="pf-tag public">{c.phone_display ?? "connected"}</span>
+  ));
 
   return (
     <>
@@ -1550,39 +1579,101 @@ function MessagingChannels({ slug, C, role }: { slug: string; C: string; role: s
         <div className="pf-conn">
           <div className="pf-conn-head">
             <div className="pf-row-main">
-              <div className="pf-row-title">
-                Telegram
-                {telegram.map(c => (
-                  <span key={c.id} className="pf-tag public">{c.phone_display ?? "connected"}</span>
-                ))}
-              </div>
+              <div className="pf-row-title">Telegram {tags("telegram")}</div>
               <div className="pf-row-sub">
                 Customers message your bot on Telegram and your agent answers, the
                 same as on your page.
               </div>
             </div>
             {can && (
-              <button className="pf-mini" onClick={() => { setOpen(!open); setToken(""); setMsg(null); }}>
-                {telegram.length ? "replace" : "connect"}
+              <button className="pf-mini" onClick={() => toggle("telegram")}>
+                {of("telegram").length ? "replace" : "connect"}
               </button>
             )}
           </div>
-          {open && can && (
+          {open === "telegram" && can && (
             <div className="pf-conn-body">
               <p className="pf-sub" style={{ marginTop: 0 }}>
                 In Telegram, message @BotFather, send /newbot, choose a name, and paste
                 the token it gives you here.
               </p>
               <div className="pf-schedrow">
-                <input type="password" value={token} autoFocus maxLength={100}
-                  onChange={e => setToken(e.target.value)} placeholder="123456789:AA..." />
+                <input type="password" value={f.bot_token ?? ""} autoFocus maxLength={100}
+                  onChange={set("bot_token")} placeholder="123456789:AA..." />
                 <button className="pf-btn" style={{ background: C }}
-                  disabled={busy || !token.trim()} onClick={connect}>
+                  disabled={busy || !(f.bot_token ?? "").trim()}
+                  onClick={() => connect("telegram", { bot_token: (f.bot_token ?? "").trim() })}>
                   {busy ? "Connecting..." : "Connect"}
                 </button>
               </div>
             </div>
           )}
+        </div>
+
+        <div className="pf-conn">
+          <div className="pf-conn-head">
+            <div className="pf-row-main">
+              <div className="pf-row-title">WhatsApp {tags("whatsapp")}</div>
+              <div className="pf-row-sub">
+                Customers message your WhatsApp Business number and your agent answers.
+              </div>
+            </div>
+            {can && (
+              <button className="pf-mini" onClick={() => toggle("whatsapp")}>
+                {of("whatsapp").length ? "replace" : "connect"}
+              </button>
+            )}
+          </div>
+          {open === "whatsapp" && can && (
+            <div className="pf-conn-body">
+              <p className="pf-sub" style={{ marginTop: 0 }}>
+                In developers.facebook.com, open your app (add the WhatsApp product if it
+                isn&apos;t there). Phone number ID and Business Account ID are on
+                WhatsApp → API Setup. Use a permanent token from Business Settings →
+                System users; the one on API Setup expires after a day. The app secret is
+                on App settings → Basic.
+              </p>
+              <div className="pf-schedrow">
+                <input value={f.phone_number_id ?? ""} autoFocus maxLength={32}
+                  onChange={set("phone_number_id")} placeholder="Phone number ID" />
+                <input value={f.waba_id ?? ""} maxLength={32}
+                  onChange={set("waba_id")} placeholder="Business Account ID (optional)" />
+              </div>
+              <div className="pf-schedrow">
+                <input type="password" value={f.send_token ?? ""} maxLength={1024}
+                  onChange={set("send_token")} placeholder="Permanent access token" />
+                <input type="password" value={f.app_secret ?? ""} maxLength={64}
+                  onChange={set("app_secret")} placeholder="App secret" />
+              </div>
+              <div className="pf-schedrow">
+                <button className="pf-btn" style={{ background: C }}
+                  disabled={busy || !(f.phone_number_id ?? "").trim()
+                    || !(f.send_token ?? "").trim() || !(f.app_secret ?? "").trim()}
+                  onClick={() => connect("whatsapp", {
+                    phone_number_id: (f.phone_number_id ?? "").trim(),
+                    waba_id: (f.waba_id ?? "").trim(),
+                    send_token: (f.send_token ?? "").trim(),
+                    app_secret: (f.app_secret ?? "").trim(),
+                  })}>
+                  {busy ? "Checking with Meta..." : "Connect"}
+                </button>
+              </div>
+            </div>
+          )}
+          {can && of("whatsapp").map(c => c.webhook && (
+            <div key={c.id} className="pf-conn-body">
+              <p className="pf-sub" style={{ marginTop: 0 }}>
+                In your Meta app: WhatsApp → Configuration → Webhook → Edit. Paste these,
+                verify, then subscribe to the <b>messages</b> field.
+              </p>
+              <div className="pf-row-sub">Callback URL</div>
+              <input readOnly value={c.webhook.callback_url}
+                onFocus={e => e.currentTarget.select()} style={{ width: "100%" }} />
+              <div className="pf-row-sub" style={{ marginTop: 8 }}>Verify token</div>
+              <input readOnly value={c.webhook.verify_token ?? "(server key missing)"}
+                onFocus={e => e.currentTarget.select()} style={{ width: "100%" }} />
+            </div>
+          ))}
         </div>
       </div>
       {msg && <p className="pf-note">{msg}</p>}
