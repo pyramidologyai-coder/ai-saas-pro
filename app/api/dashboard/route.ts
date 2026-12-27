@@ -2,6 +2,7 @@
  * GET  /api/dashboard?slug=xxx          → the owner's page data
  * GET  /api/dashboard?businesses=1      → every business (index page, master only)
  * GET  /api/dashboard?thread=<uuid>     → one conversation, in full
+ * GET  /api/dashboard?inbox=1&slug=xxx  → the conversations, newest first (the inbox)
  * POST /api/dashboard                   → an action (see below)
  *
  * middleware.ts only proves that somebody is signed in. It lets a tenant session
@@ -14,6 +15,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifiedScope, mayTouch } from "@/lib/auth";
 import { deskFor, threadFor } from "@/lib/role-view";
+import { deliverStaffReply } from "@/lib/deliver";
 
 /** The business a row belongs to, read from the row and never from the request. */
 async function ownerSlug(
@@ -66,6 +68,16 @@ export async function GET(req: NextRequest) {
     const slug = q.get("slug");
     if (!slug) return NextResponse.json({ ok: false, reason: "missing_slug" }, { status: 400 });
 
+    // mayTouch(scope, slug) was checked above, because the inbox always names
+    // its slug.
+    if (q.get("inbox")) {
+      const { data, error } = await db.rpc("inbox", { p_slug: slug, p_limit: 60 });
+      if (error) throw new Error(error.message);
+      // The role travels with the data, so the page can say a viewer reads
+      // only rather than offering a box that would refuse them.
+      return NextResponse.json({ ...(data as object), role: scope.role });
+    }
+
     const { data, error } = await db.rpc("dashboard_data", { p_slug: slug });
     if (error) throw new Error(error.message);
     return NextResponse.json(deskFor(scope.role, data as any));
@@ -85,8 +97,8 @@ export async function POST(req: NextRequest) {
     if (body.slug && !mayTouch(scope, body.slug)) return unauthorised();
     const db = supabaseAdmin();
 
-    let action: "price" | "resolve_escalation" | "booking_status";
-    let table: "items" | "escalations" | "bookings";
+    let action: "price" | "resolve_escalation" | "booking_status" | "owner_reply" | "hand_back";
+    let table: "items" | "escalations" | "bookings" | "conversations";
     let payload: Record<string, unknown>;
 
     // price change → rebuilds the agent's prompt
@@ -102,6 +114,15 @@ export async function POST(req: NextRequest) {
     } else if (body.action === "booking_status") {
       action = "booking_status"; table = "bookings";
       payload = { id: body.id, status: body.status };
+    } else if (body.action === "owner_reply") {
+      if (typeof body.body !== "string" || !body.body.trim()) {
+        return NextResponse.json({ ok: false, reason: "body_required" }, { status: 400 });
+      }
+      action = "owner_reply"; table = "conversations";
+      payload = { id: body.id, body: body.body.slice(0, 2000) };
+    } else if (body.action === "hand_back") {
+      action = "hand_back"; table = "conversations";
+      payload = { id: body.id };
     } else {
       return NextResponse.json({ ok: false, reason: "unknown_action" }, { status: 400 });
     }
@@ -119,6 +140,24 @@ export async function POST(req: NextRequest) {
       p_payload: { ...payload, actor: scope.master ? "platform" : scope.role },
     });
     if (error) throw new Error(error.message);
+
+    // The reply is saved; now it has to reach the customer. The result says
+    // how, so the inbox can tell the person whether it arrived rather than
+    // letting them assume so.
+    if (action === "owner_reply" && (data as any)?.ok) {
+      const d = data as { channel: string | null; session: string | null };
+      const { data: conv } = await db.from("conversations").select("tenant_id")
+        .eq("id", String(payload.id)).maybeSingle();
+      const delivery = await deliverStaffReply({
+        tenantId: (conv as any)?.tenant_id ?? "", channel: d.channel, session: d.session,
+        text: String(payload.body),
+      });
+      if (!delivery.ok) console.error(`owner_reply ${payload.id}: ${delivery.via} send failed: ${delivery.error}`);
+      // The session is the customer's key to their own conversation; the
+      // person in the inbox has no use for it.
+      const { session: _session, ...rest } = data as Record<string, unknown>;
+      return NextResponse.json({ ...rest, delivery });
+    }
     return NextResponse.json(data);
   } catch (e: any) {
     console.error("dashboard POST failed:", e?.message ?? e);

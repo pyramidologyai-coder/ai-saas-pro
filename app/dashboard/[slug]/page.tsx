@@ -237,6 +237,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
             {b.organisation && (
               <a href={`/group/${b.organisation}`}>← All branches</a>
             )}
+            <a href={`/dashboard/${slug}/inbox`}>Inbox</a>
             <a href={`/dashboard/${slug}/chats`}>Chats &amp; bookings</a>
             <a href={`/demo/${slug}`} target="_blank" rel="noreferrer">Open my page ↗</a>
             <button onClick={async () => {
@@ -301,7 +302,9 @@ function Home({ d, C, go, looks, own, slug }:
             : "Nobody is waiting for you.")}
         </p>
         <div className="pf-hello-acts">
-          <a href={`/dashboard/${slug}/chats`}>
+          {/* Whoever needs you can be answered in the inbox; with nobody
+              waiting, the diary is the likelier next stop. */}
+          <a href={`/dashboard/${slug}/${st && st.needs_you > 0 ? "inbox" : "chats"}`}>
             {st && st.needs_you > 0 ? "See who" : "Chats and bookings"}
           </a>
           <a href={`/demo/${slug}`} target="_blank" rel="noreferrer" className="quiet">Open my page</a>
