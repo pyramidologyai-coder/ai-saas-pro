@@ -496,3 +496,16 @@ per-agent management page, event bus, CRM screen, deposits at booking.
 *Rule we are keeping: "compiled" is not "working." Every 🟢/🟡 becomes ✅ only
 after it is checked against the live site — not the code. The booking bug is
 exactly why: the doc said "verified," and it wasn't.*
+
+**Moving automology.ai to the product (27 Dec 2026, late)**
+- Added `www.automology.ai` and `automology.ai` to the `reportclinics` project
+  (Vercel account `pyramidologyai`). Both say "Verification Required"; nothing
+  has moved yet.
+- To finish, either remove the domain from the Vercel account that serves the
+  one-page site, or add two TXT records at Namecheap, host `_vercel`:
+  `vc-domain-verify=www.automology.ai,785f7180c92c025a7419` and
+  `vc-domain-verify=automology.ai,4aac75b038f673879a3b`.
+- `db/0061_own_hosts.sql` is run on the live database, so chat will answer on
+  the new address.
+- Still needed for Google sign-in: `https://www.automology.ai/auth/callback` in
+  Supabase, Authentication, URL Configuration, Redirect URLs.
