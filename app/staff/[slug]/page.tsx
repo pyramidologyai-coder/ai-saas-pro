@@ -200,7 +200,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 const CSS = `
 .po{--ink:#0B0B14;--mut:#55556A;--fade:#9C9CB0;--line:#E6E6EE;--wash:#F5F5F9;
   --spring:cubic-bezier(.34,1.35,.64,1);--ease:cubic-bezier(.22,1,.36,1);
-  min-height:100vh;color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;
+  min-height:100vh;color:var(--ink);font-family:"Geist",system-ui,sans-serif;
   background:radial-gradient(circle at 1px 1px,rgba(11,11,20,.12) 1px,transparent 1.5px) 0 0/20px 20px,var(--wash);
   display:flex;justify-content:center;padding:clamp(20px,5vw,56px) 16px 32px}
 .po main{width:100%;max-width:480px;animation:poIn .6s var(--ease) both}

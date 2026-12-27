@@ -156,18 +156,25 @@ out and verified live:
     Simple is a full-colour poster with the figure sitting on the phone's chat
     bar, realistic is a full-screen cover. The first round is kept as the branch
     `draft-three-looks`, at Tarek's request.
-  - Third round, same evening ("blue and black, next level"): Tarek prefers the
-    page from before the poster, so that is the base again. White page, black
+  - Third round, same evening, on the customer page: White page, black
     headline at full size, the receptionist filling the rest of the phone's
     first screen, prices set like a menu, today's hours marked. Archivo
     condensed for Simple, Geist for text and for faces; no serif, he hates it.
     Plain blues now pair with sky instead of violet. Seen locally with test
     data on phone, tablet and desktop, not on the preview.
-  - Kept as branches: `draft-live-blue` (the page he prefers, live until
-    27 Dec), `draft-poster` (the second round).
+  - Kept as branches: `draft-live-blue` (landing page as he likes it, and
+    the customer page that was live until 27 Dec), `draft-poster` (the second round).
   - Production has the second round, the poster: it went out with 8a791c4 on
     the evening of 27 Dec. The third round is on `mvp-rebuild` only.
-  - Not carried to landing, signup or dashboard yet.
+  - **The "blue and black" design Tarek prefers is our own landing page**
+    (`app/page.tsx`), confirmed by his screenshot. It was first misread as the
+    demo clinic's page. Its next level is on `mvp-rebuild`: same white, black,
+    grey second half and one Ultramarine, much larger, Geist instead of
+    Bricolage, Nadia filling the hero and on the phone's first screen. Signup
+    and login follow it. Every other page of ours only changed font so far, and
+    the signed-in ones (dashboard, chats, agency, master) have not been looked
+    at in the new font.
+  - Next: carry the same language into the dashboard, then the customer page.
 - ✅ **Per-agent public links** (commit e4b0d6c): the dashboard linked each
   public agent as `/demo/<slug>?agent=<slug>`, but the demo page ignored the
   param, so every link opened the primary. Now the demo page reads it, shows

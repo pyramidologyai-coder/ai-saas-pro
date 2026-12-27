@@ -290,7 +290,7 @@ const CSS = `
 html,body{margin:0}
 .ms{--ink:#07070D;--mut:#7A7A92;--fade:#A0A0B8;--line:#24243A;--sig:#4ADE9B;
   min-height:100vh;background:#0B0B14;color:#FFFFFF;
-  font-family:"Bricolage Grotesque",system-ui,sans-serif}
+  font-family:"Geist",system-ui,sans-serif}
 .ms-wrap{max-width:1180px;margin:0 auto;padding:clamp(22px,4vw,44px) clamp(16px,4vw,36px) 90px}
 .ms-quiet{padding:110px 0;text-align:center;color:var(--fade)}
 

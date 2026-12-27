@@ -409,7 +409,7 @@ function Empty({ text }: { text: string }) {
 }
 
 const MONO = "\"Geist Mono\", ui-monospace, Menlo, monospace";
-const SANS = "\"Bricolage Grotesque\", system-ui, -apple-system, 'Segoe UI', sans-serif";
+const SANS = "\"Geist\", system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 const S: Record<string, React.CSSProperties> = {
   page: { minHeight: "100vh", background: "#F5F5F9", fontFamily: SANS, color: "#0B0B14", paddingBottom: 60 },

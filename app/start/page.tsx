@@ -249,7 +249,7 @@ export default function Start() {
           {step === 0 && (
             <>
               <span className="st-kick">Step 1 of 4</span>
-              <h1>Tell us about your business.</h1>
+              <h1>Tell us <span>about your business.</span></h1>
               <p className="st-lede">This is what your customers will see.</p>
 
               {emailLocked ? (
@@ -305,7 +305,7 @@ export default function Start() {
           {step === 1 && (
             <>
               <span className="st-kick">Step 2 of 4</span>
-              <h1>Make it yours.</h1>
+              <h1>Make it <span>yours.</span></h1>
               <p className="st-lede">
                 Your customers should never see our name. Only yours.
               </p>
@@ -344,7 +344,7 @@ export default function Start() {
           {step === 2 && (
             <>
               <span className="st-kick">Step 3 of 4</span>
-              <h1>What do you offer?</h1>
+              <h1>What do <span>you offer?</span></h1>
               <p className="st-lede">
                 {agentName} quotes these exactly. It will never invent a price
                 or a service that isn&apos;t on this list.
@@ -379,7 +379,7 @@ export default function Start() {
           {step === 3 && (
             <>
               <span className="st-kick">Step 4 of 4</span>
-              <h1>When are you open?</h1>
+              <h1>When are <span>you open?</span></h1>
               <p className="st-lede">
                 {agentName} refuses bookings outside these hours, and tells
                 customers when you&apos;ll next be open.
@@ -493,11 +493,11 @@ const CSS = `
  * what will be theirs and what is ours.
  */
 .st {
-  --ink: #0B0B14; --mut: #55556A; --fade: #9C9CB0; --line: #E6E6EE; --wash: #F5F5F9;
+  --ink: #0B0B14; --mut: #55556A; --fade: #85859B; --line: #E6E6EE; --wash: #F5F5F9;
   --b: #3A2EFF; --tint: #ECEBFF;
   --ease: cubic-bezier(.22,1,.36,1); --spring: cubic-bezier(.34,1.35,.64,1);
   min-height: 100vh; background: #fff; color: var(--ink);
-  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-family: "Geist", system-ui, sans-serif;
 }
 
 /* header */
@@ -531,9 +531,10 @@ const CSS = `
 @media (min-width: 960px) { .st-body { grid-template-columns: 1.1fr 1fr; } }
 
 .st-form { padding: clamp(36px, 6vw, 72px) clamp(18px, 5vw, 64px) 64px; max-width: 640px; width: 100%; justify-self: end; animation: stIn .6s var(--ease) both; }
-.st-kick { display: block; font: 500 11px "Geist Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--b); margin-bottom: 14px; }
-.st-form h1 { font-weight: 780; font-size: clamp(34px, 4.4vw, 52px); line-height: .98; letter-spacing: -.045em; margin: 0; text-wrap: balance; }
-.st-lede { font-size: 16.5px; color: var(--mut); line-height: 1.55; margin: 14px 0 34px; max-width: 46ch; }
+.st-kick { display: block; font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: var(--b); margin-bottom: 16px; }
+.st-form h1 { font-weight: 640; font-size: clamp(52px, 6vw, 84px); line-height: .9; letter-spacing: -.06em; margin: 0 0 0 -.04em; text-wrap: balance; }
+.st-form h1 span { color: var(--fade); }
+.st-lede { font-size: 19px; letter-spacing: -.01em; color: var(--mut); line-height: 1.45; margin: 22px 0 34px; max-width: 46ch; }
 
 .st-form label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 22px; color: var(--ink); letter-spacing: -.005em; }
 .st-form label span { color: var(--fade); font-weight: 450; margin-inline-start: 6px; }
@@ -684,7 +685,7 @@ const CSS = `
   display: grid; place-items: center; font-size: 28px; margin-bottom: 28px; animation: stPop .7s var(--spring) both;
   box-shadow: 0 18px 40px -14px color-mix(in oklab, var(--c) 70%, transparent);
 }
-.st-done h1 { font-weight: 780; font-size: clamp(40px, 6vw, 64px); line-height: .95; letter-spacing: -.05em; margin: 0; }
+.st-done h1 { font-weight: 640; font-size: clamp(52px, 8vw, 92px); line-height: .9; letter-spacing: -.06em; margin: 0 0 0 -.04em; }
 .st-linkbox { display: flex; gap: 8px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 6px 6px 16px; margin: 0 0 14px; }
 .st-linkbox code { flex: 1; font: 13px "Geist Mono", ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); }
 .st-linkbox button { height: 38px; background: var(--ink); color: #fff; border: 0; border-radius: 10px; padding: 0 16px; font: 600 14px inherit; font-family: inherit; cursor: pointer; transition: background .2s; }

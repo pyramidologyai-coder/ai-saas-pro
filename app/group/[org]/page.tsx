@@ -121,7 +121,7 @@ const CSS = `
 html, body { margin: 0; }
 .gp { --ink:#0B0B14; --mut:#55556A; --fade:#9C9CB0; --line:#E6E6EE;
   min-height: 100vh; background: #F5F5F9; color: var(--ink);
-  font-family: "Bricolage Grotesque", system-ui, sans-serif; }
+  font-family: "Geist", system-ui, sans-serif; }
 .gp-wrap { max-width: 1080px; margin: 0 auto; padding: clamp(24px,4vw,48px) clamp(18px,4vw,32px) 80px; }
 .gp-quiet { padding: 100px 0; text-align: center; color: var(--fade); }
 

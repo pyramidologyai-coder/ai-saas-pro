@@ -4,7 +4,7 @@
  * The mark is an SVG file; the word is HTML text. That split matters: an SVG
  * loaded through <img> is isolated and cannot fetch a web font, so a wordmark
  * baked into the file would silently fall back to a system face. Composing it
- * here means Bricolage actually renders, and the text stays selectable and
+ * here means the web font actually renders, and the text stays selectable and
  * readable to a screen reader.
  */
 

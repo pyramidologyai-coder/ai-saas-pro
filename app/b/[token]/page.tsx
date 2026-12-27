@@ -269,7 +269,7 @@ function Shell({ children, color }: { children: React.ReactNode; color?: string 
 const CSS = `
 .mb{--ink:#0B0B14;--mut:#55556A;--fade:#9C9CB0;--line:#E6E6EE;--wash:#F5F5F9;
   --spring:cubic-bezier(.34,1.35,.64,1);--ease:cubic-bezier(.22,1,.36,1);
-  min-height:100vh;color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;
+  min-height:100vh;color:var(--ink);font-family:"Geist",system-ui,sans-serif;
   background:radial-gradient(circle at 1px 1px,rgba(11,11,20,.12) 1px,transparent 1.5px) 0 0/20px 20px,var(--wash);
   display:flex;justify-content:center;padding:clamp(24px,6vw,64px) 16px}
 .mb main{width:100%;max-width:460px}
