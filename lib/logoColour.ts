@@ -58,6 +58,9 @@ export function companion(first: string): string {
   if (s > 0.12 && h >= 80 && h < 200) {
     return hex(fromHsl(Math.max(62, h - 75), Math.min(0.62, s + 0.1), Math.max(0.62, Math.min(0.72, l + 0.25))));
   }
+  // Plain blues, the commonest choice of clinics, get a sky blue. Turned like
+  // the rest they land on a harsh violet of the same weight.
+  if (s > 0.12 && h >= 200 && h < 228) return hex(fromHsl(h - 10, 0.92, 0.72));
   // Yellows turn back towards orange; forwards is a neon green.
   if (s > 0.12 && h >= 38 && h < 80) return hex(fromHsl(h - 26, Math.min(0.9, s), Math.max(0.5, l - 0.05)));
   // 38 degrees warmer and a touch lighter: blue goes to violet-pink, red to

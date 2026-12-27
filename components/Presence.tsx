@@ -19,8 +19,10 @@ import { Guide, useMoodPose, useReducedMotion, type Mood } from "@/components/Gu
 import { LiveFace } from "@/components/LiveFace";
 import { tradeFor, lookImage, type Look } from "@/lib/looks";
 
-export function SeatedFigure({ look, mood, sector, height }: {
+export function SeatedFigure({ look, mood, sector, height, standing }: {
   look?: Look; mood: Mood; sector?: string;
+  /** On its feet, for when something in front of it hides the legs. */
+  standing?: boolean;
   /** Pixels, or any CSS length to size it by the screen. */
   height: number | string;
 }) {
@@ -46,8 +48,8 @@ export function SeatedFigure({ look, mood, sector, height }: {
   }, [still]);
 
   return (
-    <span ref={ref} className={`ps-sit ${look?.still ? "gd-quiet" : ""}`} style={{ "--h": typeof height === "number" ? `${height}px` : height } as React.CSSProperties} aria-hidden>
-      <Guide seated pose={pose} color="var(--fig)" accent="var(--prop)" height={typeof height === "number" ? height : 280}
+    <span ref={ref} className={`ps-sit ${standing ? "ps-stand" : ""} ${look?.still ? "gd-quiet" : ""}`} style={{ "--h": typeof height === "number" ? `${height}px` : height } as React.CSSProperties} aria-hidden>
+      <Guide seated={!standing} pose={pose} color="var(--fig)" accent="var(--prop)" height={typeof height === "number" ? height : 280}
              figure={look?.figure} cover={look?.cover} trade={tradeFor(sector)} />
     </span>
   );
@@ -93,17 +95,19 @@ export const PRESENCE_CSS = `
 .ps-sit .gd-gaze { transform: translate(var(--gx, 0), var(--gy, 0)); transition: transform .25s ease-out; }
 [dir="rtl"] .ps-sit { transform: scaleX(-1); }
 
+/* Behind a desk a jump would lift the figure off its own legs, so only the
+   arms and head move. */
+.ps-stand .gd .gd-all { animation: none !important; transform: none !important; } .ps-stand .gd-ll, .ps-stand .gd-lr { display: none; }
+
 .ps-simple { background: var(--c); display: flex; flex-direction: column; justify-content: flex-end; }
 .ps-simple .ps-disc { position: absolute; z-index: -1; width: 128%; aspect-ratio: 1; border-radius: 50%; background: var(--c2); inset-inline-start: 34%; top: 14%; }
 .ps-simple .ps-plate { position: relative; background: var(--desk); color: var(--desk-ink); min-height: 84px; display: grid; align-content: center; gap: 2px; padding: 12px 18px; }
 .ps-simple .ps-sit { bottom: calc(84px - var(--h) * .36); }
-.ps-simple .ps-plate b { font-family: var(--display); font-size: 27px; font-weight: 400; letter-spacing: -.01em; line-height: 1.05; }
+.ps-simple .ps-plate b { font-family: var(--display); font-size: 27px; font-weight: var(--dw, 700); letter-spacing: -.01em; line-height: 1.05; }
 .ps-simple .ps-plate small { font-size: 13.5px; opacity: .82; }
 
 .ps-portrait .ps-plate { position: absolute; inset-inline: 0; bottom: 0; padding: 70px 20px 18px; color: #fff; background: linear-gradient(to top, rgba(8,8,16,.72), rgba(8,8,16,0)); }
-.ps-portrait .ps-plate b, .ps-photo .ps-plate b { font-family: var(--display, Georgia, serif); font-weight: 300; font-size: 34px; letter-spacing: -.02em; line-height: 1.05; }
-/* Signed, not typeset: it is a real person saying hello. */
-.ps-photo .ps-plate b { font-family: "Square Peg", var(--display); font-weight: 400; font-size: 60px; line-height: .8; letter-spacing: 0; }
+.ps-portrait .ps-plate b, .ps-photo .ps-plate b { font-family: var(--display, inherit); font-weight: var(--dw, 600); font-size: 28px; letter-spacing: -.04em; line-height: 1.05; }
 .ps-portrait .ps-plate small { font-size: 13.5px; margin-top: 4px; opacity: .92; }
 
 .ps-photo { background: color-mix(in oklab, var(--c) 11%, #fff); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 26px 20px; }

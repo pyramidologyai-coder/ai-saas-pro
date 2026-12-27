@@ -1,11 +1,12 @@
 /**
  * The display face for each look, on the pages a business's customers see.
- * Automology's own pages and the dashboard keep Bricolage throughout.
  *
- *   simple    Bagel Fat One: thick round-ended strokes, the same shape as the
- *             figure's arms and legs, so the words and the man are one drawing
- *   portrait  Newsreader Light: a magazine cover, quiet beside a photograph
- *   photo     Fraunces, softened, with the name signed by hand in Square Peg
+ *   simple            Archivo, condensed and at its heaviest, so it can be set
+ *                     huge without running off a phone
+ *   portrait, photo   Geist, the same face as the text, set large and tight
+ *
+ * No serif, no script and no Bricolage on these pages: Tarek has turned all
+ * three down, the serif more than once. Text is Geist on every look.
  *
  * None of these covers Arabic or Chinese, so each has a partner of the same
  * weight and temper. Those are fetched only when the page is in that language;
@@ -15,19 +16,19 @@ import type { LookStyle } from "@/lib/looks";
 import type { LangCode } from "@/lib/i18n";
 
 const LATIN: Record<LookStyle, string> = {
-  simple: "family=Bagel+Fat+One",
-  portrait: "family=Newsreader:opsz,wght@6..72,300",
-  photo: "family=Fraunces:opsz,wght,SOFT@9..144,340,100&family=Square+Peg",
+  simple: "family=Geist:wght@400..700&family=Archivo:wdth,wght@62..125,700..900",
+  portrait: "family=Geist:wght@400..700",
+  photo: "family=Geist:wght@400..700",
 };
 const ARABIC: Record<LookStyle, string> = {
-  simple: "family=Baloo+Bhaijaan+2:wght@800",
-  portrait: "family=Markazi+Text:wght@400",
-  photo: "family=Markazi+Text:wght@400",
+  simple: "family=Alexandria:wght@800",
+  portrait: "family=IBM+Plex+Sans+Arabic:wght@400;600",
+  photo: "family=IBM+Plex+Sans+Arabic:wght@400;600",
 };
 const CHINESE: Record<LookStyle, string> = {
   simple: "family=Noto+Sans+SC:wght@900",
-  portrait: "family=Noto+Serif+SC:wght@300",
-  photo: "family=Noto+Serif+SC:wght@300",
+  portrait: "family=Noto+Sans+SC:wght@600",
+  photo: "family=Noto+Sans+SC:wght@600",
 };
 
 export function lookFontHref(style: LookStyle, lang: LangCode): string {
@@ -36,7 +37,10 @@ export function lookFontHref(style: LookStyle, lang: LangCode): string {
 }
 
 export const LOOK_FACE: Record<LookStyle, string> = {
-  simple: '"Bagel Fat One", "Baloo Bhaijaan 2", "Noto Sans SC", "Bricolage Grotesque", system-ui, sans-serif',
-  portrait: '"Newsreader", "Markazi Text", "Noto Serif SC", Georgia, serif',
-  photo: '"Fraunces", "Markazi Text", "Noto Serif SC", Georgia, serif',
+  simple: '"Archivo", "Alexandria", "Noto Sans SC", system-ui, sans-serif',
+  portrait: '"Geist", "IBM Plex Sans Arabic", "Noto Sans SC", system-ui, sans-serif',
+  photo: '"Geist", "IBM Plex Sans Arabic", "Noto Sans SC", system-ui, sans-serif',
 };
+
+/** How heavy each look sets its display face. */
+export const LOOK_WEIGHT: Record<LookStyle, number> = { simple: 900, portrait: 600, photo: 600 };
