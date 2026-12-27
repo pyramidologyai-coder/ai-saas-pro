@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
       // working webhook behind it. The secret is what the webhook checks.
       const secret = webhookSecret(externalId);
       if (!secret) {
-        return NextResponse.json({ ok: false, reason: "not_configured", needs: "TELEGRAM_WEBHOOK_SECRET on the server" }, { status: 503 });
+        return NextResponse.json({ ok: false, reason: "not_configured", needs: "a server key (TELEGRAM_WEBHOOK_SECRET or SUPABASE_SERVICE_ROLE_KEY)" }, { status: 503 });
       }
       const url = `${req.nextUrl.origin}/api/channels/telegram?bot=${externalId}`;
       const hook = await setWebhook(sendToken, url, secret);

@@ -10,10 +10,11 @@
  *  - Telegram does not sign the body. Instead, when the webhook is set we hand
  *    Telegram a secret, and it sends that secret back in
  *    X-Telegram-Bot-Api-Secret-Token on every update. The secret is derived
- *    from TELEGRAM_WEBHOOK_SECRET and the bot id (lib/telegram.ts), so the bot
+ *    from a platform key and the bot id (lib/telegram.ts), so the bot
  *    id in the URL cannot be used to forge one. It is checked, in constant
  *    time, before the body is parsed.
- *  - Without TELEGRAM_WEBHOOK_SECRET we refuse everything. There is no traffic
+ *  - Without a platform key (TELEGRAM_WEBHOOK_SECRET, or failing that the
+ *    service role key) we refuse everything. There is no traffic
  *    to lose: a bot cannot be connected until the key is set anyway.
  *  - Only private chats are answered. A bot added to a group would otherwise
  *    reply to every member's message, spending the business's wallet.
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
 
   const expected = webhookSecret(botId);
   if (!expected) {
-    console.warn("telegram webhook: TELEGRAM_WEBHOOK_SECRET not set — refusing");
+    console.warn("telegram webhook: no platform key — refusing");
     return new NextResponse("not configured", { status: 503 });
   }
   const got = req.headers.get("x-telegram-bot-api-secret-token") ?? "";

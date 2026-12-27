@@ -1507,7 +1507,7 @@ const CHANNEL_ERRORS: Record<string, string> = {
   bad_token: "That doesn't look like a bot token. It's the long line BotFather sends, with a colon in it.",
   token_rejected_by_telegram: "Telegram didn't accept that token. Check it, or make a new one with /token in BotFather.",
   number_in_use: "That bot is already connected to another business.",
-  not_configured: "Telegram isn't switched on for the platform yet (TELEGRAM_WEBHOOK_SECRET is missing).",
+  not_configured: "Telegram isn't switched on for the platform yet (the server key is missing).",
   webhook_rejected_by_telegram: "Telegram refused our webhook address. Try again in a minute.",
   not_allowed: "Only an owner or manager can connect a channel.",
 };

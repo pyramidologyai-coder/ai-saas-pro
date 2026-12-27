@@ -5,6 +5,7 @@
  */
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { telegramKeySource } from "@/lib/telegram";
 
 // Reads live database state, so it must not be prerendered at build time.
 export const dynamic = "force-dynamic";
@@ -53,8 +54,12 @@ export async function GET() {
   checks.cron = process.env.CRON_SECRET ? "set" : "missing (reminders won't send)";
   checks.stripe_webhook = process.env.STRIPE_WEBHOOK_SECRET ? "set" : "missing (webhook rejects all)";
   checks.whatsapp = process.env.WHATSAPP_APP_SECRET ? "set" : "missing (webhook refuses all)";
-  checks.telegram = (process.env.TELEGRAM_WEBHOOK_SECRET?.length ?? 0) >= 32
-    ? "set" : "missing (bots cannot be connected; needs 32+ characters)";
+  {
+    const src = telegramKeySource();
+    checks.telegram = src === "own" ? "set"
+      : src === "derived" ? "set (derived from the service key)"
+      : "missing (bots cannot be connected)";
+  }
   checks.dashboard_lock = process.env.DASHBOARD_PASSWORD ? "locked" : "NOT SET — dashboard unreachable";
 
   return NextResponse.json({ ok, ...checks }, { status: ok ? 200 : 500 });

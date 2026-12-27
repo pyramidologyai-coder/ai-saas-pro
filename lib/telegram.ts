@@ -61,10 +61,32 @@ export async function getMe(token: string) {
  * update. Derived from the platform key and the bot id, so nothing extra is
  * stored per connection, and one leaked bot secret says nothing about another.
  * Base64url fits Telegram's allowed alphabet (A-Z, a-z, 0-9, _ and -).
+ *
+ * The platform key is TELEGRAM_WEBHOOK_SECRET if set, otherwise one derived
+ * from the service role key, which is already server-only and always set. The
+ * fallback exists so Telegram works without anyone adding a variable in Vercel;
+ * the derivation label keeps it from being reused for anything else. Changing
+ * either key (setting TELEGRAM_WEBHOOK_SECRET later, or rotating the service
+ * role key) changes every bot's secret, so each bot must be reconnected from
+ * the dashboard afterwards.
  */
+function platformKey(): string | Buffer | null {
+  const own = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (own && own.length >= 32) return own;
+  const base = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base) return null;
+  return crypto.createHmac("sha256", base).update("automology-telegram-webhook-v1").digest();
+}
+
+export function telegramKeySource(): "own" | "derived" | null {
+  const own = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (own && own.length >= 32) return "own";
+  return process.env.SUPABASE_SERVICE_ROLE_KEY ? "derived" : null;
+}
+
 export function webhookSecret(botId: string): string | null {
-  const key = process.env.TELEGRAM_WEBHOOK_SECRET;
-  if (!key || key.length < 32) return null;
+  const key = platformKey();
+  if (!key) return null;
   return crypto.createHmac("sha256", key).update(`telegram:${botId}`).digest("base64url");
 }
 
