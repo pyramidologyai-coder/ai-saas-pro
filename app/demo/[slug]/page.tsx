@@ -741,7 +741,7 @@ const CSS = `
 .rx-srow.now :is(.rx-k, .rx-v) { color: inherit; font-weight: 650; }
 .rx-addr { font-size: 17px; }
 .rx-addr .rx-tel { display: block; width: fit-content; margin-top: 18px; font-size: clamp(32px, 3.9vw, 56px); font-weight: var(--dw); line-height: 1; letter-spacing: var(--tight); text-decoration-thickness: 3px; text-underline-offset: 7px; }
-.rx-bye { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(90% 130% at 100% 0, color-mix(in oklch, var(--c2) 72%, var(--c)), color-mix(in oklch, var(--c2) 30%, var(--c)) 42%, var(--c) 82%) var(--c); color: var(--on); container-type: inline-size; line-height: .8; padding-bottom: 104px; }
+.rx-bye { position: relative; isolation: isolate; overflow: hidden; background: var(--c); color: var(--on); container-type: inline-size; line-height: .8; padding-bottom: 104px; }
 /* He stands behind the name, cut off by both edges, one shade off the wall. */
 .rx-bye svg { position: absolute; z-index: -1; color: var(--wall); height: 150%; width: auto; top: 6%; left: 50%; transform: translateX(-50%); }
 .rx-bye span { display: block; white-space: nowrap; text-align: center; font-size: min(calc(205cqw / var(--n)), 30cqw); letter-spacing: var(--tight); padding: max(.6em, 15cqw) 0 .04em; margin-bottom: -.08em; }
@@ -760,7 +760,6 @@ const CSS = `
   .rx-langbtn { height: 44px; border-radius: 99px; border-color: transparent; background: var(--wash); }
   .rx-head[data-over] { background: none; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--on); }
   .rx-head[data-over] .rx-langbtn { background: #fff; }
-  .rx[data-look="face"] .rx-head[data-over] { color: #fff; }
 
   .rx .rx-opening { height: 100vh; height: 100svh; min-height: 560px; justify-content: flex-end; }
   .rx-opening .rx-h1 { padding: 0 18px; margin: 0; font-size: 28vw; color: var(--on); }
@@ -770,14 +769,8 @@ const CSS = `
   .rx[data-look="simple"] .rx-opening .rx-h1[data-long] { font-size: 15.6vw; line-height: .9; }
   .rx[data-look="face"] .rx-opening .rx-h1[data-long] { font-size: 12.4vw; }
   .rx[data-lang="ar"] .rx-opening .rx-h1, .rx[data-lang="zh"] .rx-opening .rx-h1 { font-size: 15.5vw !important; line-height: 1.25; }
-  /* Higher than in the chat: the headline has to be read on the wall alone. */
-  .rx .rx-opening[data-look="simple"] .cr-sun { top: -20cqh; }
-  .rx .rx-opening .cr-man { height: 84cqh; top: 10cqh; -webkit-mask-image: linear-gradient(#000 34%, transparent 54%); mask-image: linear-gradient(#000 34%, transparent 54%); }
-  .rx .rx-opening .cr-photo { height: 70cqh; -webkit-mask-image: linear-gradient(#000 48%, transparent 88%); mask-image: linear-gradient(#000 48%, transparent 88%); }
-
-  /* A short phone, or one with the browser's bars showing: a smaller figure,
-     so the headline still has bare wall behind it. */
-  @media (max-height: 640px) { .rx .rx-opening .cr-man { height: 66cqh; top: 11cqh; } }
+  /* The frame takes whatever the headline leaves, whatever the phone. */
+  .rx .rx-opening .cr-scene { position: relative; top: auto; inset: auto; height: auto; flex: 1; min-height: 0; margin: var(--wt) 12px 26px; }
 
   .rx-asks { flex: none; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 18px 16px calc(100px + env(safe-area-inset-bottom)); }
   .rx-asks::-webkit-scrollbar { display: none; }

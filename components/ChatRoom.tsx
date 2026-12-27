@@ -57,6 +57,9 @@ export function roomVars(c: string, c2?: string): Record<string, string> {
     "--me": nearBlack ? `color-mix(in oklab, ${c} 74%, #fff)` : `color-mix(in oklab, ${c} 26%, #0B0B0B)`,
     // The second colour as lettering on the first, where it can be read there.
     "--pop": standsOut(c, second) ? second : isPale(c) ? "#0B0B0B" : "#fff",
+    // The Simple figure standing on the second colour, in the first if it shows.
+    "--ink2": standsOut(second, c) ? c : isPale(second) ? "#0B0B0B" : "#fff",
+    "--prop2": standsOut(second, c) ? "#fff" : c,
     "--prop": isPale(c) ? second : `color-mix(in oklab, ${c} 58%, #0B0B0B)`,
     "--fig": isPale(c) ? "#0B0B0B" : "#fff",
   };
@@ -307,7 +310,6 @@ export function ChatRoom({
 export function RoomScene({ look, mood, sector }: { look?: Look; mood: Mood; sector?: string }) {
   return (
     <div className="cr-scene" aria-hidden>
-      <span className="cr-sun" />
       {lookImage(look)
         ? <span className="cr-photo"><LiveFace look={look!} mood={mood} name="" /></span>
         : <Stander look={look} mood={mood} sector={sector} />}
@@ -398,45 +400,32 @@ export const CHAT_CSS = `
 .cr :focus-visible { outline: 2.5px solid var(--on); outline-offset: 2px; }
 
 /* the room */
-.cr-scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-/* The second colour, as a glow the first one fades into. It comes from the
-   side and never from the top, where the name has to be read. The mixes are
-   spelt out in oklch because a plain fade between two strong colours goes
-   through grey on the way. Only ever moved and scaled, which phones do for
-   free; a moving gradient or a blur would be redrawn on every frame. */
-.cr-sun { position: absolute; width: max(170cqw, 105cqh); aspect-ratio: 1; border-radius: 50%; right: -72cqw; top: -8cqh; transition: transform 1.1s var(--ease), opacity .9s;
-  --m: color-mix(in oklch, var(--c2) 62%, var(--c)); --n: color-mix(in oklch, var(--c2) 26%, var(--c)); }
-.cr-sun::before { content: ""; position: absolute; inset: 0; border-radius: 50%; animation: crDrift 16s ease-in-out infinite alternate;
-  background: radial-gradient(closest-side, var(--c2), var(--m) 34%, var(--n) 66%, color-mix(in oklch, var(--c) 100%, transparent) 88%, transparent); }
-[dir="rtl"] .cr-sun { right: auto; left: -72cqw; }
-.cr:not([data-fresh]) .cr-sun { opacity: .6; transform: translateY(-6%) scale(.86); }
-.cr[data-mood="booked"] .cr-sun { opacity: 1; transform: translate(-14%, 6%) scale(1.7); transition-duration: .8s; }
-[dir="rtl"] .cr[data-mood="booked"] .cr-sun { transform: translate(14%, 6%) scale(1.7); }
-@keyframes crDrift { from { transform: translate(3%, -5%); } to { transform: translate(-7%, 8%); } }
+/* The receptionist stands in a frame with clean edges. Nothing here fades: a
+   photograph melting into the colour tinted the person's clothes with it, and
+   a glow between the two colours only made both look dirty. */
+.cr { --wt: calc(76px + env(safe-area-inset-top)); --foot: 42cqh; }
+/* A booking card is tall, and its time is the one thing that must be seen. */
+.cr:has(.tk) { --foot: 31cqh; }
+.cr-scene { position: absolute; z-index: -1; overflow: hidden; pointer-events: none; top: var(--wt); inset-inline: 12px; height: calc(58cqh - var(--wt)); border-radius: 30px; background: var(--c2);
+  transition: top .8s var(--ease), inset-inline .8s var(--ease), height .8s var(--ease), border-radius .8s, background .5s; }
+/* Once they are talking the Simple frame opens up into the whole room. */
+.cr[data-look="simple"]:not([data-fresh]) .cr-scene { top: 0; inset-inline: 0; height: 100cqh; border-radius: 0; background: var(--c); }
+.cr[data-look="face"] .cr-scene { box-shadow: 0 8px 0 var(--c2); }
+.cr[data-look="face"]:not([data-fresh]) .cr-scene { height: calc(var(--foot) - var(--wt)); }
 
-.cr-man { --prp: var(--prop); position: absolute; display: block; height: 96cqh; aspect-ratio: 120 / 172; left: 50%; top: 9cqh;
-  color: var(--fig); transform: translateX(-54%); transform-origin: 50% 14%; transition: transform 1.1s var(--ease), color .7s; }
+.cr-man { --prp: var(--prop2); position: absolute; display: block; height: 178%; aspect-ratio: 120 / 172; left: 50%; top: 7%;
+  color: var(--ink2); transform: translateX(-50%); transform-origin: 50% 14%; transition: transform 1.1s var(--ease), color .7s; }
 .cr-man .gd { width: 100%; height: 100%; }
-/* Fades out towards the messages, so the greeting is not set on his legs. */
-.cr[data-fresh] .cr-man { -webkit-mask-image: linear-gradient(#000 40%, transparent 66%); mask-image: linear-gradient(#000 40%, transparent 66%); }
-.cr:not([data-fresh]) .cr-man { --prp: var(--c); color: var(--wall); transform: translate(-50%, 1%) scale(1.16); }
+.cr:not([data-fresh]) .cr-man { --prp: var(--c); height: 96cqh; top: 9cqh; color: var(--wall); transform: translate(-50%, 1%) scale(1.16); }
 /* The raised hand of the mark. Arms at his sides, the messages hid all but
    the head, and a head alone is only a circle. */
 .cr:not([data-fresh]) .cr-man .gd[data-pose="idle"] .gd-ar { transform: rotate(-84deg); }
 .cr:not([data-fresh]) .cr-man .gd[data-pose="idle"] .gd-er { transform: rotate(-66deg); }
 .cr:not([data-fresh]) .cr-man .gd [fill="#fff"] { fill: var(--wall); }
-.cr[data-mood="booked"] .cr-man { --prp: var(--prop); color: var(--fig); transform: translateX(-50%) scale(1); }
 [dir="rtl"] .cr-man .gd { transform: scaleX(-1); }
 
-/* A photograph keeps the top of the room and melts into the colour below. */
-.cr-photo { position: absolute; inset: 0 0 auto; height: 74cqh; transition: height 1s var(--ease);
-  -webkit-mask-image: linear-gradient(#000 58%, transparent 98%); mask-image: linear-gradient(#000 58%, transparent 98%); }
+.cr-photo { position: absolute; inset: 0; }
 .cr-photo .lf img { object-position: center 18%; }
-.cr:not([data-fresh]) .cr-photo { height: 46cqh; }
-/* Under a photograph it warms the foot of the room instead. */
-.cr[data-look="face"] .cr-sun { top: auto; bottom: -58cqh; opacity: .55; }
-.cr[data-look="face"][data-mood="booked"] .cr-sun { opacity: 1; transform: translate(-10%, -14%) scale(1.3); }
-.cr[data-look="face"]::after { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 150px; background: linear-gradient(rgba(0,0,0,.62), rgba(0,0,0,.34) 48%, transparent); }
 
 /* who they are talking to */
 .cr-top { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 16px 10px 20px; padding-top: calc(16px + env(safe-area-inset-top)); }
@@ -447,7 +436,6 @@ export const CHAT_CSS = `
 .cr-id small { display: flex; align-items: center; gap: 7px; font-size: 14px; margin-top: 3px; }
 .cr-id small i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #2FD06E; box-shadow: 0 0 0 2px color-mix(in oklab, var(--on) 85%, transparent); }
 .cr-id small i.busy { animation: crBusy .7s ease-in-out infinite alternate; }
-.cr[data-look="face"] .cr-top { color: #fff; }
 /* The same narrow cut as the page's headings. */
 .cr[data-look="simple"] :is(.cr-id b, .cr-menu p, .cr-say.times b) { font-stretch: 75%; }
 .cr[data-look="simple"] .cr-id b { font-size: 31px; }
@@ -460,7 +448,7 @@ export const CHAT_CSS = `
 .cr-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; padding: 34px 14px 8px;
   -webkit-mask-image: linear-gradient(transparent, #000 34px); mask-image: linear-gradient(transparent, #000 34px); }
 .cr-log::-webkit-scrollbar { display: none; }
-.cr[data-look="face"]:not([data-fresh]) .cr-log { margin-top: calc(34cqh - 90px); }
+.cr[data-look="face"]:not([data-fresh]) .cr-log { margin-top: calc(var(--foot) - 96px); }
 .cr-col { width: 100%; max-width: 560px; margin: auto auto 0; display: flex; flex-direction: column; gap: 4px; }
 .cr-row { display: flex; flex-direction: column; align-items: flex-start; }
 .cr-row.user { align-items: flex-end; }
@@ -547,18 +535,18 @@ export const CHAT_CSS = `
 /* On a computer the room is wider than it is tall, and a photograph across the
    top of it is all forehead. The person stands beside the conversation. */
 @container (min-width: 640px) {
-  .cr-photo, .cr:not([data-fresh]) .cr-photo { height: 100%; width: 60cqw; inset-inline: 0 auto; -webkit-mask-image: linear-gradient(to right, #000 52%, transparent 96%); mask-image: linear-gradient(to right, #000 52%, transparent 96%); }
-  [dir="rtl"] .cr-photo { -webkit-mask-image: linear-gradient(to left, #000 52%, transparent 96%) !important; mask-image: linear-gradient(to left, #000 52%, transparent 96%) !important; }
+  .cr[data-look="face"] .cr-scene, .cr[data-look="face"]:not([data-fresh]) .cr-scene { top: 14px; inset-inline: 14px auto; width: 44cqw; height: calc(100cqh - 28px); box-shadow: none; }
+  .cr[data-look="face"] .cr-top { padding-inline-start: calc(44cqw + 34px); }
   .cr[data-look="face"] .cr-log { margin-top: 0 !important; }
-  .cr[data-look="face"] :is(.cr-col, .cr-bar) { width: 54cqw; max-width: 460px; margin-inline: auto 10px; }
-  .cr[data-look="face"] .cr-menu { inset-inline: auto 20px; width: min(54cqw, 460px); }
+  .cr[data-look="face"] :is(.cr-col, .cr-bar) { width: calc(56cqw - 48px); max-width: 460px; margin-inline: auto 10px; }
+  .cr[data-look="face"] .cr-menu { inset-inline: auto 20px; width: min(56cqw - 48px, 460px); }
   .cr[data-look="face"] .cr-id b { font-size: 34px; }
 }
 
 /* With the keyboard up there is room for the words and little else, so the
    photograph gives way to a small one beside the name. */
 @container (max-height: 540px) {
-  .cr-photo { display: none; }
+  .cr:is([data-look="face"], [data-fresh]) .cr-scene { display: none; }
   .cr-mini { display: block; }
   .cr[data-look="face"] .cr-log { margin-top: 0 !important; }
   .cr[data-fresh] .cr-b { font-size: 17px; padding: 12px 17px; }

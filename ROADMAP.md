@@ -37,10 +37,11 @@ artifact, "Automology — Where We Are".
   on for `damai-clinic` and `pyramidology-4`, and old alerts are waiting in the
   outbox. Clear those before switching cron back on.
 
-- 🟢 **The two colours fade into each other, 27 Dec, preview.** A gradient in
-  place of the flat disc behind the receptionist, drifting slowly and spreading
-  when a booking is made. The code's fallback colour is the green, not the old
-  blue-teal. Businesses can still choose Blue, Navy or Teal for themselves.
+- 🟢 **Clean edges, no gradients, 28 Dec, preview.** The gradient was tried on
+  27 Dec and Tarek did not like the shading. The receptionist now stands in a
+  frame: a photograph untouched with the second colour as one line under it, or
+  the Simple figure in the first colour on the second. Do not bring back glows
+  or photographs that melt into the colour.
 - 🟢 **The page's opening screen on a phone is the same room, 27 Dec, preview.**
   The receptionist fills the screen with the headline standing in it, so opening
   the chat changes only the words. The footer has the Simple man cut into it.
