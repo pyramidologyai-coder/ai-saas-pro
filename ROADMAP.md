@@ -37,6 +37,18 @@ artifact, "Automology — Where We Are".
   on for `damai-clinic` and `pyramidology-4`, and old alerts are waiting in the
   outbox. Clear those before switching cron back on.
 
+- 🟢 **The customer chat is a room, 27 Dec, on the preview only.** One component,
+  `components/ChatRoom.tsx`, on the business's page and in the website widget.
+  Their colour edge to edge; the Simple man greets large, then steps back into
+  the wall; a photograph melts into the colour like a video call.
+  - A saved booking arrives as a ticket (calendar file, change or cancel,
+    directions) and refused times come with free ones as buttons. Both are drawn
+    from the diary, not from the model's wording. Price list one tap away.
+  - Fixed on the way: tapping a service on a phone sent the message into a
+    closed chat; the widget's close button sat on top of Send on a computer;
+    leaving and coming back emptied the chat.
+  - Not yet checked: a real phone, and the calendar file in WhatsApp's or
+    Instagram's own browser.
 - 🟢 **Every page redesigned, 27 Dec, on the preview only.** No blue and no
   Geist (Tarek turned both down). Automology itself is black, white and Outfit;
   colour comes from the businesses, with the Simple man cut huge into it.

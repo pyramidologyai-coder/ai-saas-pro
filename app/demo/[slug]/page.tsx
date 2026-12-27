@@ -5,9 +5,9 @@
  *
  * Direction (December 2026): the same system as Automology's own pages, with
  * the business's colour in place of ours. Black ink on white, heavy tight type,
- * thin rules instead of floating cards, and the conversation set on a dotted
- * stage so it reads as the thing to use. The business's colour (--c) is the
- * only accent: their button, their customer's bubbles, their prices on hover.
+ * thin rules instead of floating cards. The business's colour (--c) belongs to
+ * the conversation, which is a whole room of it (components/ChatRoom.tsx), and
+ * to whatever can be pressed.
  * The earlier version washed a blurred gradient from that colour across the
  * corner; the brief rules soft gradient washes out, so it is gone.
  *
@@ -24,6 +24,7 @@ import { Presence, SeatedFigure, PRESENCE_CSS } from "@/components/Presence";
 import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { LIVE_FACE_CSS } from "@/components/LiveFace";
+import { ChatRoom, CHAT_CSS, roomVars, refreshBookings, useKeptChat, type Msg } from "@/components/ChatRoom";
 import { lookFontHref, LOOK_FACE, LOOK_WEIGHT } from "@/lib/lookFonts";
 import { useBrandPair } from "@/lib/logoColour";
 import { isPale } from "@/lib/colour";
@@ -43,7 +44,6 @@ type Config = {
   greeting: string; suggestions: string[]; services: Service[];
   look?: Look;
 };
-type Msg = { role: "user" | "agent"; text: string };
 
 const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
@@ -66,16 +66,13 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   const [cfg, setCfg] = useState<Config | null>(null);
   const [lang, setLang] = useState<LangCode>("en");
   const [langOpen, setLangOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
-  const [heroInput, setHeroInput] = useState("");
   const [busy, setBusy] = useState(false);
   // A moment after a reply lands, for the Simple figure to react to it.
   const [flash, setFlash] = useState<null | "replied" | "booked">(null);
   const flashTimer = useRef<number>();
   const [session, setSession] = useState("");
-  const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   // On a phone the conversation is a full-screen sheet, opened from a bar that
@@ -133,9 +130,10 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
     setSession(s);
   }, [slug]);
 
-  useEffect(() => {
-    if (chatOpen || sheet) endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [messages, busy, chatOpen, sheet]);
+  // Following the booking link and coming back used to land on an empty chat,
+  // while the agent still remembered everything.
+  useKeptChat(`automology-chat-${slug}`, messages, setMessages);
+  useEffect(() => { if (messages.length > 1) pinnedAgent.current = null; }, [messages]);
 
   useEffect(() => {
     const m = window.matchMedia("(max-width: 900px)");
@@ -196,6 +194,9 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
     stageRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 450);
   }
+  // A question tapped anywhere on the page. The chat has to open with it: on a
+  // phone the message used to be sent into a sheet nobody could see.
+  function ask(text: string) { openChat(); send(text); }
   function talk() {
     voice.listen((text, final) => {
       setInput(text);
@@ -243,13 +244,14 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   // Held in a ref because busy only changes on the next render: a tap on
   // Send and Enter in the same instant both saw busy as false and sent twice.
   const sending = useRef(false);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   const send = useCallback(async (text: string) => {
     const clean = text.trim();
     if (!clean || busy || sending.current || !session) return;
     sending.current = true;
-    setChatOpen(true);
     setMessages(m => [...m, { role: "user", text: clean }]);
-    setInput(""); setHeroInput("");
+    setInput("");
     setBusy(true);
     try {
       const res = await fetch("/api/chat", {
@@ -261,7 +263,10 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
       const d = await res.json();
       // Spent the pin: the conversation owns the agent from here on.
       pinnedAgent.current = null;
-      setMessages(m => [...m, { role: "agent", text: d.reply ?? fallbackText(d.error) }]);
+      setMessages(m => [...m, { role: "agent", text: d.reply ?? fallbackText(d.error),
+                                booking: d.booking ?? undefined, times: d.times?.length ? d.times : undefined }]);
+      if (d.changed) refreshBookings(messagesRef.current).then(fresh =>
+        setMessages(now => now.map((m, i) => (fresh[i]?.booking ? { ...m, booking: fresh[i].booking } : m))));
       if (soundRef.current && d.reply) speakRef.current(d.reply);
       window.clearTimeout(flashTimer.current);
       setFlash(d.booked ? "booked" : "replied");
@@ -277,7 +282,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   if (!cfg) return (
     <div className="rx-loading" role="status" aria-label="Loading">
       <i /><i /><i />
-      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS + LIVE_FACE_CSS + PRESENCE_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS + LIVE_FACE_CSS + PRESENCE_CSS + CHAT_CSS }} />
     </div>
   );
 
@@ -291,14 +296,13 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
   const mood: Mood = busy ? "thinking"
     : voice.listening ? "listening"
     : voice.speaking ? "replied"
-    : flash ?? ((input.trim() || heroInput.trim()) ? "listening" : "idle");
-  void heroInput;
+    : flash ?? (input.trim() ? "listening" : "idle");
 
   return (
     <div dir={rtl ? "rtl" : "ltr"} className="rx" data-look={simple ? "simple" : "face"} data-face={simple ? undefined : style} data-lang={lang} data-pale={pale ? "" : undefined}
          style={{
            "--display": LOOK_FACE[style], "--dw": LOOK_WEIGHT[style],
-           "--c": C, "--c2": C2, "--prop": pale ? C2 : `color-mix(in oklab, ${C} 58%, #0B0B0B)`, "--fig": pale ? "#0B0B0B" : "#fff", "--on": pale ? "#0B0B0B" : "#fff", "--c-text": pale ? "#0B0B0B" : C, "--desk-ink": pale ? "#0B0B0B" : "#fff",
+           ...roomVars(C, C2), "--c-text": pale ? "#0B0B0B" : C, "--desk-ink": pale ? "#0B0B0B" : "#fff",
            "--desk": pale ? `color-mix(in oklab, ${C} 45%, #fff)` : `color-mix(in oklab, ${C} 58%, #0B0B0B)`,
          } as React.CSSProperties}>
       {/* Each look's own face is loaded here, only when it is used, rather
@@ -348,13 +352,6 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </button>
             </div>
-            {!phone && cfg.suggestions.length > 0 && (
-              <div className="rx-chips">
-                {cfg.suggestions.slice(0, 3).map(q => (
-                  <button key={q} className="rx-chip" dir="auto" onClick={() => send(q)}>{q}</button>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* On a phone the rest of the first screen is the receptionist, with
@@ -368,100 +365,25 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
               {cfg.suggestions.length > 0 && (
                 <div className="rx-asks">
                   {cfg.suggestions.slice(0, 3).map(q => (
-                    <button key={q} className="rx-chip" dir="auto" onClick={() => { openChat(); send(q); }}>{q}</button>
+                    <button key={q} className="rx-chip" dir="auto" onClick={() => ask(q)}>{q}</button>
                   ))}
                 </div>
               )}
             </div>
           )}
 
+          {/* On a computer this is the other half of the page; on a phone, a
+              sheet over all of it. One room either way. */}
           <div className="rx-stage" ref={stageRef}>
-          {!phone && simple && <span className="rx-disc" aria-hidden />}
-          {/* The receptionist and the conversation are one object: the figure
-              stands behind the chat as if it were the front desk, a face
-              shares its frame. */}
-          <div className="rx-window">
-          {!phone && (simple
-            ? <SeatedFigure standing look={cfg.look} mood={mood} sector={cfg.vertical} height="var(--man)" />
-            : <Presence className="rx-side" look={cfg.look} mood={mood} name={cfg.agent_name} business={cfg.business_name} />)}
-          <div className={`rx-chat ${sheet ? "sheet" : ""} ${messages.length === 1 ? "fresh" : ""}`} role={sheet ? "dialog" : undefined}
-               aria-modal={sheet || undefined} aria-label={sheet ? cfg.agent_name : undefined}>
-            <div className="rx-chat-top">
-              {/* On a phone the figure keeps its seat for the whole
-                  conversation; see .rx-strip for when it gives way. */}
-              {phone && simple && messages.length > 1 && (
-                <Presence className="rx-strip" look={cfg.look} mood={mood} name={cfg.agent_name}
-                          business={cfg.business_name} sector={cfg.vertical} figureHeight={122} />
-              )}
-              {simple
-                ? <LiveFigure mood={mood} name={cfg.agent_name} color={C} width={40} height={40} radius={12}
-                              figure={cfg.look?.figure} cover={cfg.look?.cover} still={cfg.look?.still}
-                              trade={tradeFor(cfg.vertical)} />
-                : <AgentFace look={cfg.look} name={cfg.agent_name} color={C} size={phone ? 72 : 40} radius={phone ? 22 : 12} mood={mood} />}
-              <div className="rx-id">
-                <div className="rx-who">{cfg.agent_name}</div>
-                <div className="rx-csub"><span className="rx-dot on" /> {busy ? "…" : t.poweredNote}</div>
-              </div>
-              <div className="rx-tools">
-                {voice.canSpeak && (
-                  <button className={`rx-snd ${sound ? "on" : ""}`} onClick={toggleSound}
-                          aria-pressed={sound} aria-label={t.soundOn} title={sound ? t.soundOn : t.soundOff}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-                      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-                      {sound
-                        ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                        : <path d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
-                    </svg>
-                  </button>
-                )}
-                <button className="rx-x" onClick={closeChat} aria-label={t.close}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
-                </button>
-              </div>
+            <div className={`rx-chat ${sheet ? "sheet" : ""}`} role={sheet ? "dialog" : undefined}
+                 aria-modal={sheet || undefined} aria-label={sheet ? cfg.agent_name : undefined}>
+              <ChatRoom name={cfg.agent_name} business={cfg.business_name} look={cfg.look} sector={cfg.vertical} color={C}
+                        mood={mood} lang={lang} timezone={cfg.timezone} address={cfg.address} mapUrl={cfg.map_url}
+                        messages={messages} busy={busy} suggestions={cfg.suggestions} services={cfg.services}
+                        input={input} setInput={setInput} onSend={send} inputRef={inputRef}
+                        voice={voice} sound={sound} onSound={toggleSound} onTalk={talk}
+                        onClose={phone ? closeChat : undefined} note={phone ? cfg.business_name : t.poweredNote} />
             </div>
-            <div className="rx-log">
-              {/* On a phone the sheet opens on a mostly empty screen, so the
-                  receptionist greets the customer in person first. Hidden
-                  once the conversation starts, and on the desktop card. */}
-              {phone && messages.length === 1 && (
-                <Presence className="rx-hello" look={cfg.look} mood={mood} name={cfg.agent_name}
-                          business={cfg.business_name} sector={cfg.vertical} figureHeight={230} />
-              )}
-              {messages.map((m, i) => (
-                <div key={i} className={`rx-row ${m.role === "user" ? "u" : "a"}`}>
-                  <div className={`rx-b ${m.role === "user" ? "u" : "a"}`}>{m.text}</div>
-                </div>
-              ))}
-              {/* Until the customer has said anything, the common questions sit
-                  right under the greeting: one tap, no typing. */}
-              {messages.length === 1 && !busy && cfg.suggestions.length > 0 && (
-                <div className="rx-qs">
-                  {cfg.suggestions.slice(0, 3).map(q => (
-                    <button key={q} onClick={() => send(q)}>{q}</button>
-                  ))}
-                </div>
-              )}
-              {busy && <div className="rx-row a"><div className="rx-b a rx-typing"><i /><i /><i /></div></div>}
-              <div ref={endRef} />
-            </div>
-            <div className="rx-foot">
-              <input ref={inputRef} value={input} disabled={busy}
-                onChange={e => setInput(e.target.value)}
-                onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-                placeholder={voice.listening ? t.listening : voice.blocked ? t.micBlocked : t.typeMessage} aria-label={t.typeMessage} />
-              {/* With nothing typed, the button is a microphone, as in the
-                  messaging apps customers already use. */}
-              {voice.canListen && !input.trim() && !busy
-                ? <button className={`rx-go mic ${voice.listening ? "on" : ""}`} onClick={talk}
-                          aria-pressed={voice.listening} aria-label={voice.listening ? t.listening : t.speak}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-                  </button>
-                : <button className="rx-go" onClick={() => send(input)} disabled={busy || !input.trim()} aria-label={t.send}>
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  </button>}
-            </div>
-          </div>
-          </div>
           </div>
         </section>
 
@@ -472,7 +394,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
               <div className="rx-svc">
                 <p className="rx-lbl">{t.services}</p>
                 {cfg.services.map(s => (
-                  <button key={s.name} className="rx-item" onClick={() => send(s.name)}>
+                  <button key={s.name} className="rx-item" onClick={() => ask(s.name)}>
                     <span className="rx-item-l">
                       <span className="rx-item-n">{s.name}</span>
                       {s.description && <span className="rx-item-d">{s.description}</span>}
@@ -546,7 +468,7 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
         </button>
       )}
 
-      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS + LIVE_FACE_CSS + PRESENCE_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: CSS + GUIDE_CSS + LIVE_FACE_CSS + PRESENCE_CSS + CHAT_CSS }} />
     </div>
   );
 }
@@ -560,12 +482,11 @@ function fallbackText(error?: string) {
  * Two atmospheres, chosen by the look rather than by a separate setting.
  *
  * Simple is the drawn figure, and its page is bold and lively to match: heavy
- * grotesque headings, springy motion, a dotted stage. A real face, whether one
+ * grotesque headings, springy motion. A real face, whether one
  * of the portraits or the business's own photo, sits badly in that; it reads
- * like a person standing in a cartoon. So a face gets the calm theme: a light
- * serif for the headings, softer shapes, a wash of the business's colour
- * instead of the dot grid, quieter motion, and the face a little larger,
- * because it is the point of the page.
+ * like a person standing in a cartoon. So a face gets the calm theme: lighter
+ * headings, softer shapes, quieter motion, and the photograph itself as the
+ * room the conversation happens in.
  *
  * Only presentation changes. Same layout, same words, same behaviour, so a
  * business switching looks never finds anything missing.
@@ -655,46 +576,9 @@ const CSS = `
 .rx-chip:hover { border-color: var(--ink); transform: translateY(-1px); }
 .rx-chip:active { transform: scale(.97); }
 
-.rx-stage {
-  padding: clamp(24px, 4vw, 48px) clamp(16px, 3vw, 36px); display: grid; place-items: center;
-  position: relative; overflow: hidden; isolation: isolate; border-inline-start: 1px solid var(--line);
-}
-.rx-window { width: 100%; max-width: 480px; position: relative; }
-
-.rx-chat {
-  width: 100%; max-width: 480px; background: #fff; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column;
-  height: clamp(420px, 62vh, 540px); animation: rxIn .8s var(--ease) .1s both;
-  box-shadow: 0 0 0 1px rgba(0,0,0,.07), 0 40px 70px -30px rgba(0,0,0,.4), 0 14px 28px -14px rgba(0,0,0,.18);
-}
-.rx-chat-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
-.rx-ava { width: 40px; height: 40px; border-radius: 12px; flex: none; color: #fff; font-weight: 760; font-size: 17px; display: grid; place-items: center; background: var(--c); }
-.rx-who { font-weight: 700; font-size: 15.5px; letter-spacing: -.02em; }
-.rx-csub { font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; margin-top: 1px; }
-.rx-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; }
-.rx-row { display: flex; }
-.rx-row.u { justify-content: flex-end; }
-.rx-row.a { justify-content: flex-start; }
-.rx-b { max-width: 84%; font-size: 15px; line-height: 1.45; padding: 10px 14px; border-radius: 18px; white-space: pre-wrap; animation: rxPop .5s var(--spring) both; }
-.rx-b.a { background: var(--wash); color: var(--ink); border-end-start-radius: 5px; transform-origin: bottom left; }
-.rx-b.u { background: var(--c); color: var(--on); border-end-end-radius: 5px; transform-origin: bottom right; }
-.rx-typing { display: flex; gap: 4px; align-items: center; padding: 14px; }
-.rx-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); animation: rxBob 1.1s infinite; }
-.rx-typing i:nth-child(2) { animation-delay: .15s; } .rx-typing i:nth-child(3) { animation-delay: .3s; }
-.rx-foot { display: flex; align-items: center; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
-.rx-foot input {
-  flex: 1; min-width: 0; height: 44px; border: 1px solid transparent; border-radius: 12px; padding: 0 14px;
-  font: inherit; font-size: 15px; background: var(--wash); color: var(--ink); transition: border-color .2s, background .2s;
-}
-.rx-foot input:focus { outline: none; background: #fff; border-color: var(--c); }
-.rx-foot input::placeholder { color: var(--ink-3); }
-.rx-go {
-  width: 44px; height: 44px; flex: none; border: 0; border-radius: 12px; cursor: pointer; color: #fff; background: var(--ink);
-  display: grid; place-items: center; transition: transform .4s var(--spring), background .2s;
-}
-.rx-go:hover:not(:disabled) { background: var(--c); color: var(--on); }
-.rx-go:active:not(:disabled) { transform: scale(.9); }
-.rx-go:disabled { opacity: .3; cursor: default; }
-[dir="rtl"] .rx-go svg, [dir="rtl"] .rx-btn svg { transform: scaleX(-1); }
+.rx-stage { position: relative; }
+.rx-chat { position: absolute; inset: 0; }
+[dir="rtl"] .rx-btn svg { transform: scaleX(-1); }
 
 /* info band: three columns divided by rules */
 .rx-band { display: grid; grid-template-columns: 1.4fr .8fr .8fr; }
@@ -724,23 +608,6 @@ const CSS = `
 
 .rx :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
 
-/* quick questions inside the chat, before the first message */
-.rx-qs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; animation: rxIn .5s var(--ease) .15s both; }
-.rx-qs button {
-  font: inherit; font-size: 14px; font-weight: 550; color: var(--c-text); background: #fff; cursor: pointer; text-align: start;
-  border: 1.5px solid color-mix(in oklab, var(--c) 35%, #fff); border-radius: 99px; padding: 8px 14px;
-  transition: background .2s, border-color .2s, transform .3s var(--spring);
-}
-.rx-qs button:hover { background: color-mix(in oklab, var(--c) 8%, #fff); border-color: var(--c); }
-.rx-qs button:active { transform: scale(.96); }
-.rx-tools { margin-inline-start: auto; display: flex; gap: 6px; }
-.rx-snd { width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--wash); color: var(--ink-2); cursor: pointer; display: grid; place-items: center; transition: background .2s, color .2s; }
-.rx-snd.on { background: var(--c); color: var(--on); }
-.rx-go.mic { background: var(--ink); color: #fff; }
-.rx-go.mic.on { background: #E5484D; animation: rxMic 1.3s ease-out infinite; }
-@keyframes rxMic { 0% { box-shadow: 0 0 0 0 rgba(229,72,77,.55); } 100% { box-shadow: 0 0 0 14px rgba(229,72,77,0); } }
-.rx-x { display: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--wash); color: var(--ink); cursor: pointer; place-items: center; }
-
 /* the bar that brings the chat back */
 .rx-dock {
   position: fixed; z-index: 50; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -766,95 +633,18 @@ const CSS = `
   .rx-lede { margin-bottom: 0; }
   .rx-chat:not(.sheet) { display: none; }
   .rx-chat.sheet {
-    position: fixed; left: 0; right: 0; top: var(--vvt, 0); z-index: 60; max-width: none;
-    height: var(--vvh, 100dvh); border-radius: 0; box-shadow: none; animation: rxSheet .42s var(--ease) both;
+    position: fixed; inset: auto; left: 0; right: 0; top: var(--vvt, 0); z-index: 60;
+    height: var(--vvh, 100dvh); animation: rxSheet .5s var(--ease) both;
   }
-  .rx-chat.sheet .rx-chat-top { padding: 12px 12px 12px 14px; padding-top: calc(12px + env(safe-area-inset-top)); }
-  .rx-chat.sheet .rx-x { display: grid; }
-  .rx-chat.sheet .rx-log { padding: 16px 14px; }
-  .rx-chat.sheet .rx-b { font-size: 16px; }
-  .rx-chat.sheet .rx-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
-  /* 16px or iOS zooms the whole page in when the box is tapped. */
-  .rx-foot input { font-size: 16px; height: 48px; border-radius: 16px; }
-  .rx-go { width: 48px; height: 48px; border-radius: 16px; background: var(--c); color: var(--on); }
   /* Room at the bottom so the bar never covers the last line of the page. */
   .rx-shell { padding-bottom: 92px; }
 }
 @keyframes rxSheet { from { transform: translateY(100%); } to { transform: none; } }
 
-/* The bold scene, for the drawn figure: two flat colours and one big shape,
-   no blends. The figure sits on the chat's own header, which is why that
-   header is the darkest thing on the page and starts to the right of him. */
-.rx-chat-top { background: #fff; }
-.rx-log { background: color-mix(in oklab, var(--c) 6%, #fff); }
-.rx-foot { background: #fff; }
-.rx-b.a { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 6px 16px -10px rgba(0,0,0,.2); }
-.rx[data-look="simple"] .rx-chat-top { background: var(--desk); color: var(--desk-ink); border: 0; min-height: 74px; }
-.rx[data-look="simple"] .rx-csub { color: inherit; opacity: .82; }
-.rx[data-look="simple"] .rx-snd:not(.on), .rx[data-look="simple"] .rx-x { background: color-mix(in oklab, currentColor 16%, transparent); color: inherit; }
-@media (min-width: 901px) {
-  .rx[data-look="simple"] .rx-chat { height: clamp(320px, 45vh, 430px); }
-  .rx[data-look="simple"] .rx-chat-top { padding-inline-start: 22px; }
-  .rx[data-look="simple"] .rx-chat-top > .gd-live { display: none; }
-}
-
-/* A face shares one frame with the conversation. */
-.rx[data-look="face"] .rx-stage { background: color-mix(in oklab, var(--c) 9%, #fff); }
-@media (min-width: 901px) {
-  .rx[data-look="face"] .rx-hero { grid-template-columns: .74fr 1.26fr; }
-  .rx[data-look="face"] .rx-window { max-width: 720px; display: grid; grid-template-columns: minmax(0, .74fr) minmax(0, 1fr); border-radius: 28px; overflow: hidden;
-    box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 50px 80px -44px rgba(0,0,0,.5); animation: rxIn .8s var(--ease) .1s both; }
-  .rx[data-look="face"] .rx-chat { max-width: none; border-radius: 0; box-shadow: none; animation: none; height: clamp(460px, 68vh, 600px); }
-  /* The face is right there; a second small one beside the name is clutter. */
-  .rx[data-look="face"] .rx-chat-top > :first-child { display: none !important; }
-}
-@media (min-width: 901px) and (max-width: 1100px) {
-  .rx[data-look="face"] .rx-hero { grid-template-columns: .55fr 1.45fr; }
-  .rx[data-look="face"] .rx-stage { padding: 24px 18px; }
-}
-
 @media (max-width: 900px) {
   /* The stage must not form its own layer on a phone, or the full-screen
      chat sheet inside it is trapped beneath the sticky page header. */
-  .rx .rx-stage { padding: 0; border: 0; background: none !important; display: block; overflow: visible; isolation: auto; position: static; }
-  .rx .rx-window { position: static; padding: 0 !important; max-width: none; }
-  .rx-meet.ps-photo { padding: 34px 20px 28px; }
-  /* The first thing in the sheet is the receptionist, filling the top of it
-     with the bar's buttons floating over. Once the customer has spoken the
-     bar comes back, and the room goes to the conversation. */
-  .rx-chat.sheet.fresh .rx-log { padding-top: 0; }
-  .rx-chat.sheet .rx-hello { flex: none; margin: 0 -14px 10px; }
-  .rx-hello.ps-simple { height: 300px; }
-  .rx-hello.ps-simple .ps-plate { padding-inline-start: 158px; }
-  .rx-hello.ps-portrait { height: min(46vh, 380px); }
-  .rx-hello.ps-photo { padding: 44px 20px 24px; }
-  .rx-hello .ps-arch { width: 168px; }
-  .rx-chat.sheet.fresh .rx-chat-top { position: absolute; z-index: 5; inset-inline: 0; top: 0; background: none; border: 0; }
-  .rx-chat.sheet.fresh .rx-chat-top > :not(.rx-tools) { display: none !important; }
-  .rx-chat.sheet.fresh .rx-snd:not(.on), .rx-chat.sheet.fresh .rx-x { background: rgba(255,255,255,.86); color: var(--ink); backdrop-filter: blur(10px); }
-  /* Reacting to the conversation is the point of the character, so it stays
-     large while there is room. With the keyboard up there is not: the sheet
-     is only as tall as what is left, so its own height decides, and the
-     messages get the space instead. */
-  .rx-chat.sheet { container-type: size; }
-  .rx-strip { display: none; }
-  @container (min-height: 561px) {
-    .rx[data-look="simple"] .rx-chat.sheet:not(.fresh) .rx-chat-top { padding: 0; display: block; position: relative; flex: none; }
-    .rx-chat-top > .rx-strip { display: flex; height: calc(136px + env(safe-area-inset-top)); }
-    .rx-strip.ps-simple .ps-plate { min-height: 52px; padding: 6px 16px; padding-inline-start: 100px; }
-    .rx-strip.ps-simple .ps-plate b { font-size: 17px; }
-    .rx-strip.ps-simple .ps-plate small { font-size: 12.5px; }
-    .rx-strip.ps-simple .ps-sit { bottom: calc(52px - var(--h) * .36); }
-    .rx-strip ~ .gd-live, .rx-strip ~ .rx-id { display: none; }
-    .rx-strip ~ .rx-tools { position: absolute; z-index: 3; top: calc(12px + env(safe-area-inset-top)); inset-inline-end: 12px; }
-    .rx-strip ~ .rx-tools .rx-snd:not(.on), .rx-strip ~ .rx-tools .rx-x { background: rgba(255,255,255,.86) !important; color: var(--ink) !important; }
-    .rx[data-look="face"] .rx-chat.sheet .rx-who { font-size: 20px; line-height: 1.1; }
-  }
-  @container (max-height: 560px) {
-    .rx[data-look="face"] .rx-chat-top > :first-child { width: 40px !important; height: 40px !important; border-radius: 12px !important; }
-    .rx-hello { display: none !important; }
-    .rx-chat.sheet.fresh .rx-log { padding-top: 64px; }
-  }
+  .rx-stage { position: static; }
 }
 
 /* ── The page at full size ─────────────────────────────────────────────
@@ -865,7 +655,7 @@ const CSS = `
 
    Every look shares this skeleton. Only the letters and the person change. */
 .rx-shell { max-width: 1400px; }
-.rx-word, .rx-h1, .rx-who, .rx-lbl, .rx-item-n, .rx-item-p, .rx-tel, .rx-bye, .rx-dock-t b { font-family: var(--display); font-weight: var(--dw); }
+.rx-word, .rx-h1, .rx-lbl, .rx-item-n, .rx-item-p, .rx-tel, .rx-bye, .rx-dock-t b { font-family: var(--display); font-weight: var(--dw); }
 .rx[data-look="simple"] { --tight: -.012em; }
 .rx[data-look="face"] { --tight: -.055em; }
 /* The condensed cut, only at the sizes where it has room to be read. */
@@ -891,31 +681,19 @@ const CSS = `
 
 .rx-disc { position: absolute; z-index: 0; aspect-ratio: 1; border-radius: 50%; background: var(--c2); animation: rxDisc 1s var(--ease) both; }
 @keyframes rxDisc { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
-.rx-who { font-size: 18px; }
 
 @media (min-width: 901px) {
-  .rx-hero { min-height: min(calc(100vh - 67px), 900px); }
+  .rx-hero { min-height: clamp(600px, calc(100vh - 67px), 960px); }
   .rx-h1 { font-size: min(14.6vw, 212px, 27vh); }
   .rx[data-look="face"] .rx-h1 { font-size: min(8.4vw, 122px, 20vh); }
   .rx[data-look="simple"] .rx-hero { grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); }
   .rx[data-look="face"] .rx-hero { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); }
   .rx[data-lang="ar"] .rx-h1, .rx[data-lang="zh"] .rx-h1 { font-size: clamp(64px, 8vw, 116px) !important; }
 
-  /* The chat is the front desk, and he stands behind it, far larger than the
-     desk needs. The panel crops him; nothing about him is small. */
-  .rx[data-look="simple"] .rx-stage { background: var(--c); place-items: end center; padding-bottom: clamp(20px, 3vw, 44px); --man: clamp(600px, 92vh, 860px); }
-  .rx[data-look="simple"] .rx-window { position: static; max-width: 470px; }
-  .rx[data-look="simple"] .rx-chat { position: relative; z-index: 2; }
-  .rx[data-look="simple"] .rx-stage .ps-sit { bottom: auto; top: 0; inset-inline-start: calc(50% - var(--man) * .35); z-index: 1; }
-  .rx[data-look="simple"] .rx-disc { width: 96%; inset-inline-end: -34%; top: 22%; }
-  .rx[data-look="face"] .rx-stage { background: color-mix(in oklab, var(--c) 12%, #fff); }
-  .rx[data-look="face"] .rx-window { max-width: 760px; }
-  .rx[data-look="face"] .rx-chat { height: clamp(480px, 72vh, 660px); }
 }
 @media (min-width: 901px) and (max-width: 1180px) {
   .rx[data-look="simple"] .rx-h1 { font-size: min(13vw, 27vh); }
   .rx[data-look="face"] .rx-h1 { font-size: 7.4vw; }
-  .rx[data-look="face"] .rx-stage { padding: 20px 16px; }
 }
 
 /* A price list set like a menu: each service is a line across the page. */
@@ -986,9 +764,7 @@ const CSS = `
 /* A face is quieter than a drawing: softer shapes, nothing that springs. */
 .rx[data-look="face"] .rx-btn { font-weight: 550; }
 .rx[data-look="face"] :is(.rx-btn, .rx-chip):hover { transform: none; }
-.rx[data-look="face"] .rx-b { animation-name: rxFade; }
 .rx[data-look="face"] .rx-dock-go, .rx[data-look="face"] .rx-dock { border-radius: 99px; }
-@keyframes rxFade { from { opacity: 0; } to { opacity: 1; } }
 
 @keyframes rxIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes rxPop { from { opacity: 0; transform: translateY(8px) scale(.95); } to { opacity: 1; transform: none; } }

@@ -542,6 +542,13 @@ export async function POST(req: NextRequest) {
     // Told to the page so it can react to the booking itself (the Simple
     // figure celebrates), rather than guessing from the wording of the reply.
     let booked = false;
+    // What the page draws from: the saved booking as a card, and the free times
+    // as buttons. Both come from the database, never from the model's wording,
+    // so the card cannot show a time that was not booked. WhatsApp and Telegram
+    // ignore them and send the reply alone.
+    let card: { service: string; at: string; minutes: number | null; with: string | null; token: string | null } | null = null;
+    let offered: { label: string; time: string }[] = [];
+    let changed = false;
     if (booking) {
       reply = reply.replace(BOOK_TAG, "").trim();
 
@@ -559,19 +566,23 @@ export async function POST(req: NextRequest) {
       const r = result as any;
       if (r?.ok) {
         booked = true;
+        // The link that lets them move or cancel without phoning. The page's
+        // card needs it as much as the email does.
+        let manageUrl: string | null = null;
+        try {
+          const { data: u } = await db.rpc("booking_manage_url", {
+            p_booking_id: r.booking_id, p_origin: req.nextUrl.origin,
+          });
+          manageUrl = (u as string) ?? null;
+        } catch { /* the booking stands without it */ }
+        card = {
+          service: r.service, at: r.scheduled_at, minutes: r.duration_minutes ?? null,
+          with: r.with ?? null, token: manageUrl?.split("/b/")[1] ?? null,
+        };
         // Confirm by email if we know where to send it. Never blocks the reply.
         // The agent asked for this directly, so it beats scraping the text.
         const email = booking.email || extractEmail(message) || extractEmail(reply);
         if (email) {
-          // the link that lets them cancel without phoning
-          let manageUrl: string | null = null;
-          try {
-            const { data: u } = await db.rpc("booking_manage_url", {
-              p_booking_id: r.booking_id, p_origin: req.nextUrl.origin,
-            });
-            manageUrl = (u as string) ?? null;
-          } catch { /* the email is still worth sending without it */ }
-
           const mail = bookingEmail({
             business: tenant.name,
             manageUrl,
@@ -603,6 +614,7 @@ export async function POST(req: NextRequest) {
         const times = TIME_REFUSALS.has(r?.reason)
           ? await nearestTimes(db, slug, booking.service, booking.when)
           : [];
+        offered = times;
         reply = times.length > 0
           ? `${TIME_REFUSALS.get(r.reason)} The nearest free times are ${joinTimes(times)}. Would one of those suit you?`
           : bookingFailureMessage(r?.reason);
@@ -625,6 +637,7 @@ export async function POST(req: NextRequest) {
       });
       const r = rr as any;
       if (r?.ok) {
+        changed = true;
         const line = `Done — I've moved it to ${r.when}.`;
         reply = reply ? `${reply}\n\n${line}` : line;
       } else {
@@ -645,6 +658,7 @@ export async function POST(req: NextRequest) {
       });
       const r = cr as any;
       if (r?.ok) {
+        changed = true;
         const line = `That's cancelled for you, and the slot is free again. Hope to see you another time.`;
         reply = reply ? `${reply}\n\n${line}` : line;
       } else {
@@ -809,7 +823,7 @@ export async function POST(req: NextRequest) {
     // debit_wallet is defined in db/0003_functions.sql
 
     // ── 9 · Reply ───────────────────────────────────────────────────────────
-    return NextResponse.json({ reply, conversation_id: conversation.id, booked });
+    return NextResponse.json({ reply, conversation_id: conversation.id, booked, booking: card, times: offered, changed });
 
   } catch (err) {
     console.error("chat route failed:", err);

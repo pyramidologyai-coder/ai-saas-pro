@@ -14,6 +14,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { isPale } from "@/lib/colour";
 
 export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get("slug");
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
   } catch { /* fall back to defaults rather than failing their page */ }
 
   const origin = req.nextUrl.origin;
-  const script = build({ slug, origin, color, agent, greeting });
+  const script = build({ slug, origin, color, ink: isPale(color) ? "#0B0B0B" : "#fff", agent, greeting });
 
   return new NextResponse(script, { status: 200, headers: js() });
 }
@@ -51,7 +52,7 @@ function js() {
   };
 }
 
-function build(o: { slug: string; origin: string; color: string;
+function build(o: { slug: string; origin: string; color: string; ink: string;
                     agent: string; greeting: string }) {
   const cfg = JSON.stringify(o);
   return `(function () {
@@ -65,19 +66,19 @@ function build(o: { slug: string; origin: string; color: string;
   var css = document.createElement('style');
   css.textContent = [
     '.aml-btn{position:fixed;bottom:20px;right:20px;z-index:2147483000;',
-      'background:' + C.color + ';color:#fff;border:0;border-radius:999px;',
+      'background:' + C.color + ';color:' + C.ink + ';border:0;border-radius:999px;',
       'padding:14px 22px;font:600 15px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;',
       'cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.22);display:flex;align-items:center;gap:9px;',
       'transition:transform .18s ease}',
     '.aml-btn:hover{transform:translateY(-2px)}',
-    '.aml-btn i{width:8px;height:8px;border-radius:50%;background:#fff;opacity:.9;display:block}',
+    '.aml-btn i{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.9;display:block}',
     '.aml-fr{position:fixed;bottom:20px;right:20px;z-index:2147483001;width:390px;',
       'height:600px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);',
-      'border:0;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.28);',
-      'background:#fff;display:none}',
+      'border:0;border-radius:28px;box-shadow:0 24px 70px rgba(0,0,0,.28);',
+      'background:' + C.color + ';display:none}',
     '.aml-fr.on{display:block}',
-    '.aml-x{position:fixed;bottom:20px;right:20px;z-index:2147483002;width:46px;height:46px;',
-      'border-radius:50%;background:' + C.color + ';color:#fff;border:0;font-size:22px;',
+    '.aml-x{position:fixed;bottom:calc(min(620px,100vh - 12px) - 58px);right:32px;z-index:2147483002;width:46px;height:46px;',
+      'border-radius:50%;background:' + C.color + ';color:' + C.ink + ';border:0;font-size:22px;',
       'cursor:pointer;display:none;box-shadow:0 8px 30px rgba(0,0,0,.22)}',
     '.aml-x.on{display:block}',
     '@media(max-width:520px){.aml-fr{inset:0;width:100%;height:100%;max-width:none;',
@@ -122,6 +123,13 @@ function build(o: { slug: string; origin: string; color: string;
 
   btn.addEventListener('click', show);
   close.addEventListener('click', hide);
+  // The chat has a close button of its own once it has loaded. Until then this
+  // one stands in, in the same corner, so a slow connection is never a trap.
+  window.addEventListener('message', function (e) {
+    if (e.source !== frame.contentWindow || e.origin !== C.origin) return;
+    if (e.data === 'automology:ready') close.style.display = 'none';
+    if (e.data === 'automology:close') hide();
+  });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && open) hide();
   });
