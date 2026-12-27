@@ -19,6 +19,12 @@ story (problem, solution, market, honest opinion) was published as a Claude
 artifact, "Automology — Where We Are".
 
 **Going live (27 Dec 2026) — investor demo 1 January 2027**
+- **One-page project dashboard:** `docs/AUTOMOLOGY_DASHBOARD.html` (addresses,
+  status, money, deployments, architecture, design). A snapshot, so refresh it
+  when these change.
+- ✅ Production health check passed on 27 Dec (later than the note below about
+  missing variables). Every one of the 22 logged emails has failed, so no email
+  is reaching anyone until a sending domain is verified.
 - ✅ `main` created and `master` replaced with the real project. Old project
   kept at `legacy-master-archive`; `v1.0.0` tagged as a version to return to.
 - ⛔ **Production (`reportclinics.vercel.app`) loads pages but every server call
