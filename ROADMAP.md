@@ -131,9 +131,16 @@ out and verified live:
   agents say where they live. Second colour read from the logo
   (`lib/logoColour.ts`) when its host allows CORS, else derived. Checked with
   sample data on a local page; not yet seen with a real logo on the deployment.
-- 🟡 **Brand look waiting on Tarek's pick**: three directions (Dusk, Lagoon,
-  Afterglow) for "Simple man by Automology" published as a Claude artifact,
-  "Simple man looks". Dusk recommended. The Simple man must not dance.
+- ✅ **Three looks, three scenes** (27 Dec, seen locally with test data, not yet
+  on the live preview). The live design was kept as the base; the stamped
+  backdrop is gone and the "Simple man looks" artifact was rejected.
+  - Simple: jointed figure sitting on the chat, two flat brand colours. It must
+    not dance.
+  - Realistic: large portrait that changes expression with the conversation.
+    Nadia, Layla and Marcus. Luca needs a three-expression sheet from Gemini.
+  - Own photo: framed over a nameplate, never animated. New uploads are kept
+    sharper; photos uploaded before this need uploading again to benefit.
+  - Not carried to landing, signup or dashboard yet.
 - ✅ **Per-agent public links** (commit e4b0d6c): the dashboard linked each
   public agent as `/demo/<slug>?agent=<slug>`, but the demo page ignored the
   param, so every link opened the primary. Now the demo page reads it, shows

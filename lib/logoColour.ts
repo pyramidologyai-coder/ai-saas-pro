@@ -53,10 +53,25 @@ export function companion(first: string): string {
   const c = parse(first);
   if (!c) return first;
   const [h, s, l] = toHsl(c);
+  // Greens and teals go the other way, to a fresh lime. Turned like the rest
+  // they land on a plain blue of the same weight, and the two fight.
+  if (s > 0.12 && h >= 80 && h < 200) {
+    return hex(fromHsl(Math.max(62, h - 75), Math.min(0.62, s + 0.1), Math.max(0.62, Math.min(0.72, l + 0.25))));
+  }
+  // Yellows turn back towards orange; forwards is a neon green.
+  if (s > 0.12 && h >= 38 && h < 80) return hex(fromHsl(h - 26, Math.min(0.9, s), Math.max(0.5, l - 0.05)));
   // 38 degrees warmer and a touch lighter: blue goes to violet-pink, red to
-  // amber, green to teal-yellow. Far enough to read as two colours, near
+  // amber. Far enough to read as two colours, near
   // enough that the gradient never passes through grey.
   return hex(fromHsl((h + 38) % 360, Math.min(1, s * 1.05 + 0.05), Math.min(0.68, l + 0.12)));
+}
+
+/** Whether dark ink reads better than white on this colour. */
+export function isLight(colour: string): boolean {
+  const c = parse(colour);
+  if (!c) return false;
+  const [r, g, b] = c.map(v => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.42;
 }
 
 function distance(a: RGB, b: RGB) {

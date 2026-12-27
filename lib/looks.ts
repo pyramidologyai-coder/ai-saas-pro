@@ -64,12 +64,19 @@ export const PORTRAITS: { key: string; name: string; note: string }[] = [
   { key: "luca", name: "Luca", note: "Welcoming, quick" },
 ];
 
+/**
+ * Portraits with matching -calm, -think and -smile files, which can react to
+ * the conversation. Luca has only the one photograph so far and stays still.
+ */
+export const EXPRESSIVE = ["nadia", "layla", "marcus"];
+
 export const DEFAULT_LOOK: Look = { style: "simple" };
 
 /**
- * An uploaded photo is resized in the browser to 384px wide before it is sent,
- * which lands around 30-60 KB. The cap is well above that so a sharp image is
- * never refused, and well below anything that would slow the public page.
+ * An uploaded photo is resized in the browser to 640px wide before it is sent,
+ * because the customer's page shows it large and 384px went soft on a phone's
+ * sharper screen. The cap keeps the public page quick; a busy picture that
+ * would pass it is saved at a lower quality instead of being refused.
  * Moving photos to Supabase Storage is the follow-up if they grow.
  */
 export const MAX_PHOTO_CHARS = 300_000;
@@ -105,7 +112,7 @@ export function lookImage(l: Look | null | undefined): string | null {
  * crops look best in the round and rounded frames the face appears in, so the
  * longer side is trimmed to 5:4 around the upper middle, where a face usually is.
  */
-export async function photoToDataUrl(file: File, width = 384): Promise<string> {
+export async function photoToDataUrl(file: File, width = 640): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((ok, bad) => {
@@ -122,7 +129,12 @@ export async function photoToDataUrl(file: File, width = 384): Promise<string> {
     const c = document.createElement("canvas");
     c.width = width; c.height = Math.round(width * ratio);
     c.getContext("2d")!.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.82);
+    let out = "";
+    for (const q of [0.82, 0.7, 0.58, 0.45]) {
+      out = c.toDataURL("image/jpeg", q);
+      if (out.length <= MAX_PHOTO_CHARS) break;
+    }
+    return out;
   } finally {
     URL.revokeObjectURL(url);
   }
