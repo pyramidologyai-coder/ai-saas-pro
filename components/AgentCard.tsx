@@ -28,9 +28,11 @@ export type CardBiz = {
   name: string; slug: string; domain: string | null; phone: string | null; logo_url: string | null;
 };
 
-export function AgentCard({ agent, biz, pair, look, trade, canEdit, onEditLook }: {
+export function AgentCard({ agent, biz, pair, look, trade, canEdit, onEditLook, onTalk }: {
   agent: CardAgent; biz: CardBiz; pair: [string, string];
   look?: Look | null; trade?: Trade; canEdit: boolean; onEditLook?: () => void;
+  /** Opens the team chat on this agent. Left out for an agent that is not in it. */
+  onTalk?: () => void;
 }) {
   const [copied, setCopied] = useState<"" | "link" | "embed">("");
   const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -79,7 +81,7 @@ export function AgentCard({ agent, biz, pair, look, trade, canEdit, onEditLook }
         </p>
 
         {internal ? (
-          <p className="ac-where">Staff only, in the dashboard assistant. Customers never see it.</p>
+          <p className="ac-where">Staff only. Customers never see it.</p>
         ) : (
           <div className="ac-acts">
             {links.page && <a className="ac-go" href={links.page} target="_blank" rel="noreferrer">Open page</a>}
@@ -90,6 +92,10 @@ export function AgentCard({ agent, biz, pair, look, trade, canEdit, onEditLook }
               {copied === "embed" ? "Copied" : "Website code"}
             </button>
           </div>
+        )}
+
+        {onTalk && (
+          <button type="button" className="ac-btn ac-talk" onClick={onTalk}>Talk to {agent.name}</button>
         )}
 
         {(links.tel || links.whatsapp || canEdit) && (
@@ -137,6 +143,7 @@ export const AGENT_CARD_CSS = `
                   text-decoration: none; cursor: pointer; font-family: inherit; }
 .ac-go { color: #fff; background: linear-gradient(130deg, var(--a), var(--b)); border: 0; flex: 1 1 100%; }
 .ac-btn { background: #fff; color: #17131F; border: 1px solid #E2DCE8; flex: 1 1 0; }
+.ac-talk { flex: none; margin-top: 8px; }
 .ac-foot { margin-top: auto; padding-top: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
 .ac-foot a, .ac-foot button { font-size: 13px; font-weight: 600; color: var(--a); background: none; border: 0;
                               padding: 8px 0; cursor: pointer; text-decoration: none; font-family: inherit; }

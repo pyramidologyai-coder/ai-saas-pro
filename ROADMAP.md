@@ -435,6 +435,17 @@ pages here, so it touches several of the pages above.
 
 ---
 
+## Team chat
+
+- 🟢 **One group for people and AI employees** (0066, 28 Dec) — dashboard, Team chat;
+  employees join at `/staff/<slug>` with their own code. Pick who answers or write
+  `@Name`; agents can call each other in, five replies at most. Owner insights,
+  payroll and finance are kept out, because every employee reads the room.
+  Tested against a stand-in model; real Gemini replies still want a look.
+- ⬜ No notification when somebody writes: the chat has to be open. **(M)**
+
+---
+
 ## Connections & infrastructure
 
 - ✅ **Payments (Stripe)** — connected and verified live end-to-end (19 Dec, test
