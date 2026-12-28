@@ -1,4 +1,4 @@
--- 0066 — Team chat: the people of a business and its AI employees in one room.
+-- 0067 — Team chat: the people of a business and its AI employees in one room.
 --
 -- Until now the only conversations were between a customer and an agent. An
 -- owner could ask a staff-only agent something in the dashboard, but that chat

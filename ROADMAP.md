@@ -496,7 +496,7 @@ pages here, so it touches several of the pages above.
 
 ## Team chat
 
-- 🟢 **One group for people and AI employees** (0066, 28 Dec) — dashboard, Team chat;
+- 🟢 **One group for people and AI employees** (0067, 28 Dec) — dashboard, Team chat;
   employees join at `/staff/<slug>` with their own code. Pick who answers or write
   `@Name`; agents can call each other in, five replies at most. Owner insights,
   payroll and finance are kept out, because every employee reads the room.
