@@ -455,6 +455,8 @@ pages here, so it touches several of the pages above.
 
 - ✅ **Payments (Stripe)** — connected and verified live end-to-end (19 Dec, test
   mode). See the detailed note higher up.
+  Starting a checkout needs the business's owner or manager, signed in (28 Dec);
+  before that the route checked nobody.
 - 🔑 **Email deliverability** — key set, sending domain unverified → spam.
   Diagnosed 19 Dec: Resend has **two subdomains, both "Failed"** —
   `support.automology.com` and `contact.automology.com` — because their DNS

@@ -1063,6 +1063,8 @@ function Billing({ d, C, slug }: { d: Data; C: string; slug: string }) {
       if (j.ok && j.url) { window.location.href = j.url; return; }
       setMsg(j.reason === "not_configured"
         ? "Card payments aren't switched on yet on this deployment."
+        : j.reason === "unauthorised" ? "You have been signed out. Sign in again to choose a plan."
+        : j.reason === "not_allowed" ? "Only an owner or manager can choose a plan."
         : "Couldn't start checkout. Try again in a moment.");
     } catch { setMsg("Couldn't reach the payment provider."); }
     finally { setBusy(null); }
