@@ -17,6 +17,8 @@
 
 import { Fragment, useState, useEffect, useCallback, useRef } from "react";
 import { Assistant } from "@/components/Assistant";
+import { TeamChat } from "@/components/TeamChat";
+import { inRoom } from "@/lib/team-chat";
 import { brand } from "@/lib/brand";
 import { AgentFace } from "@/components/AgentFace";
 import { BrushMan } from "@/components/BrushMan";
@@ -62,7 +64,7 @@ type Data = {
   outbox?: { pending: number; sent: number; failed: number };
   stats?: { conversations: number; bookings: number; needs_you: number };
 };
-type Mod = "home" | "agents" | "services" | "knowledge" | "marketing" | "automations" | "connections"
+type Mod = "home" | "agents" | "room" | "services" | "knowledge" | "marketing" | "automations" | "connections"
          | "finance" | "insights" | "team" | "settings" | "billing" | "activity";
 type Domain = { id: string; hostname: string; status: string; token: string };
 type Resource = { id: string; name: string; title: string | null; bio: string | null;
@@ -128,6 +130,8 @@ export default function Platform({ params }: { params: { slug: string } }) {
   const [busy, setBusy] = useState(false);
   const [role, setRole] = useState("owner");
   const [looks, setLooks] = useState<Record<string, Look>>({});
+  // Which agent the team chat opens on, when it was opened from their card.
+  const [talkTo, setTalkTo] = useState<string | null>(null);
 
   // Faces come from their own route, not platform_data, so a presentation
   // setting needed no change to the database function. A failure just leaves
@@ -190,6 +194,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
   const allMods: { id: Mod; label: string; glyph: string; n?: number }[] = [
     { id: "home", label: "Overview", glyph: "◈" },
     { id: "agents", label: "AI employees", glyph: "◉", n: d.agents?.length },
+    { id: "room", label: "Team chat", glyph: "◌" },
     { id: "services", label: "Services", glyph: "▦", n: d.items?.length },
     { id: "knowledge", label: "Knowledge", glyph: "❋", n: d.knowledge?.length },
     { id: "marketing", label: "Marketing", glyph: "◐", n: d.posts?.length },
@@ -223,7 +228,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
 
           <nav className="pf-nav" ref={railRef}>
             {MODS.map(m => (
-              <button key={m.id} onClick={() => setMod(m.id)}
+              <button key={m.id} onClick={() => { setTalkTo(null); setMod(m.id); }}
                 className={mod === m.id ? "on" : ""}
                 aria-current={mod === m.id ? "page" : undefined}>
                 <NavIcon id={m.id} />
@@ -250,7 +255,15 @@ export default function Platform({ params }: { params: { slug: string } }) {
         <main className="pf-work">
           {mod === "home" && <Home d={d} C={C} go={setMod} looks={looks} own={own} slug={slug} />}
           {mod === "agents" && <Agents d={d} C={C} slug={slug} act={act} busy={busy}
-                                       looks={looks} setLooks={setLooks} own={own} role={role} />}
+                                       looks={looks} setLooks={setLooks} own={own} role={role}
+                                       onTalk={a => { setTalkTo(a); setMod("room"); }} />}
+          {mod === "room" && (
+            <>
+              <h1 className="pf-h1">Team chat</h1>
+              <p className="pf-lede">Your people and your AI employees, in one group.</p>
+              <TeamChat slug={slug} color={own} looks={looks} startWith={talkTo} />
+            </>
+          )}
           {mod === "services" && <Services d={d} C={C} act={act} busy={busy} role={role} />}
           {mod === "knowledge" && <Knowledge d={d} C={C} act={act} busy={busy}
                                              role={role} slug={slug} reload={load} />}
@@ -266,7 +279,8 @@ export default function Platform({ params }: { params: { slug: string } }) {
         </main>
       </div>
 
-      {["owner", "manager"].includes(role) && (
+      {/* Not over the team chat: the button would cover its Send. */}
+      {mod !== "room" && ["owner", "manager"].includes(role) && (
         <Assistant slug={slug} color={C}
                    agents={(d.agents ?? []).filter(a => a.audience === "internal")} />
       )}
@@ -386,10 +400,10 @@ function Card({ label, value, sub, prefix, onClick, C }:
 }
 
 /* ── AI employees ──────────────────────────────────────────────────────── */
-function Agents({ d, C, slug, act, busy, looks, setLooks, own, role }:
+function Agents({ d, C, slug, act, busy, looks, setLooks, own, role, onTalk }:
   { d: Data; C: string; slug: string; act: Function; busy: boolean;
     looks: Record<string, Look>; setLooks: (f: (l: Record<string, Look>) => Record<string, Look>) => void;
-    own: string; role: string }) {
+    own: string; role: string; onTalk: (agent: string) => void }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Look>({ style: "simple" });
@@ -484,6 +498,7 @@ function Agents({ d, C, slug, act, busy, looks, setLooks, own, role }:
           <Fragment key={a.slug}>
             <AgentCard agent={a} biz={d.business!} pair={pair} look={looks[a.slug]}
                        trade={tradeFor(a.sector_id)} canEdit={canEdit && editing !== a.slug}
+                       onTalk={inRoom(a) ? () => onTalk(a.slug) : undefined}
                        onEditLook={() => { setEditing(a.slug); setDraft(looks[a.slug] ?? { style: "simple" }); setLookMsg(""); }} />
             {editing === a.slug && (
               <div className="pf-lookedit">
@@ -1965,6 +1980,7 @@ const ICON: Record<string, string> = {
   settings: "M10 7.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4",
   billing: "M5 3.5h10v13l-2-1.3-1.5 1.3-1.5-1.3-1.5 1.3-1.5-1.3-2 1.3zM7.5 7.5h5M7.5 10.5h5",
   activity: "M3 10h3l2-5 4 10 2-5h3",
+  room: "M3.5 4.5h13v9H9l-3.5 3v-3h-2zM7 9h.01M10 9h.01M13 9h.01",
 };
 
 function NavIcon({ id }: { id: string }) {
