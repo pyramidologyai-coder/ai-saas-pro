@@ -108,6 +108,7 @@ export default function MasterPortal() {
           <button className={tab === "shareholder" ? "on" : ""} onClick={() => setTab("shareholder")}>
             Shareholders
           </button>
+          <a className="ms-tab" href="/project">Project status</a>
           <button className="ms-out" onClick={async () => {
             await fetch("/api/login", { method: "DELETE" });
             window.location.href = "/login";
@@ -302,6 +303,8 @@ html,body{margin:0}
 .ms-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .ms-tabs button{background:none;border:1px solid var(--line);color:var(--fade);
   border-radius:999px;padding:8px 16px;font-size:15px;cursor:pointer;font-family:inherit}
+.ms-tab{border:1px solid var(--line);color:#FFFFFF;border-radius:999px;padding:8px 16px;font-size:15px;text-decoration:none}
+.ms-tab:hover{border-color:#FFFFFF}
 .ms-tabs button.on{background:#FFFFFF;color:#0B0B0B;border-color:#FFFFFF;font-weight:600}
 .ms-out{opacity:.6}
 

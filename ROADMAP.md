@@ -19,6 +19,11 @@ story (problem, solution, market, honest opinion) was published as a Claude
 artifact, "Automology — Where We Are".
 
 **Going live (27 Dec 2026) — investor demo 1 January 2027**
+- 🟢 **Project status page, 28 Dec: `/project`** (`db/0066_project_page.sql`, run live).
+  What is done, what is left, agents, pricing, design, system and security, with
+  live counts. The owner opens it from Platform, edits the text there and makes a
+  personal link for each person. The text is in `project_sections`, not in this
+  repository, because the repository is public. Update it when things change.
 - ✅ `main` created and `master` replaced with the real project. Old project
   kept at `legacy-master-archive`; `v1.0.0` tagged as a version to return to.
 - ✅ **Production works (27 Dec, `v1.1.0`).** The Supabase, Gemini, model and
