@@ -19,7 +19,7 @@ function without(row: any, ...keys: string[]): any {
 }
 
 const isOwner = (role: string | null) => role === "owner";
-const seesMoney = (role: string | null) => role === "owner" || role === "manager";
+export const seesMoney = (role: string | null) => role === "owner" || role === "manager";
 
 /** GET /api/platform: every module of the dashboard. */
 export function platformFor(role: string | null, data: Row): Row {
