@@ -97,6 +97,9 @@ function can exist and still throw the moment it's used.
 | 0066 | the project page |
 | 0067 | team chat |
 | 0068 owner_alerts | alerts to the owner's phone |
+| 0068 outreach | reminders and other automatic messages, unsubscribing — not run on the live database on 29 Dec 2026 |
+| 0068 reviews_waitlist_account | reviews, waiting list, customer account — not run on the live database on 29 Dec 2026 |
+| 0068 expire_old_queue | **changes existing rows.** By hand, once, before switching the reminders on; not needed on a new database |
 | 0069 groups_agencies | what a group or agency may open; adding a client and a group's key repaired |
 | 0069 live_functions | nine functions that existed only on the live database |
 | 0070 | unread messages in team chat |

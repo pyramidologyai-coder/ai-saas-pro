@@ -284,7 +284,7 @@ const COVERED: Record<string, string[]> = {
   // link, a code by email), or there is nothing private in the answer.
   "no business session involved": [
     "auth/choose", "auth/google", "chat/replies", "embed", "health", "host", "login", "manage", "portal",
-    "recover-key", "review", "signup", "widget-config"],
+    "recover-key", "review", "signup", "unsubscribe", "widget-config"],
 };
 
 test("every API route has been thought about", () => {
