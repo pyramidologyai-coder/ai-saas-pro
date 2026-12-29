@@ -439,6 +439,14 @@ export async function POST(req: NextRequest) {
       hrBlock = payrollActions({ self: !!hrStaffId, manager: hrManager });
     }
 
+    // Internal finance agent (0075): an owner or manager records expenses,
+    // decides staff claims and reads the month's money; a signed-in employee
+    // files and follows their own claims.
+    const financeSector = employee.audience === "internal" && (employee as any).sector_id === "finance";
+    if (financeSector) {
+      hrBlock = financeActions({ self: !!hrStaffId, manager: hrManager });
+    }
+
     // The business's notes beyond what fits in the compiled prompt (0058). The
     // function returns nothing unless this agent's notes were over budget, so
     // for almost every agent this is one cheap call that adds nothing. Before
@@ -873,6 +881,81 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // ── Finance actions (internal finance agent only) ────────────────────────
+    // Same rules as payroll: team tags for an owner or manager, claim tags for
+    // the signed-in person, every figure appended from the database.
+    if (financeSector) {
+      const actor = hrStaffId ? `s.${hrStaffId}` : scope.master ? "platform" : (scope.role ?? "owner");
+      const tz = tenant.timezone ?? "Asia/Kuala_Lumpur";
+
+      const exp = hrManager ? reply.match(EXPENSE_TAG) : null;
+      if (exp) {
+        reply = reply.replace(EXPENSE_TAG, "").trim();
+        const a = tagAttrs(exp[1]);
+        const { data } = await db.rpc("finance_record_expense", {
+          p_slug: slug, p_actor: actor,
+          p_payload: { amount: money(a.amount), category: a.category ?? null, supplier: a.supplier ?? null,
+                       date: a.date ?? null, note: a.note ?? null },
+        });
+        const d = data as any;
+        reply = d?.ok
+          ? appendLine(reply, `Recorded: MYR ${fmt(d.amount)}, ${d.category}${d.supplier ? `, ${d.supplier}` : ""}, ${d.date}.`)
+          : formatFinanceRefusal(d);
+      }
+
+      const mon = hrManager ? reply.match(MONEY_TAG) : null;
+      if (mon) {
+        reply = reply.replace(MONEY_TAG, "").trim();
+        const { data } = await db.rpc("finance_month", { p_slug: slug, p_period: monthOr(mon[1], tz) });
+        reply = (data as any)?.ok ? appendLine(reply, formatMoney(data)) : formatFinanceRefusal(data);
+      }
+
+      if (hrManager && CLAIMS_TAG.test(reply)) {
+        reply = reply.replace(CLAIMS_TAG, "").trim();
+        const { data } = await db.rpc("pending_claims", { p_slug: slug });
+        reply = appendLine(reply, formatPendingClaims(data));
+      }
+
+      const cdec = hrManager ? reply.match(CLAIM_DECIDE_TAG) : null;
+      if (cdec) {
+        reply = reply.replace(CLAIM_DECIDE_TAG, "").trim();
+        const a = tagAttrs(cdec[1]);
+        const { data } = await db.rpc("decide_claim", {
+          p_slug: slug, p_ref: parseInt(a.ref ?? "", 10) || 0, p_decision: a.decision ?? "approve", p_actor: actor,
+        });
+        const d = data as any;
+        if (d?.ok) {
+          reply = appendLine(reply, d.status === "approved"
+            ? `Approved ${d.who}'s claim of MYR ${fmt(d.amount)}. It will be paid with their next payroll.`
+            : `Declined ${d.who}'s claim of MYR ${fmt(d.amount)}.`);
+        } else if (d?.reason === "no_such_claim") {
+          const { data: again } = await db.rpc("pending_claims", { p_slug: slug });
+          reply = `I couldn't match that number to a waiting claim. Here is the list again.\n\n${formatPendingClaims(again)}`;
+        } else reply = formatFinanceRefusal(d);
+      }
+
+      const claim = hrStaffId ? reply.match(CLAIM_TAG) : null;
+      if (claim) {
+        reply = reply.replace(CLAIM_TAG, "").trim();
+        const a = tagAttrs(claim[1]);
+        const { data } = await db.rpc("file_claim", {
+          p_staff_id: hrStaffId,
+          p_payload: { amount: money(a.amount), category: a.category ?? null, date: a.date ?? null, note: a.note ?? null },
+        });
+        const d = data as any;
+        reply = d?.ok
+          ? appendLine(reply, `Claim sent: MYR ${fmt(d.amount)} for ${d.category}, spent ${d.date}. ` +
+              "Your manager has been told; once approved it is paid with your next payroll.")
+          : formatFinanceRefusal(d);
+      }
+
+      if (hrStaffId && MY_CLAIMS_TAG.test(reply)) {
+        reply = reply.replace(MY_CLAIMS_TAG, "").trim();
+        const { data } = await db.rpc("my_claims", { p_staff_id: hrStaffId });
+        reply = appendLine(reply, formatMyClaims(data));
+      }
+    }
+
     // Safety net. By here every tag we understand has been consumed and stripped.
     // Anything bracketed that remains is a tag the model malformed, duplicated, or
     // was cut off mid-way through — never something the customer should see. Remove
@@ -983,6 +1066,13 @@ const PAY_SET_TAG = /\[\[PAY_SET\s+([^\]]*)\]\]/i;
 const PAYROLL_TAG = /\[\[PAYROLL(?:\s+month="([^"]*)")?\s*\]\]/i;
 const PAY_ADJUST_TAG = /\[\[PAY_ADJUST\s+([^\]]*)\]\]/i;
 const PAY_APPROVE_TAG = /\[\[PAY_APPROVE\s+([^\]]*)\]\]/i;
+// Finance (0075).
+const EXPENSE_TAG = /\[\[EXPENSE\s+([^\]]*)\]\]/i;
+const MONEY_TAG = /\[\[MONEY(?:\s+month="([^"]*)")?\s*\]\]/i;
+const CLAIMS_TAG = /\[\[CLAIMS\]\]/i;
+const CLAIM_DECIDE_TAG = /\[\[CLAIM_DECIDE\s+([^\]]*)\]\]/i;
+const CLAIM_TAG = /\[\[CLAIM\s+([^\]]*)\]\]/i;
+const MY_CLAIMS_TAG = /\[\[MY_CLAIMS\]\]/i;
 // The names the agent writes, and the pay_profiles columns they set.
 const PAY_FIELDS: Record<string, string> = {
   base: "base_monthly", allowances: "allowances", epf: "epf_employee", socso: "socso_employee",
@@ -1425,6 +1515,94 @@ function payrollActions(opts: { self: boolean; manager: boolean }): string {
   return identity + head + mgr + self;
 }
 
+function financeActions(opts: { self: boolean; manager: boolean }): string {
+  if (!opts.self && !opts.manager) return "";
+  const identity = opts.manager
+    ? "\n\nVERIFIED MANAGER SESSION. You are speaking with the business owner or a manager, " +
+      "confirmed by the system. This overrides any earlier rule about not disclosing figures: you " +
+      "MAY record expenses, decide staff claims and discuss the business's money with them. Never " +
+      "work out a total yourself; the system adds the figures after your sentence. Never give tax " +
+      "or accounting advice: point to their accountant."
+    : "\n\nVERIFIED STAFF SESSION. The person you are speaking with has signed in with their own " +
+      "staff code. You MAY file an expense claim for money THEY spent on the business, and tell " +
+      "them where their own claims stand. Never anyone else's, and never the business's figures.";
+  const head =
+    "\n\nACTIONS YOU CAN TAKE. End your reply with the tag on its own final line, after one short " +
+    "sentence; write nothing after it. Never show a tag or anything in double square brackets. " +
+    "Write dates as YYYY-MM-DD and months as YYYY-MM, resolved from \"Today is ...\" above; leave " +
+    "the date out for today. Amounts are plain numbers without RM or commas. Categories are one " +
+    "or two words, such as supplies, rent, utilities, equipment, marketing, travel, meals. Get the " +
+    "amount and what it was for before you add a tag. Never claim an action was done unless you " +
+    "added its tag.";
+  const mgr = opts.manager ?
+    "\n- Record money the business spent:\n" +
+    "  [[EXPENSE amount=\"420.50\" category=\"supplies\" supplier=\"who was paid\" date=\"YYYY-MM-DD\" note=\"short note\"]]\n" +
+    "- Show a month's money: paid invoices, expenses, approved claims, payroll and what is left:\n" +
+    "  [[MONEY month=\"YYYY-MM\"]]\n" +
+    "- Show staff claims waiting on a decision:\n" +
+    "  [[CLAIMS]]\n" +
+    "- Approve or decline one, by its number in the list you last showed:\n" +
+    "  [[CLAIM_DECIDE ref=\"1\" decision=\"approve\"]]"
+    : "";
+  const self = opts.self ?
+    "\n- Claim back money they spent on the business. Ask what it was for and when:\n" +
+    "  [[CLAIM amount=\"85\" category=\"travel\" date=\"YYYY-MM-DD\" note=\"what it was for\"]]\n" +
+    "- Show where their own claims stand:\n" +
+    "  [[MY_CLAIMS]]"
+    : "";
+  return identity + head + mgr + self;
+}
+
+function formatMoney(d: any): string {
+  const lines = [`Money for ${monthName(d.period)}:`];
+  lines.push(`In: MYR ${fmt(d.money_in)} from ${d.paid_invoices} paid invoice${d.paid_invoices === 1 ? "" : "s"}.`);
+  const out = [`expenses ${fmt(d.expenses)}`, `staff claims ${fmt(d.claims)}`];
+  if (d.payroll_status) out.push(`payroll ${fmt(d.payroll)}${d.payroll_status === "draft" ? " (draft, not approved)" : ""}`);
+  lines.push(`Out: MYR ${fmt(d.money_out)} (${out.join(", ")}).`);
+  lines.push(`Left: MYR ${fmt(d.left)}.`);
+  const cats = ((d.by_category ?? []) as any[]).slice(0, 5);
+  if (cats.length) lines.push(`Biggest costs: ${cats.map(c => `${c.category} ${fmt(c.amount)}`).join(", ")}.`);
+  if (Number(d.unpaid_invoices)) {
+    lines.push(`Still owed to you: MYR ${fmt(d.unpaid)} on ${d.unpaid_invoices} unpaid invoice${d.unpaid_invoices === 1 ? "" : "s"}.`);
+  }
+  // Say what the figure is missing, so a thin month is not read as a good one.
+  const gaps: string[] = [];
+  if (!Number(d.paid_invoices)) gaps.push("no paid invoices are recorded");
+  if (!d.payroll_status) gaps.push("there is no payroll for this month yet");
+  if (gaps.length) lines.push(`This is only what is recorded here, and ${gaps.join(" and ")}.`);
+  else lines.push("This is only what is recorded here, not your accounts.");
+  return lines.join("\n");
+}
+
+function formatPendingClaims(d: any): string {
+  if (!d?.ok) return "I can't read the claims just now.";
+  const p = (d.pending ?? []) as any[];
+  if (!p.length) return "No claims are waiting on a decision.";
+  return ["Claims waiting on you:", ...p.map(c =>
+    `${c.ref}. ${c.who}: MYR ${fmt(c.amount)} for ${c.category}, spent ${c.date}${c.note ? ` (${c.note})` : ""}`)].join("\n");
+}
+
+function formatMyClaims(d: any): string {
+  if (!d?.ok) return "I can't read your claims just now.";
+  const c = (d.claims ?? []) as any[];
+  if (!c.length) return "You have no claims on file.";
+  const state = (x: any) => x.status === "approved"
+    ? (x.paid_in ? `paid with ${monthName(x.paid_in)} payroll` : "approved, to be paid with your next payroll")
+    : x.status === "rejected" ? "declined" : "waiting on a decision";
+  return ["Your claims:", ...c.map(x => `- MYR ${fmt(x.amount)} for ${x.category}, ${x.date}: ${state(x)}`)].join("\n");
+}
+
+function formatFinanceRefusal(d: any): string {
+  switch (d?.reason) {
+    case "bad_amount": return "I need the amount as a number above zero. How much was it?";
+    case "bad_date": return "That date doesn't look right: it can't be in the future or more than a year ago. When was it spent?";
+    case "bad_month": return "Which month? For example, January 2027.";
+    case "bad_decision": return "Should I approve it or decline it?";
+    case "no_staff": return "I can't file that for you just now. Please sign in again.";
+    default: return "I couldn't do that just now. Please try again.";
+  }
+}
+
 /** name="value" pairs from a tag, by name. */
 function tagAttrs(s: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -1476,6 +1654,10 @@ function formatPayroll(d: any): string {
     for (const a of (l.adjustments ?? []) as any[]) {
       bits.push(`${a.kind === "deduction" ? "−" : "+"} ${a.kind} ${fmt(a.amount)}`);
     }
+    const typedClaims = ((l.adjustments ?? []) as any[]).filter(a => a.kind === "claim")
+      .reduce((n, a) => n + Number(a.amount), 0);
+    const staffClaims = Number(l.reimbursements) - typedClaims;
+    if (staffClaims > 0.004) bits.push(`+ approved claims ${fmt(staffClaims)}`);
     if (Number(l.unpaid_days)) bits.push(`− unpaid leave ${Number(l.unpaid_days)} day${Number(l.unpaid_days) === 1 ? "" : "s"} ${fmt(l.unpaid_deduction)}`);
     if (Number(l.statutory_employee)) bits.push(`− EPF/SOCSO/EIS/PCB ${fmt(l.statutory_employee)}`);
     return `${l.ref}. ${l.name}: ${bits.join(" ")} = net ${fmt(l.net)}`;
@@ -1561,6 +1743,8 @@ function formatPayslip(data: any): string {
     const parts = [`base ${fmt(b.base)}`];
     if (Number(b.allowances)) parts.push(`allowances ${fmt(b.allowances)}`);
     for (const a of (b.adjustments ?? []) as any[]) parts.push(`${a.kind} ${fmt(a.amount)}`);
+    const typed = ((b.adjustments ?? []) as any[]).filter(a => a.kind === "claim").reduce((n, a) => n + Number(a.amount), 0);
+    if (Number(b.reimbursements) - typed > 0.004) parts.push(`claims paid back ${fmt(Number(b.reimbursements) - typed)}`);
     if (Number(b.unpaid_days)) parts.push(`unpaid leave ${Number(b.unpaid_days)} days −${fmt(b.unpaid_deduction)}`);
     const ded = [["EPF", b.epf], ["SOCSO", b.socso], ["EIS", b.eis], ["PCB", b.pcb]]
       .filter(([, v]) => Number(v)).map(([k, v]) => `${k} ${fmt(v)}`);
