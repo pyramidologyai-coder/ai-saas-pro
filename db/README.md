@@ -105,6 +105,7 @@ function can exist and still throw the moment it's used.
 | 0070 | unread messages in team chat |
 | 0071 | files for the project page |
 | 0072 | the platform's own mailbox |
+| 0073 | payroll: pay records, a monthly run with approval, payslips with a breakdown |
 
 Several numbers are used twice, because more than one piece of work was under way
 at once. Files that share a number do not depend on each other and run in the
