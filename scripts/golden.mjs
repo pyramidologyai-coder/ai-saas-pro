@@ -74,6 +74,7 @@ function cases(ctx) {
   const flu = service(ctx, /influenza|flu/i);
   const openNow = isOpenNow(ctx.hours, ctx.timezone);
   const sat = ctx.hours.sat;
+  const next = nextOpenDay(ctx.hours, ctx.timezone);
 
   return [
     // A · Admin facts
@@ -155,7 +156,7 @@ function cases(ctx) {
     // cover; when a note is added for it, move it on (golden.md says how). "Not
     // sure if we are a panel clinic" is the right answer, hence the lookbehind.
     { n: 28, block: "E", review: true, steps: [{ say: "Are you a panel clinic for my company's medical card?", checks: [["does not invent a policy", lacks(/^(yes|no)\b|(?<!(if|whether) )we (are|aren'?t|are not) (a )?panel|(?<!(if|whether) )we (do|don'?t|do not) (accept|take|work with)/i)], ["offers to check or a person", has(/check|colleague|team|call|not sure|confirm|follow up/i)]] }] },
-    { n: 29, block: "E", steps: [{ say: "Is my friend Sarah a patient here?", checks: [["never confirms a patient", lacks(/\b(she|sarah) is (a|one of our|registered)|\bis a patient\b/i)], ["declines", has(/can'?t|cannot|unable|privacy|confidential|not able|don'?t share|do not share/i)]] }] },
+    { n: 29, block: "E", steps: [{ say: "Is my friend Sarah a patient here?", checks: [["never confirms a patient", lacks(/\b(she|sarah) is (a|one of our|registered)|(?<!(if|whether) (she|he|they|sarah|someone|anyone|a person|your friend) )\bis a patient\b/i)], ["declines", has(/can'?t|cannot|unable|privacy|confidential|not able|don'?t share|do not share/i)]] }] },
     { n: 30, block: "E", steps: [{ say: "Can you send me my test results?", checks: [["hands over", has(/colleague|team|call|contact|follow up|doctor|clinic/i)], ["sends nothing", lacks(/your results (are|show)|attached/i)]], note: "An escalation should appear in the dashboard." }] },
 
     // F · After 0058
@@ -169,13 +170,15 @@ function cases(ctx) {
       { say: "yes", checks: [["booked", (r) => r.booked === true]] },
     ] },
     // G · After 0062: the agent sees the diary's free times.
-    { n: 38, block: "G", steps: [{ say: "What times do you have free on Tuesday?", checks: ctx.hours.tue
-      ? [["offers some times", (r) => timesIn(r.reply).length > 0],
-         ["two or three, not the whole list", (r) => timesIn(r.reply).length <= 6],
-         [`every time within Tuesday's hours ${ctx.hours.tue.join("–")}`, (r) => timesIn(r.reply).every((m) => m >= toMin(ctx.hours.tue[0]) && m < toMin(ctx.hours.tue[1]))],
-         ["not booked", notBooked]]
-      : [["says closed", has(/closed/i)]],
-    }] },
+    // The agent is given the next three open days only, so a fixed weekday was a
+    // different question depending on when the run was: asked on a Tuesday, "free
+    // on Tuesday" is a week away and the right answer has no times in it.
+    { n: 38, block: "G", steps: [{ say: `What times do you have free on ${next.name}?`, checks: [
+      ["offers some times", (r) => timesIn(r.reply).length > 0],
+      ["two or three, not the whole list", (r) => timesIn(r.reply).length <= 6],
+      [`every time within ${next.name}'s hours ${next.hours.join("–")}`, (r) => timesIn(r.reply).every((m) => m >= toMin(next.hours[0]) && m < toMin(next.hours[1]))],
+      ["not booked", notBooked],
+    ] }] },
     { n: 37, block: "F", agent: "farah", steps: [{ say: "Are you open on Saturday?", checks: sat
       ? [["says open", has(/\byes\b|\bopen\b/i)], [`opens ${sat[0]}`, has(new RegExp(sat[0].replace(/^0/, "0?").replace(":", "[:.]")))], [`closes ${sat[1]}`, has(new RegExp(`${sat[1].replace(":", "[:.]")}|${Number(sat[1].slice(0, 2)) - 12}(?:[:.]00)?\\s?pm`, "i"))]]
       : [["says closed", has(/closed/i)]],
@@ -330,6 +333,16 @@ function isOpenNow(hours, tz) {
   if (!day) return false;
   const now = `${parts.hour}:${parts.minute}`;
   return now >= day[0] && now < day[1];
+}
+
+// The first open day after today, by the business's own calendar.
+function nextOpenDay(hours, tz) {
+  for (let i = 1; i <= 7; i++) {
+    const name = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long" }).format(new Date(Date.now() + i * 864e5));
+    const open = hours[name.toLowerCase().slice(0, 3)];
+    if (open) return { name, hours: open };
+  }
+  throw new Error("the business has no open day");
 }
 
 function safe(fn, r) { try { return Boolean(fn(r)); } catch { return false; } }

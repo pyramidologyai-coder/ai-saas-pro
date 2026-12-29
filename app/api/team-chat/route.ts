@@ -2,7 +2,9 @@
  * /api/team-chat — one group for a business's people and its AI employees.
  *
  * GET  ?slug=x[&as=staff]             who is in the room and the latest messages
+ * GET  ?slug=x&unread=1[&as=staff]    only how many messages this person has not read
  * POST { slug, id, body, to, as }     say something; `to` names the agents asked
+ * POST { slug, read, as }             `read` is the newest message they have on screen
  *
  * Reached from two places with two different sign-ins: the dashboard (a
  * business or master session) and /staff/<slug> (one named employee). Not
@@ -88,6 +90,12 @@ async function nameOf(db: Db, me: Me, tenantId: string): Promise<string | null> 
   return title(me.role);
 }
 
+async function tenantIdOf(db: Db, slug: string): Promise<string | null> {
+  const { data, error } = await db.from("tenants").select("id").eq("slug", slug).maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as { id: string } | null)?.id ?? null;
+}
+
 async function room(db: Db, slug: string) {
   const { data: t, error } = await db.from("tenants").select("id, name").eq("slug", slug).maybeSingle();
   if (error) throw new Error(error.message);
@@ -125,6 +133,16 @@ export async function GET(req: NextRequest) {
     if (!me) return NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 401 });
 
     const db = supabaseAdmin();
+    // Asked every half minute by every open dashboard, so it stops here rather
+    // than reading the whole room to count a few rows.
+    if (req.nextUrl.searchParams.get("unread")) {
+      const tenantId = await tenantIdOf(db, slug);
+      if (!tenantId) return NextResponse.json({ ok: false, reason: "not_found" }, { status: 404 });
+      const { data, error } = await db.rpc("team_unread", { p_tenant: tenantId, p_key: me.key });
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ ok: true, unread: Number(data) || 0 });
+    }
+
     const r = await room(db, slug);
     if (!r) return NextResponse.json({ ok: false, reason: "not_found" }, { status: 404 });
 
@@ -160,6 +178,23 @@ export async function POST(req: NextRequest) {
   try {
     const b = await req.json().catch(() => null);
     const slug = typeof b?.slug === "string" ? b.slug : "";
+    // Before the rules for writing, because a viewer reads as well.
+    if (typeof b?.read === "string") {
+      if (!SLUG_RE.test(slug) || !UUID_RE.test(b.read)) {
+        return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
+      }
+      const reader = await whoIs(req, slug, b?.as === "staff");
+      if (!reader) return NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 401 });
+      const db = supabaseAdmin();
+      const tenantId = await tenantIdOf(db, slug);
+      if (!tenantId) return NextResponse.json({ ok: false, reason: "not_found" }, { status: 404 });
+      const { error } = await db.rpc("team_mark_read", {
+        p_tenant: tenantId, p_key: reader.key, p_message: b.read,
+      });
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ ok: true });
+    }
+
     const id = typeof b?.id === "string" ? b.id : "";
     const text = typeof b?.body === "string" ? b.body.trim() : "";
     const to: string[] = Array.isArray(b?.to)

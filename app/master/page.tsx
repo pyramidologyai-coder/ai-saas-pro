@@ -65,7 +65,12 @@ const STATE: Record<string, { label: string; tone: string }> = {
 };
 
 export default function MasterPortal() {
-  const [tab, setTab] = useState<"platform" | "shareholder">("platform");
+  const [tab, setTab] = useState<"platform" | "shareholder" | "email">("platform");
+  // Google sends the master back to /master?mail=<outcome>; open the Email tab
+  // so the outcome is visible. Done after mount to keep the server render equal.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("mail")) setTab("email");
+  }, []);
   const [d, setD] = useState<Master | null>(null);
   const [s, setS] = useState<Share | null>(null);
   const [sort, setSort] = useState<"new" | "busy" | "risk">("new");
@@ -107,6 +112,9 @@ export default function MasterPortal() {
           </button>
           <button className={tab === "shareholder" ? "on" : ""} onClick={() => setTab("shareholder")}>
             Shareholders
+          </button>
+          <button className={tab === "email" ? "on" : ""} onClick={() => setTab("email")}>
+            Email
           </button>
           <a className="ms-tab" href="/project">Project status</a>
           <button className="ms-out" onClick={async () => {
@@ -210,7 +218,131 @@ export default function MasterPortal() {
       {tab === "shareholder" && (
         !s ? <Dots /> : <Shareholder s={s} />
       )}
+
+      {tab === "email" && <MailPanel />}
     </Shell>
+  );
+}
+
+/* ── Platform mailbox ──────────────────────────────────────────────────── */
+// Connects Automology's own Google Workspace mailbox (lib/gmail.ts). The
+// client secret and refresh token never come back to the browser; this only
+// learns whether they are set and which address sends.
+type MailState = { ok: boolean; connected?: boolean; sender_email?: string | null;
+  sender_name?: string; client_set?: boolean; connected_at?: string | null; redirect_uri?: string };
+
+const MAIL_OUTCOMES: Record<string, string> = {
+  connected: "Mailbox connected. Send a test to check it.",
+  cancelled: "Google sign-in was cancelled.",
+  bad_state: "That sign-in had expired or didn't start here. Click Connect again.",
+  no_code: "Google didn't send a sign-in code back. Try again.",
+  no_client: "Save the Google client ID and secret first.",
+  no_refresh_token: "Google didn't grant lasting access. Remove the app at myaccount.google.com/permissions, then connect again.",
+  send_permission_not_granted: "The send permission was unticked on Google's page. Connect again and leave it ticked.",
+  no_verified_address: "Google didn't confirm which address signed in. Try again.",
+  google_refused: "Google refused the sign-in. Check the client ID, secret and redirect URI match exactly.",
+  save_failed: "Signed in, but saving failed. Try again.",
+};
+
+function MailPanel() {
+  const [m, setM] = useState<MailState | null>(null);
+  const [cid, setCid] = useState("");
+  const [sec, setSec] = useState("");
+  const [name, setName] = useState("");
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const load = () => fetch("/api/master/mail").then(r => r.json()).then(setM).catch(() => setM({ ok: false }));
+  useEffect(() => {
+    load();
+    const o = new URLSearchParams(window.location.search).get("mail");
+    if (o) setMsg(MAIL_OUTCOMES[o] ?? null);
+  }, []);
+
+  async function post(body: Record<string, string>, done: string) {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await fetch("/api/master/mail", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+      });
+      const d = await r.json().catch(() => null);
+      const why: Record<string, string> = {
+        bad_client_id: "That client ID doesn't look right. It ends in .apps.googleusercontent.com.",
+        bad_client_secret: "That client secret doesn't look right.",
+        bad_address: "That email address doesn't look right.",
+        not_connected: "Connect the mailbox first.",
+        slow_down: "That's a lot of tests. Wait a minute.",
+        send_failed: `The test didn't send: ${d?.detail ?? "unknown error"}`,
+      };
+      setMsg(d?.ok ? done : (why[d?.reason] ?? "Something went wrong. Try again."));
+      if (d?.ok) { setSec(""); load(); }
+    } finally { setBusy(false); }
+  }
+
+  if (!m) return <div className="ms-quiet">Loading</div>;
+  if (!m.ok) return <div className="ms-quiet">Couldn&apos;t load the mailbox settings.</div>;
+
+  // The page's own palette after the redesign: black, white, #161616 cards,
+  // pill buttons like the tabs. No blue.
+  const field = { width: "100%", padding: "10px 14px", borderRadius: 14, border: "1px solid var(--line)",
+                  background: "#161616", color: "inherit", marginTop: 6 } as const;
+  const button = { padding: "8px 16px", borderRadius: 999, border: "1px solid #FFFFFF",
+                   background: "#FFFFFF", color: "#0B0B0B", fontWeight: 600, fontSize: 14, cursor: "pointer",
+                   marginTop: 10 } as const;
+
+  return (
+    <div style={{ maxWidth: 640 }}>
+      <h2 className="ms-h2">Platform mailbox</h2>
+      <p className="ms-sub" style={{ fontSize: 13 }}>
+        {m.connected
+          ? <>Sending as <b>{m.sender_email}</b> ({m.sender_name}). Welcome, booking and alert emails go from here.</>
+          : <>Not connected. Emails go through Resend, which currently fails.</>}
+      </p>
+      {msg && <div className="ms-alert" style={{ marginTop: 14 }}><span>{msg}</span></div>}
+
+      <h2 className="ms-h2" style={{ marginTop: 28 }}>1 · Google Cloud</h2>
+      <ol className="ms-sub" style={{ fontSize: 13, lineHeight: 1.7, paddingLeft: 18 }}>
+        <li>console.cloud.google.com, signed in as your automology.ai account. Create a project.</li>
+        <li>APIs &amp; Services → Library → <b>Gmail API</b> → Enable.</li>
+        <li>OAuth consent screen (Google Auth Platform → Branding / Audience): user type <b>Internal</b>.</li>
+        <li>Credentials → Create credentials → OAuth client ID → <b>Web application</b>.</li>
+        <li>Under Authorised redirect URIs, add exactly:</li>
+      </ol>
+      <input readOnly value={m.redirect_uri ?? ""} style={field} onFocus={e => e.currentTarget.select()} />
+      <p className="ms-sub">Open this page on the address you&apos;ll keep using; the URI must match it exactly.</p>
+
+      <h2 className="ms-h2" style={{ marginTop: 28 }}>2 · Client {m.client_set && <span className="ms-tag good">saved</span>}</h2>
+      <input value={cid} onChange={e => setCid(e.target.value)} placeholder="Client ID" style={field} maxLength={120} />
+      <input type="password" value={sec} onChange={e => setSec(e.target.value)} placeholder="Client secret" style={field} maxLength={64} />
+      <input value={name} onChange={e => setName(e.target.value)} placeholder={`Sender name (now: ${m.sender_name ?? "Automology"})`} style={field} maxLength={80} />
+      <button style={button} disabled={busy || !cid.trim() || !sec.trim()}
+        onClick={() => post({ action: "save_client", client_id: cid.trim(), client_secret: sec.trim(), sender_name: name.trim() },
+          "Client saved. Now connect the mailbox.")}>Save client</button>
+
+      <h2 className="ms-h2" style={{ marginTop: 28 }}>3 · Connect {m.connected && <span className="ms-tag good">connected</span>}</h2>
+      <p className="ms-sub" style={{ fontSize: 13 }}>
+        Google asks for permission to send email only. It can&apos;t read or delete anything in the mailbox.
+      </p>
+      <a href="/api/master/mail/start" style={{ ...button, display: "inline-block", textDecoration: "none",
+         opacity: m.client_set ? 1 : 0.5, pointerEvents: m.client_set ? "auto" : "none" }}>
+        {m.connected ? "Reconnect Google" : "Connect Google"}
+      </a>
+      {m.connected && (
+        <button style={{ ...button, marginLeft: 8, background: "transparent", color: "#FFFFFF",
+                           border: "1px solid var(--line)" }} disabled={busy}
+          onClick={() => post({ action: "disconnect" }, "Disconnected. Emails fall back to Resend.")}>Disconnect</button>
+      )}
+
+      {m.connected && (
+        <>
+          <h2 className="ms-h2" style={{ marginTop: 28 }}>4 · Test</h2>
+          <input value={to} onChange={e => setTo(e.target.value)} placeholder="Send a test to..." style={field} maxLength={120} />
+          <button style={button} disabled={busy || !to.trim()}
+            onClick={() => post({ action: "test", to: to.trim() }, "Test sent. Check that inbox (and spam).")}>Send test</button>
+        </>
+      )}
+    </div>
   );
 }
 
