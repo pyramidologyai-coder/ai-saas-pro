@@ -8,29 +8,50 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { verifiedScope } from "@/lib/auth";
+import { mayOpenHome, verifiedScope, type Scope } from "@/lib/auth";
 
-/** The agency this session belongs to, or null. Master sees any. Verified. */
-async function sessionAgency(req: NextRequest): Promise<{ slug: string | null; role: string; master: boolean }> {
-  const s = await verifiedScope(req);
-  return { slug: s.slug, role: s.role ?? "viewer", master: s.master };
+/**
+ * Which agency a request is about, and as what role there, or null if it is not
+ * theirs. Leaving the name out means their own. A session for a business or a
+ * group of the same name is not an agency, so it gets null.
+ */
+function agencyFor(s: Scope, asked: unknown): { slug: string; role: string } | null {
+  const slug = asked ?? s.home?.slug;
+  if (typeof slug !== "string" || !slug || !mayOpenHome(s, "agency", slug)) return null;
+  return { slug, role: s.master ? "principal" : s.home!.role };
+}
+
+const refused = () =>
+  NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 403 });
+
+/**
+ * agency_data returns everything, whoever asks. Cut here by the rules in
+ * agency_can: keys to the agency itself are for whoever manages its staff, a
+ * client's key for whoever sets clients up, and money for whoever does billing.
+ */
+function visibleTo(role: string, data: any): any {
+  if (!data?.ok || role === "principal") return data;
+  const { billing: _billing, ...out } = data;
+  const drop = (row: any, ...keys: string[]) =>
+    Object.fromEntries(Object.entries(row ?? {}).filter(([k]) => !keys.includes(k)));
+  out.agency = drop(out.agency, "access_code", "wholesale_pct");
+  out.totals = drop(out.totals, "ai_cost");
+  out.staff = (out.staff ?? []).map((s: any) => drop(s, "access_code"));
+  if (role !== "manager" && role !== "agent") {
+    out.clients = (out.clients ?? []).map((c: any) => drop(c, "access_code"));
+  }
+  return out;
 }
 
 export async function GET(req: NextRequest) {
-  const asked = req.nextUrl.searchParams.get("agency");
-  const s = await sessionAgency(req);
-
-  // A session may only read its own agency. Master may read any.
-  const slug = s.master ? (asked ?? s.slug) : s.slug;
-  if (!slug || (!s.master && asked && asked !== s.slug)) {
-    return NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 403 });
-  }
-
   try {
+    const a = agencyFor(await verifiedScope(req), req.nextUrl.searchParams.get("agency"));
+    if (!a) return refused();
+
     const db = supabaseAdmin();
-    const { data, error } = await db.rpc("agency_data", { p_agency_slug: slug });
+    const { data, error } = await db.rpc("agency_data", { p_agency_slug: a.slug });
     if (error) throw new Error(error.message);
-    return NextResponse.json({ ...(data as object), role: s.master ? "principal" : s.role });
+    return NextResponse.json({ ...visibleTo(a.role, data), role: a.role });
   } catch (e: any) {
     console.error("agency GET failed:", e?.message ?? e);
     return NextResponse.json({ ok: false, reason: "unavailable" }, { status: 500 });
@@ -38,17 +59,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const s = await sessionAgency(req);
   try {
     const b = await req.json();
-    const slug = s.master ? (b.agency ?? s.slug) : s.slug;
-
-    if (!slug || (!s.master && b.agency && b.agency !== s.slug)) {
-      return NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 403 });
-    }
+    const a = agencyFor(await verifiedScope(req), b?.agency);
+    if (!a) return refused();
 
     const db = supabaseAdmin();
-    const role = s.master ? "principal" : s.role;
+    const { slug, role } = a;
 
     if (b.action === "add_client") {
       const { data, error } = await db.rpc("agency_add_client", {

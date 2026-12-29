@@ -19,21 +19,21 @@ import { useEffect, useState, useCallback } from "react";
 type Health = { state: string; trend: string; action: string; days_since_last: number | null };
 type Client = {
   name: string; slug: string; vertical: string; plan: string; color: string;
-  created_at: string; access_code: string; agent: string | null;
+  created_at: string; access_code?: string; agent: string | null;
   conversations: number; bookings: number; needs_you: number; health: Health;
 };
 type Data = {
   ok: boolean; role?: string;
   agency?: { name: string; slug: string; brand_name: string | null; color: string;
              logo_url: string | null; support_email: string | null; domain: string | null;
-             plan: string; client_limit: number; wholesale_pct: number; access_code: string };
+             plan: string; client_limit: number; wholesale_pct?: number; access_code?: string };
   clients?: Client[];
   totals?: { clients: number; slots_left: number; conversations: number;
-             bookings: number; needs_you: number; ai_cost: number };
+             bookings: number; needs_you: number; ai_cost?: number };
   billing?: { paying: number; trialing: number; list_price: number;
               wholesale_cost: number; margin: number; currency: string };
   staff?: { id: string; name: string; email: string | null; role: string;
-            status: string; access_code: string }[];
+            status: string; access_code?: string }[];
 };
 
 const SECTORS = [
@@ -98,7 +98,10 @@ export default function Agency({ params }: { params: { slug: string } }) {
   if (!d) return <Shell><Dots /></Shell>;
   if (!d.ok || !d.agency) return <Shell><p className="ag-quiet">No agency found.</p></Shell>;
 
-  const a = d.agency, t = d.totals!, bill = d.billing!;
+  const a = d.agency, t = d.totals!;
+  // Sent to a principal only, and so are the keys. The page leaves out what it
+  // was not given.
+  const bill = d.billing;
   const C = a.color || "#0E6B50";
   const role = d.role ?? "viewer";
   const canAdd = ["principal", "manager", "agent"].includes(role);
@@ -129,8 +132,8 @@ export default function Agency({ params }: { params: { slug: string } }) {
 
       <section className="ag-figs">
         <Fig label="Clients" value={String(t.clients)} sub={`${t.slots_left} slots left`} />
-        <Fig label="Your margin" value={`RM ${Number(bill.margin).toFixed(0)}`}
-             sub={`of RM ${Number(bill.list_price).toFixed(0)} billed`} accent={C} />
+        {bill && <Fig label="Your margin" value={`RM ${Number(bill.margin).toFixed(0)}`}
+             sub={`of RM ${Number(bill.list_price).toFixed(0)} billed`} accent={C} />}
         <Fig label="Conversations" value={String(t.conversations)} />
         <Fig label="Bookings" value={String(t.bookings)} />
         <Fig label="Need attention" value={String(t.needs_you)} alert={t.needs_you > 0} />
@@ -163,7 +166,8 @@ export default function Agency({ params }: { params: { slug: string } }) {
                   {c.needs_you > 0 && <span className="ag-tag bad">{c.needs_you} waiting</span>}
                 </div>
                 <div className="ag-sub">
-                  {c.vertical} · {c.agent ?? "no agent"} · key <code>{c.access_code}</code>
+                  {c.vertical} · {c.agent ?? "no agent"}
+                  {c.access_code && <> · key <code>{c.access_code}</code></>}
                 </div>
                 {c.health.state !== "active" && (
                   <div className="ag-action">{c.health.action}</div>
@@ -285,7 +289,7 @@ export default function Agency({ params }: { params: { slug: string } }) {
             </button>
           )}
 
-          <div className="ag-commercial">
+          {bill && <div className="ag-commercial">
             <h3>Your commercials</h3>
             <div className="ag-rows">
               <div><span>You pay</span><b>{bill.wholesale_cost} MYR/mo</b></div>
@@ -293,7 +297,7 @@ export default function Agency({ params }: { params: { slug: string } }) {
               <div><span>You keep</span><b style={{ color: C }}>{bill.margin} MYR/mo</b></div>
               <div><span>Wholesale rate</span><b>{a.wholesale_pct}%</b></div>
             </div>
-          </div>
+          </div>}
         </div>
       )}
 
@@ -327,7 +331,7 @@ export default function Agency({ params }: { params: { slug: string } }) {
                   <div className="ag-name">{s.name}</div>
                   <div className="ag-sub">{s.email ?? "no email"}</div>
                 </div>
-                <code className="ag-key">{s.access_code}</code>
+                {s.access_code && <code className="ag-key">{s.access_code}</code>}
                 <span className="ag-tag role">{s.role}</span>
               </div>
             ))}
