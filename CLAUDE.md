@@ -297,6 +297,20 @@ answered "gone" for the dummy device, and the device was removed. Not verified:
 a notification arriving on a real phone (headless Chromium has no push
 service). An iPhone must add the dashboard to the Home Screen first.
 
+**Payroll is built (0073).** Faiz, Damai's payroll agent (internal). An owner
+or manager sets each person's pay (`[[PAY_SET]]`), prepares a month
+(`[[PAYROLL]]`), adds overtime, bonus, claims or deductions (`[[PAY_ADJUST]]`)
+and approves (`[[PAY_APPROVE]]`), which refuses unless the total in the tag is
+still the draft's total, then issues payslips with a breakdown. Unpaid leave
+comes from HR's approved requests at base / 26 a day. **EPF, SOCSO, EIS and PCB
+are not calculated**: they are fixed amounts the owner enters per person, and
+every draft says so. Computing them needs the KWSP, PERKESO and LHDN tables
+from a source, which nothing here is. Verified on the preview, 29 Dec, signed
+in as Kai (manager) and Farah (staff): the whole run, approval, and each
+person reading their own payslip; Farah refused the team view, another
+person's pay and changing her own; anonymous refused. No dashboard page yet:
+payroll is through the agent only.
+
 **Blocked on a key, not code:** email that arrives, and payments. `CRON_SECRET`
 is now set and live. For email, DNS for `automology.com` is at Cloudflare and
 `contact.automology.com` does not resolve at all — no A, CNAME, TXT, MX or
