@@ -14,6 +14,7 @@ export default function Designs() {
   const frame = useRef<HTMLIFrameElement>(null);
   const [open, setOpen] = useState<{ src: string; name: string } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     // Asked first, because a frame that is refused shows the reader raw code.
@@ -38,9 +39,14 @@ export default function Designs() {
     <div className="pd">
       <header><a href="/project#design">Back to project status</a></header>
       {failed ? <p role="alert">The designs did not load. Refresh the page to try again.</p>
-        : open ? <iframe ref={frame} title="Automology designs" src={open.src} name={open.name}
-                         sandbox="allow-scripts" allow="clipboard-write *; web-share *" />
-        : <Dots />}
+        : <>
+            {/* The page is over a megabyte. Without a word here a phone on a slow
+                line shows plain white, which looks broken. */}
+            {!ready && <div className="pd-wait">Loading the designs. If nothing shows soon, refresh the page.<Dots /></div>}
+            {open && <iframe ref={frame} title="Automology designs" src={open.src} name={open.name}
+                             style={ready ? undefined : { visibility: "hidden" }} onLoad={() => setReady(true)}
+                             sandbox="allow-scripts" allow="clipboard-write *; web-share *" />}
+          </>}
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>
   );
@@ -53,5 +59,5 @@ body{margin:0}
 .pd header a{display:inline-flex;align-items:center;min-height:48px;color:inherit;font-weight:550;text-underline-offset:4px}
 .pd header a:focus-visible{outline:2px solid #0B0B0B;outline-offset:-3px}
 .pd iframe{flex:1;width:100%;border:0;min-height:0}
-.pd p{padding:24px}
+.pd :is(p,.pd-wait){padding:24px}
 `;
