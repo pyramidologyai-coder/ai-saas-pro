@@ -28,7 +28,18 @@ export default function Designs() {
     }).catch(() => setFailed(true));
 
     const keep = (e: MessageEvent) => {
-      if (e.source !== frame.current?.contentWindow || !e.data?.projectFile) return;
+      if (e.source !== frame.current?.contentWindow) return;
+      // The framed page has no sign-in of its own, so its answers are sent from
+      // here, and it is told how that went.
+      if (typeof e.data?.projectAnswers === "string") {
+        fetch("/api/project/messages", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ kind: "feedback", section: "Design", body: e.data.projectAnswers }),
+        }).then(r => r.json()).catch(() => ({ ok: false }))
+          .then(r => frame.current?.contentWindow?.postMessage({ projectSent: r.ok ? "yes" : r.reason ?? "failed" }, "*"));
+        return;
+      }
+      if (!e.data?.projectFile) return;
       try { localStorage.setItem(KEEP, JSON.stringify(e.data.projectFile)); } catch { /* As above. */ }
     };
     window.addEventListener("message", keep);

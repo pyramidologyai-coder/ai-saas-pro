@@ -19,7 +19,7 @@ const no = (reason: string, status: number) => NextResponse.json({ ok: false, re
 export async function GET(req: NextRequest) {
   if (!(await isMaster(req))) return no("unauthorised", 403);
   const { data, error } = await supabaseAdmin().from("project_people")
-    .select("id,name,level,guide,created_at,last_seen_at").is("removed_at", null).order("created_at");
+    .select("id,name,level,guide,created_at,last_seen_at,email,mailed_at").is("removed_at", null).order("created_at");
   if (error) return no("unavailable", 500);
   return NextResponse.json({ ok: true, people: data ?? [] });
 }
