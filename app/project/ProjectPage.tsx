@@ -22,6 +22,13 @@ type Live = {
 type Data = {
   ok: boolean; reason?: string; sections: Section[]; live: Live;
   reader: { master: boolean; level: string; name: string };
+  designs: { slug: string; title: string; updated_at: string }[];
+  agents: Kind[];
+};
+type Kind = {
+  kind: string; agents: number; rule_words: number | null; notes: number; note_words: number;
+  chats: number; replies: number; middle_ms: number | null; slow_ms: number | null; last_reply: string | null;
+  list: { name: string; business: string; middle_ms: number | null; replies: number; notes: number }[] | null;
 };
 type Person = { id: string; name: string; level: string; created_at: string; last_seen_at: string | null };
 type View = "all" | "left" | "done";
@@ -138,7 +145,7 @@ export default function ProjectPage() {
       </nav>
 
       {shown.map(({ s, blocks }) => (
-        <SectionView key={s.slug} s={s} blocks={blocks} master={d.reader.master} onSaved={load}>
+        <SectionView key={s.slug} s={s} blocks={blocks} master={d.reader.master} onSaved={load} agents={d.agents}>
           {s.slug === "pricing" && view === "all" && L.plans.length > 0 && (
             <div className="pj-plans">
               {L.plans.map(p => (
@@ -149,6 +156,20 @@ export default function ProjectPage() {
                   <ul>{(p.features ?? []).map(f => <li key={f}>{f}</li>)}</ul>
                 </div>
               ))}
+            </div>
+          )}
+          {s.slug === "design" && view !== "done" && d.designs?.length > 0 && (
+            <div className="pj-designs">
+              <p>Tap one to see every page of it, in all three themes. Inside, vote or tap a picture to leave a note, then press Copy my answers and send them to Tarek.</p>
+              {d.designs.map(x => {
+                const v = Date.parse(x.updated_at);
+                return (
+                  <a key={x.slug} href={`/project/designs?v=${v}#${x.slug.slice(7)}`}>
+                    <img src={`/api/project/file/${x.slug}?v=${v}`} alt="" loading="lazy" width={390} height={620} />
+                    <b>{x.title}</b>
+                  </a>
+                );
+              })}
             </div>
           )}
         </SectionView>
@@ -275,8 +296,8 @@ function People() {
 
 /* ── one section ────────────────────────────────────────────────────────── */
 
-function SectionView({ s, blocks, master, onSaved, children }: {
-  s: Section; blocks: Block[]; master: boolean; onSaved: () => Promise<void>; children?: React.ReactNode;
+function SectionView({ s, blocks, master, onSaved, agents, children }: {
+  s: Section; blocks: Block[]; master: boolean; onSaved: () => Promise<void>; agents?: Kind[]; children?: React.ReactNode;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [err, setErr] = useState("");
@@ -287,7 +308,9 @@ function SectionView({ s, blocks, master, onSaved, children }: {
         {s.audience === "team" && <span className="pj-lock">Team only</span>}
         {master && draft === null && <button className="pj-btn" onClick={() => setDraft(s.body)}>Edit</button>}
       </header>
-      {draft === null ? <>{children}{blocks.map((b, i) => <Fragment key={i}>{draw(b)}</Fragment>)}</> : (
+      {draft === null ? <>{children}{blocks.map((b, i) => <Fragment key={i}>{
+        b.t === "table" && b.rows[0][0] === "AI employee" ? <Agents rows={b.rows} kinds={agents ?? []} /> : draw(b)
+      }</Fragment>)}</> : (
         <div className="pj-edit">
           <p>Start a line with <code>- [live]</code>, and change the word to move it: {ORDER.join(", ")}.</p>
           <textarea aria-label={`Text of ${s.title}`} value={draft} onChange={e => setDraft(e.target.value)} />
@@ -301,6 +324,55 @@ function SectionView({ s, blocks, master, onSaved, children }: {
         </div>
       )}
     </section>
+  );
+}
+
+/* ── the AI employees ────────────────────────────────────────────────────────
+ * The words are a table in the section's text, so they can be edited like the
+ * rest. The numbers are joined on by the name in the first column: rename one
+ * here too, or its card loses its numbers.
+ */
+
+const KINDS: Record<string, string> = {
+  clinic: "Clinic receptionist", salon: "Salon receptionist", fitness: "Gym receptionist",
+  restaurant: "Restaurant front of house", general: "General receptionist", support: "Customer support",
+  hr: "HR assistant", owner: "Business insights", payroll: "Payroll assistant", finance: "Finance assistant",
+};
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const many = (n: number, one: string, more = one + "s") => `${n.toLocaleString("en-GB")} ${n === 1 ? one : more}`;
+
+function Agents({ rows, kinds }: { rows: string[][]; kinds: Kind[] }) {
+  return (
+    <div className="pj-agents">
+      {rows.slice(1).map(([name, knows, done]) => {
+        const k = kinds.find(x => KINDS[x.kind] === name);
+        return (
+          <article key={name}>
+            <h4>{name}</h4>
+            {k && k.middle_ms != null
+              ? <p className="pj-time"><strong>{secs(k.middle_ms)}</strong> usual answer time, over {many(k.replies, "reply", "replies")}
+                  {k.replies >= 20 && k.slow_ms != null && <>. One in ten takes longer than {secs(k.slow_ms)}</>}
+                  {k.replies < 20 && <>. Too few to rely on yet</>}.</p>
+              : <p className="pj-time"><strong className="none">Not measured</strong> {k ? "No timed replies yet." : "No business has one yet."}</p>}
+            <h5>What it knows</h5>
+            <p>{inline(knows ?? "")}</p>
+            {k && <p className="pj-small">{k.rule_words ? `${many(k.rule_words, "word")} of built-in rules. ` : ""}
+              {k.notes ? `${many(k.notes, "note")} added by businesses, ${many(k.note_words, "word")} in all.` : "No business has added its own notes yet."}</p>}
+            <h5>What was done</h5>
+            <p>{inline(done ?? "")}</p>
+            {k?.list && (
+              <details>
+                <summary>{many(k.agents, "agent")}, {many(k.chats, "chat")}</summary>
+                <ul>{k.list.map((a, i) => (
+                  <li key={i}><b>{a.name}</b>, {a.business}
+                    <span>{a.middle_ms != null ? `${secs(a.middle_ms)} over ${many(a.replies, "reply", "replies")}` : "not measured"}, {a.notes ? many(a.notes, "note") : "no notes"}</span></li>
+                ))}</ul>
+              </details>
+            )}
+          </article>
+        );
+      })}
+    </div>
   );
 }
 
@@ -482,6 +554,18 @@ const CSS = `
 .pj-plans>div{border:1px solid #C9C9C9;border-radius:20px;padding:22px}
 .pj-plans b{display:block;font-weight:600}.pj-plans strong{font-size:40px;font-weight:600;letter-spacing:-.04em;line-height:1.2}.pj-plans span{color:var(--mut);margin-left:7px}
 .pj-plans ul{margin:12px 0 0;padding-left:18px;font-size:16px;color:var(--mut)}
+.pj-agents{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:6px 0 28px;align-items:start}
+.pj-agents article{border:1px solid #C9C9C9;border-radius:20px;padding:22px}
+.pj-agents h4{margin:0;font-size:22px;font-weight:600;letter-spacing:-.025em}.pj-agents h5{margin:16px 0 2px;font-size:16px;font-weight:600}
+.pj-agents p{margin:0}.pj-agents .pj-time{margin-top:6px;color:var(--mut)}
+.pj-time strong{display:block;font-size:38px;font-weight:550;letter-spacing:-.04em;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}.pj-time .none{font-size:24px;line-height:1.6;letter-spacing:-.025em}
+.pj-agents .pj-small{margin-top:6px;font-size:15.5px;color:var(--mut)}
+.pj-agents details{margin-top:14px;border-top:1px solid var(--line)}.pj-agents summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:550}
+.pj-agents ul{list-style:none;margin:0;padding:0}.pj-agents li{padding:9px 0;border-top:1px solid var(--line)}.pj-agents li b{font-weight:600}.pj-agents li span{display:block;font-size:15.5px;color:var(--mut)}
+.pj-designs{display:grid;grid-template-columns:repeat(5,1fr);gap:18px 14px;margin:6px 0 32px}
+.pj-designs p{grid-column:1/-1;margin:0}
+.pj-designs a{display:block;text-decoration:none}.pj-designs img{display:block;width:100%;height:auto;border:1px solid #C9C9C9;border-radius:16px;background:var(--shade)}
+.pj-designs b{display:block;margin-top:8px;font-weight:600;line-height:1.3}.pj-designs a:hover img{border-color:var(--ink)}.pj-designs a:hover b{text-decoration:underline}
 .pj-edit textarea{display:block;width:100%;min-height:380px;padding:14px;font-family:"Geist Mono",ui-monospace,monospace;font-size:16px;line-height:1.5;margin-bottom:12px}
 .pj-edit .pj-btn{margin-right:8px}
 
@@ -499,5 +583,6 @@ const CSS = `
   .pj-table td{display:block;border:0;padding:2px 0}
   .pj-table td:not(:first-child)::before{content:attr(data-l) ": ";color:var(--mut)}
   .pj-people form>*{flex:1 1 100%}
+  .pj-designs{grid-template-columns:1fr 1fr}.pj-agents{grid-template-columns:1fr}
 }
 `;
