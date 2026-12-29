@@ -16,6 +16,7 @@ import { BrandGround } from "@/components/BrandGround";
 import { Dots } from "@/components/Dots";
 import { brandVars } from "@/lib/colour";
 import { useEffect, useState, useCallback } from "react";
+import { WORDS, WithPhone, dayLabel, dirOf, fill, localWhen, useCustomerLang, type CustomerWords, type LangCode } from "@/lib/customer-words";
 
 type Booking = {
   status: string; when: string; when_iso: string; past: boolean;
@@ -31,6 +32,7 @@ type Slot = { local: string; label: string };
 
 export default function ManageBooking({ params }: { params: { token: string } }) {
   const token = params.token;
+  const lang = useCustomerLang();
   const [d, setD] = useState<{ ok: boolean; booking?: Booking; business?: Business;
                                reason?: string } | null>(null);
   const [view, setView] = useState<"main" | "confirm" | "move" | "done">("main");
@@ -39,11 +41,11 @@ export default function ManageBooking({ params }: { params: { token: string } })
   const [err, setErr] = useState("");
   const [date, setDate] = useState("");
   const [slots, setSlots] = useState<Slot[] | null>(null);
-  const [outcome, setOutcome] = useState("");
+  const [movedTo, setMovedTo] = useState<string | null>(null);
 
   const load = useCallback(() => {
     fetch(`/api/manage?token=${encodeURIComponent(token)}`)
-      .then(r => r.json()).then(setD).catch(() => setD({ ok: false }));
+      .then(r => r.json()).then(setD).catch(() => setD({ ok: false, reason: "unavailable" }));
   }, [token]);
 
   useEffect(() => { load(); }, [load]);
@@ -66,29 +68,28 @@ export default function ManageBooking({ params }: { params: { token: string } })
       });
       const r = await res.json();
       if (r.ok) {
-        setOutcome(action === "cancel"
-          ? "Your appointment is cancelled."
-          : `Moved to ${r.when}. We'll confirm shortly.`);
+        setMovedTo(action === "cancel" ? null : r.when);
         setView("done");
         load();
       } else {
-        setErr(r.hint ?? message(r.reason));
+        setErr(message(r.reason, WORDS[lang ?? "en"]));
       }
-    } catch { setErr("Something went wrong. Please try again."); }
+    } catch { setErr(WORDS[lang ?? "en"].offline); }
     finally { setBusy(false); }
   }
 
-  if (!d) return <Shell><Dots /></Shell>;
+  if (!d || !lang) return <Shell lang={lang}><Dots /></Shell>;
+  const t = WORDS[lang];
 
   if (!d.ok || !d.booking || !d.business) {
+    // Told their booking can't be found when the fault is ours, a customer
+    // would think it had been lost.
+    const down = d.reason === "unavailable";
     return (
-      <Shell>
+      <Shell lang={lang}>
         <div className="mb-card">
-          <h1>We couldn&apos;t find that appointment</h1>
-          <p className="mb-lede">
-            The link may be old, or already used. If you need to change
-            something, please call the clinic directly.
-          </p>
+          <h1>{down ? t.down : t.noBooking}</h1>
+          <p className="mb-lede">{down ? t.downBody : t.noBookingBody}</p>
         </div>
       </Shell>
     );
@@ -112,12 +113,12 @@ export default function ManageBooking({ params }: { params: { token: string } })
     const dt = new Date(Date.UTC(ty, tm - 1, td + i + 1));
     return {
       iso: dt.toISOString().slice(0, 10),
-      label: dt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }),
+      label: dayLabel(dt.toISOString().slice(0, 10), lang),
     };
   });
 
   return (
-    <Shell color={C}>
+    <Shell color={C} lang={lang}>
       <div className="mb-card">
         <header className="mb-head">
           {biz.logo_url
@@ -125,18 +126,16 @@ export default function ManageBooking({ params }: { params: { token: string } })
             : <span className="mb-mark">{biz.name.charAt(0)}</span>}
           <div>
             <div className="mb-biz">{biz.name}</div>
-            {biz.address && <div className="mb-addr">{biz.address}</div>}
+            {biz.address && <div className="mb-addr"><bdi>{biz.address}</bdi></div>}
           </div>
         </header>
 
         {view === "done" ? (
           <>
             <div className="mb-tick">✓</div>
-            <h1>{outcome}</h1>
+            <h1>{movedTo ? fill(t.moved, { when: localWhen(movedTo, lang) }) : t.isCancelled}</h1>
             <p className="mb-lede">
-              {biz.phone
-                ? <>Anything else, call us on <a href={`tel:${biz.phone.replace(/\s/g,"")}`}>{biz.phone}</a>.</>
-                : "Thanks for letting us know."}
+              {biz.phone ? <WithPhone text={t.elseCall} phone={biz.phone} /> : t.thanksKnow}
             </p>
           </>
         ) : (
@@ -145,19 +144,19 @@ export default function ManageBooking({ params }: { params: { token: string } })
               {/* "Confirmed" only once the business has confirmed it. A pending
                   booking said Confirmed here while the same page, after a move,
                   said "We'll confirm shortly". */}
-              {cancelled ? "Cancelled" : b.past ? "Past appointment" : b.status === "confirmed" ? "Confirmed" : "Booked"}
+              {cancelled ? t.cancelled : b.past ? t.past : b.status === "confirmed" ? t.confirmed : t.booked}
             </div>
 
-            <h1 className="mb-when">{b.when}</h1>
+            <h1 className="mb-when">{localWhen(b.when, lang)}</h1>
 
             <dl className="mb-rows">
               {b.service && (
-                <div><dt>Service</dt><dd>{b.service}</dd></div>
+                <div><dt>{t.service}</dt><dd><bdi>{b.service}</bdi></dd></div>
               )}
-              {b.with && <div><dt>With</dt><dd>{b.with}</dd></div>}
-              {b.duration && <div><dt>Length</dt><dd>{b.duration} minutes</dd></div>}
+              {b.with && <div><dt>{t.withWho}</dt><dd><bdi>{b.with}</bdi></dd></div>}
+              {b.duration && <div><dt>{t.length}</dt><dd>{fill(t.minutes, { n: b.duration })}</dd></div>}
               {b.price != null && (
-                <div><dt>Price</dt><dd>{b.currency} {Number(b.price).toFixed(2)}</dd></div>
+                <div><dt>{t.price}</dt><dd dir="ltr">{b.currency} {Number(b.price).toFixed(2)}</dd></div>
               )}
             </dl>
 
@@ -165,34 +164,33 @@ export default function ManageBooking({ params }: { params: { token: string } })
               <div className="mb-acts">
                 <button className="mb-btn" 
                         onClick={() => setView("move")}>
-                  Change the time
+                  {t.changeTime}
                 </button>
                 <button className="mb-btn ghost" onClick={() => setView("confirm")}>
-                  Cancel it
+                  {t.cancelIt}
                 </button>
               </div>
             )}
 
             {view === "main" && !cancelled && !b.can_change && !b.past && (
               <p className="mb-note">
-                It&apos;s too close to your appointment to change it here.
-                {biz.phone && <> Please call us on{" "}
-                  <a href={`tel:${biz.phone.replace(/\s/g,"")}`}>{biz.phone}</a>.</>}
+                {t.tooClose}
+                {biz.phone && <>{" "}<WithPhone text={t.pleaseCall} phone={biz.phone} /></>}
               </p>
             )}
 
             {view === "confirm" && (
               <div className="mb-confirm">
-                <p className="mb-lede">Cancel this appointment?</p>
+                <p className="mb-lede">{t.cancelAsk}</p>
                 <input value={reason} onChange={e => setReason(e.target.value)}
-                       placeholder="Reason — optional" />
+                       aria-label={t.reason} placeholder={t.reason} />
                 <div className="mb-acts">
                   <button className="mb-btn danger" disabled={busy}
                           onClick={() => act("cancel", { reason })}>
-                    {busy ? "Cancelling…" : "Yes, cancel it"}
+                    {busy ? t.cancelling : t.yesCancel}
                   </button>
                   <button className="mb-btn ghost" onClick={() => setView("main")}>
-                    Keep it
+                    {t.keepIt}
                   </button>
                 </div>
               </div>
@@ -200,7 +198,7 @@ export default function ManageBooking({ params }: { params: { token: string } })
 
             {view === "move" && (
               <div className="mb-move">
-                <p className="mb-lede">Pick a new day, then a time.</p>
+                <p className="mb-lede">{t.pickDay}</p>
                 <div className="mb-days">
                   {days.map(x => (
                     <button key={x.iso} onClick={() => setDate(x.iso)}
@@ -211,9 +209,9 @@ export default function ManageBooking({ params }: { params: { token: string } })
                   ))}
                 </div>
 
-                {date && slots === null && <p className="mb-quiet">Checking…</p>}
+                {date && slots === null && <p className="mb-quiet">{t.checking}</p>}
                 {date && slots?.length === 0 && (
-                  <p className="mb-note">Nothing free that day. Try another.</p>
+                  <p className="mb-note">{t.nothingFree}</p>
                 )}
                 {slots && slots.length > 0 && (
                   <div className="mb-slots">
@@ -228,41 +226,44 @@ export default function ManageBooking({ params }: { params: { token: string } })
                 )}
 
                 <button className="mb-btn ghost" onClick={() => { setView("main"); setDate(""); }}>
-                  Back
+                  {t.back}
                 </button>
               </div>
             )}
 
-            {err && <p className="mb-err">{err}</p>}
+            {err && <p className="mb-err" role="alert">{err}</p>}
           </>
         )}
       </div>
 
       {biz.phone && view !== "done" && (
         <a className="mb-call" href={`tel:${biz.phone.replace(/\s/g,"")}`}>
-          Call {biz.name}
+          {fill(t.call, { business: biz.name })}
         </a>
       )}
+      <a className="mb-all" href={`/my/${biz.slug}?lang=${lang}`}>{t.allMine}</a>
     </Shell>
   );
 }
 
-function message(reason?: string) {
+function message(reason: string | undefined, t: CustomerWords) {
   switch (reason) {
-    case "too_late":      return "It's too close to the appointment to change it online.";
-    case "fully_booked":  return "That time has just gone. Try another.";
-    case "slot_taken":    return "Someone took that slot. Pick another time.";
-    case "closed_that_day": return "We're closed that day.";
-    case "outside_hours": return "That's outside our opening hours.";
-    case "already_cancelled": return "This appointment is already cancelled.";
-    case "not_found":     return "We couldn't find that appointment.";
-    default:              return "That didn't work. Please try again, or call us.";
+    case "too_late":      return t.whyTooLate;
+    case "fully_booked":  return t.whyFull;
+    // The time asked for is within the hour, or behind us.
+    case "too_soon": case "in_the_past": return t.whyFull;
+    case "slot_taken":    return t.whyTaken;
+    case "closed_that_day": return t.whyClosed;
+    case "outside_hours": return t.whyHours;
+    case "not_found":     return t.noBooking;
+    // already_cancelled, already_completed and so on, named after the status.
+    default:              return reason?.startsWith("already_") ? t.whyDone : t.failed;
   }
 }
 
-function Shell({ children, color }: { children: React.ReactNode; color?: string }) {
+function Shell({ children, color, lang }: { children: React.ReactNode; color?: string; lang: LangCode | null }) {
   return (
-    <div className={`mb ${color ? "own" : ""}`} style={brandVars(color, "#0B0B0B") as React.CSSProperties}>
+    <div className={`mb ${color ? "own" : ""}`} dir={dirOf(lang)} lang={lang ?? undefined} style={brandVars(color, "#0B0B0B") as React.CSSProperties}>
       {color && <BrandGround />}
       <main>{children}</main>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
@@ -328,6 +329,10 @@ const CSS = `
 .mb-call{display:flex;align-items:center;justify-content:center;height:50px;margin-top:12px;border-radius:99px;background:#fff;color:var(--ink);
   font-weight:650;font-size:15px;text-decoration:none;box-shadow:0 0 0 1px var(--line);transition:box-shadow .2s}
 .mb-call:hover{box-shadow:0 0 0 1px var(--ink)}
+.mb-all{display:block;width:fit-content;margin:16px auto 0;padding:8px 4px;color:var(--mut);font-size:14px;text-underline-offset:3px}
+.mb.own .mb-all{color:var(--on)}
+/* Arabic letters join, so they can't be tightened, and need more height. */
+.mb[dir=rtl] :is(h1,.mb-biz){letter-spacing:0;line-height:1.35}
 .mb button:focus-visible,.mb a:focus-visible,.mb input:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 @keyframes mbIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes mbPop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
