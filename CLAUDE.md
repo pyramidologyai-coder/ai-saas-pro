@@ -311,6 +311,22 @@ person reading their own payslip; Farah refused the team view, another
 person's pay and changing her own; anonymous refused. No dashboard page yet:
 payroll is through the agent only.
 
+**Finance is built (0075, 0076).** Lina, Damai's finance agent (internal). An
+owner or manager records expenses (`[[EXPENSE]]`), reads the month's money
+(`[[MONEY]]`: paid invoices against expenses, approved claims and payroll,
+saying which parts are missing) and decides staff claims (`[[CLAIMS]]`,
+`[[CLAIM_DECIDE]]`). Staff file their own (`[[CLAIM]]`, `[[MY_CLAIMS]]`). An
+approved claim is paid in the person's next payroll and marked paid when that
+month is approved. 0075 also made payroll approval recompute the month first;
+before, leave approved after the draft was shown was not deducted. Found on
+the preview, 29 Dec, and fixed: the agent filed a claim twice when the
+employee replied (0076 now treats the same claim within ten minutes as one),
+and wrote a month summary of its own with invented invoices above the real
+one. For payroll and finance, an agent sentence containing a digit is dropped
+when figures are appended, so every number shown comes from the records.
+Re-verified after both fixes. The staff page (`/staff/<slug>`) still talks
+only to the HR agent, so staff reach Lina through the API, not the page.
+
 **Blocked on a key, not code:** email that arrives, and payments. `CRON_SECRET`
 is now set and live. For email, DNS for `automology.com` is at Cloudflare and
 `contact.automology.com` does not resolve at all — no A, CNAME, TXT, MX or
