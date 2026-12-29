@@ -27,6 +27,7 @@ import { brandVars } from "@/lib/colour";
 import { AgentCard, AGENT_CARD_CSS } from "@/components/AgentCard";
 import { useBrandPair } from "@/lib/logoColour";
 import { LookPicker } from "@/components/LookPicker";
+import { AlertsSwitch } from "@/components/AlertsSwitch";
 import { tradeFor, type Look } from "@/lib/looks";
 
 type Agent = { slug: string; name: string; department: string | null;
@@ -243,6 +244,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
               <a href={`/group/${b.organisation}`}>← All branches</a>
             )}
             <a href={`/dashboard/${slug}/inbox`}>Inbox</a>
+            <AlertsSwitch slug={slug} plain />
             <a href={`/dashboard/${slug}/chats`}>Chats &amp; bookings</a>
             <a href={`/demo/${slug}`} target="_blank" rel="noreferrer">Open my page ↗</a>
             <button onClick={async () => {

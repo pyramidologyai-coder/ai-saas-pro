@@ -24,6 +24,11 @@ artifact, "Automology — Where We Are".
   live counts. The owner opens it from Platform, edits the text there and makes a
   personal link for each person. The text is in `project_sections`, not in this
   repository, because the repository is public. Update it when things change.
+  Since 29 Dec it also shows the five designs (`/project/designs`, with votes and
+  notes) and a card for each kind of AI employee: what it knows, what was done, and
+  its answer time counted from `ai_decision_log` (`db/0071_project_files.sql`, run
+  live). The design page and its pictures are in `project_files`. HR's and business
+  insights' answers are not timed until the cost logging for them is released.
 - ✅ `main` created and `master` replaced with the real project. Old project
   kept at `legacy-master-archive`; `v1.0.0` tagged as a version to return to.
 - ✅ **Production works (27 Dec, `v1.1.0`).** The Supabase, Gemini, model and

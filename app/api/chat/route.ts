@@ -14,6 +14,7 @@ import { sendEmail, bookingEmail, alertEmail } from "@/lib/email";
 import { askModel } from "@/lib/llm";
 import { verifiedScope, verifiedStaff } from "@/lib/auth";
 import { CHANNEL_PROOF_HEADER, isChannelSession, verifyChannelProof } from "@/lib/channel-proof";
+import { alertOwner } from "@/lib/push";
 
 const MAX_CHARS = 2000;
 const COST_CAP_USD = 0.40;
@@ -282,6 +283,11 @@ export async function POST(req: NextRequest) {
         sender_type: "customer", body: message, idempotency_key: idempotencyKey,
       });
       if (heldError) console.error(`messages insert failed for ${conversation.id}:`, heldError.message);
+      // Whoever took the conversation may have walked away from the screen.
+      await alertOwner({
+        tenantId: tenant.id, conversationId: conversation.id,
+        title: `${tenant.name}: a customer is waiting for your reply`, body: message,
+      });
       return NextResponse.json({ reply: "", held: true, conversation_id: conversation.id });
     }
     if (Number(tenant.wallet_balance_usd) <= 0) {
@@ -1132,6 +1138,16 @@ async function openEscalation(
     conversation_id: conversationId,
     reason,
     trigger_source: source,
+  });
+
+  // The alert that arrives: every escalation email so far has been refused for
+  // want of a verified sending domain (email_log), so this is the one that
+  // reaches a phone. Awaited, because a serverless function may be stopped the
+  // moment the response is sent; lib/push.ts caps each send at five seconds.
+  await alertOwner({
+    tenantId, conversationId,
+    title: `${notify?.business ?? "Your business"}: a customer wants a person`,
+    body: notify?.message ?? "Open the inbox to answer.",
   });
 
       // Tell the owner. An escalation nobody sees is the same as no escalation.
