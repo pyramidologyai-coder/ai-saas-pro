@@ -196,7 +196,7 @@ export default function ProjectPage() {
           )}
           {s.slug === "design" && view !== "done" && d.designs?.length > 0 && (
             <div className="pj-designs">
-              <p>Tap one to see every page of it, in all three themes. Inside, vote or tap a picture to leave a note, then open Your answers and press Send to Tarek.</p>
+              <p>Tap one to see every page of it, in all three themes. Inside, vote or tap a picture to leave a note, then open Our answers and press Send to Tarek.</p>
               {d.designs.map(x => {
                 const v = Date.parse(x.updated_at);
                 return (
