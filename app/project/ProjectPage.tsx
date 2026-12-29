@@ -76,11 +76,18 @@ export default function ProjectPage() {
     // The key rides after the # because browsers never send that part to a
     // server, so it stays out of logs. It is cleared so that a screenshot or a
     // copied address does not hand it on.
-    const key = new URLSearchParams(window.location.hash.slice(1)).get("k");
-    if (key) {
+    const useKey = () => {
+      const key = new URLSearchParams(window.location.hash.slice(1)).get("k");
+      if (!key) return false;
       window.history.replaceState(null, "", window.location.pathname);
       signIn(key);
-    } else load();
+      return true;
+    };
+    if (!useKey()) load();
+    // A link opened in a tab that already shows this page changes only the part
+    // after the #, and the browser does not load the page again for that.
+    window.addEventListener("hashchange", useKey);
+    return () => window.removeEventListener("hashchange", useKey);
   }, [load, signIn]);
 
   const counts = useMemo(() => {
@@ -110,6 +117,8 @@ export default function ProjectPage() {
   const newest = d.sections.map(s => s.updated_at).sort().at(-1);
   const L = d.live;
   const Title = guide ? "h2" : "h1";
+  // Somebody waiting comes before the figures.
+  const waiting = d.reader.master && !!msgs.list?.some(m => !m.closed_at);
 
   return (
     <Shell reader={d.reader}>
@@ -120,6 +129,7 @@ export default function ProjectPage() {
         </article>
       )}
       {!d.reader.master && <Mine list={msgs.list} />}
+      {waiting && <Inbox {...msgs} />}
       <div className={guide ? "pj-hero second" : "pj-hero"}>
         <Title>{counts.live} things live. <span>{left} left.</span></Title>
         <p>An AI receptionist for small businesses. This is everything we have built, what is still missing, and how it works.</p>
@@ -144,7 +154,7 @@ export default function ProjectPage() {
              l={`emails delivered, of ${L.emailsTried ?? "?"} tried`} />
       </div>
 
-      {d.reader.master && <Inbox {...msgs} />}
+      {d.reader.master && !waiting && <Inbox {...msgs} />}
       {d.reader.master && <People guides={d.sections.filter(s => s.audience === "guide")} />}
 
       <nav className="pj-nav" aria-label="Sections">
