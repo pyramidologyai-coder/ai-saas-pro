@@ -39,6 +39,34 @@ function newId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+/**
+ * How many team messages this person has not read, for the mark beside "Team
+ * chat". Nothing is sent to them when somebody writes, so the page has to say
+ * it. `open` is whether the chat itself is showing: nothing is unread then.
+ */
+export function useTeamUnread(slug: string, open: boolean, as?: "staff", signedIn = true): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    setN(0);
+    if (open || !signedIn) return;
+    let live = true;
+    const ask = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const r = await fetch(`/api/team-chat?slug=${encodeURIComponent(slug)}&unread=1${as ? `&as=${as}` : ""}`);
+        const j = await r.json();
+        if (live && j?.ok) setN(Number(j.unread) || 0);
+      } catch { /* the last number stays until the next time */ }
+    };
+    void ask();
+    const t = window.setInterval(ask, 30_000);
+    // Back from another app: on a phone that is when somebody looks.
+    document.addEventListener("visibilitychange", ask);
+    return () => { live = false; window.clearInterval(t); document.removeEventListener("visibilitychange", ask); };
+  }, [slug, open, as, signedIn]);
+  return n;
+}
+
 export function TeamChat({ slug, color, as, looks, startWith }: {
   slug: string; color: string; as?: "staff";
   looks?: Record<string, Look>; startWith?: string | null;
@@ -53,6 +81,22 @@ export function TeamChat({ slug, color, as, looks, startWith }: {
   const [copied, setCopied] = useState(false);
   const log = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  const readUpTo = useRef("");
+
+  // Tells the server how far this person has read. Only from the end of the
+  // conversation: somebody looking at older messages has not seen the new ones.
+  const markRead = useCallback(async (id: string | undefined) => {
+    if (!id || id === readUpTo.current || !atEnd.current || document.visibilityState !== "visible") return;
+    const before = readUpTo.current;
+    readUpTo.current = id;
+    try {
+      const r = await fetch("/api/team-chat", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, read: id, as }),
+      });
+      if (!r.ok) readUpTo.current = before;
+    } catch { readUpTo.current = before; }   // the next poll tries again
+  }, [slug, as]);
 
   const load = useCallback(async () => {
     try {
@@ -62,9 +106,10 @@ export function TeamChat({ slug, color, as, looks, startWith }: {
         setRoom(j);
         const have = new Set((j.messages ?? []).map(m => m.id));
         setMine(list => list.some(m => have.has(m.id)) ? list.filter(m => !have.has(m.id)) : list);
+        void markRead(j.messages?.at(-1)?.id);
       } else setRoom(cur => (j.reason === "unauthorised" || !cur?.ok ? j : cur));
     } catch { setRoom(cur => cur ?? { ok: false, reason: "unavailable" }); }
-  }, [slug, as]);
+  }, [slug, as, markRead]);
 
   // Polled: there is no realtime channel yet. Faster while an agent is
   // answering, because replies are saved one by one and should appear that way.

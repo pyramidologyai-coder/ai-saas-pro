@@ -17,7 +17,7 @@
 
 import { Fragment, useState, useEffect, useCallback, useRef } from "react";
 import { Assistant } from "@/components/Assistant";
-import { TeamChat } from "@/components/TeamChat";
+import { TeamChat, useTeamUnread } from "@/components/TeamChat";
 import { inRoom } from "@/lib/team-chat";
 import { brand } from "@/lib/brand";
 import { AgentFace } from "@/components/AgentFace";
@@ -41,7 +41,7 @@ type Post = { id: string; body: string; platforms: string[]; status: string;
 type Invoice = { id: string; number: string; amount: number; currency: string;
                  status: string; issued_on: string; customer: string };
 type Data = {
-  ok: boolean;
+  ok: boolean; reason?: string;
   business?: { name: string; slug: string; color: string; plan: string; wallet?: number;
                domain: string | null; tagline: string | null; address: string | null;
                phone: string | null; map_url: string | null; greeting: string | null;
@@ -132,6 +132,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
   const [looks, setLooks] = useState<Record<string, Look>>({});
   // Which agent the team chat opens on, when it was opened from their card.
   const [talkTo, setTalkTo] = useState<string | null>(null);
+  const unread = useTeamUnread(slug, mod === "room", undefined, !!d?.ok);
 
   // Faces come from their own route, not platform_data, so a presentation
   // setting needed no change to the database function. A failure just leaves
@@ -141,14 +142,23 @@ export default function Platform({ params }: { params: { slug: string } }) {
       .then(r => r.json()).then(j => { if (j?.ok) setLooks(j.looks ?? {}); }).catch(() => {});
   }, [slug]);
 
+  const loaded = useRef(false);
   const load = useCallback(async () => {
+    let j: any = null;
     try {
       const r = await fetch(`/api/platform?slug=${encodeURIComponent(slug)}`);
-      const j = await r.json();
-      if (j?.reason === "unauthorised") { window.location.href = "/login"; return; }
+      j = await r.json();
+    } catch { /* handled below, with every other answer that is not the data */ }
+    if (j?.reason === "unauthorised") { window.location.href = "/login"; return; }
+    if (j?.ok) {
+      loaded.current = true;
       setD(j);
       if (j.role) setRole(j.role);
-    } catch { setD({ ok: false }); }
+    } else if (loaded.current) {
+      // A refresh always follows a save. Replacing a page that works with "No
+      // business found" threw away whatever was still typed in it.
+      setToast({ t: "Saved, but the page did not refresh. Reload it to see the change.", bad: true });
+    } else setD({ ok: false, reason: j?.reason ?? "unavailable" });
   }, [slug]);
 
   useEffect(() => { load(); }, [load]);
@@ -161,10 +171,17 @@ export default function Platform({ params }: { params: { slug: string } }) {
   async function act(body: Record<string, unknown>, ok: string) {
     setBusy(true);
     try {
-      const r = await fetch("/api/platform", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, action: body.action, payload: body.payload ?? body }),
-      });
+      // A change to somebody's access goes to the route that also knows who is
+      // asking, because nobody may take away their own.
+      const r = body.action === "set_staff"
+        ? await fetch("/api/dashboard", {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ slug, action: body.action, ...(body.payload as object) }),
+          })
+        : await fetch("/api/platform", {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ slug, action: body.action, payload: body.payload ?? body }),
+          });
       const j = await r.json();
       if (j.ok) { setToast({ t: ok }); await load(); return j; }
 
@@ -174,8 +191,12 @@ export default function Platform({ params }: { params: { slug: string } }) {
         j.reason === "unauthorised"
           ? "Your session can't do that. Try signing in again."
           : j.reason === "not_allowed"
-            ? `That needs ${String(j.needs ?? "a higher role").replace(/_/g, " ")} — you're ${j.your_role ?? role}.`
-            : String(j.reason ?? "failed").replace(/_/g, " ");
+            ? `Your role can't do that. You're signed in as ${j.your_role ?? role}.`
+            : j.reason === "own_access"
+              ? "You can't change your own access. Another owner can."
+            : j.reason === "unavailable" || !j.reason
+              ? "Didn't save. Try again."
+            : String(j.reason).replace(/_/g, " ");
       setToast({ t: why, bad: true });
     } catch { setToast({ t: "Didn't save. Try again.", bad: true }); }
     finally { setBusy(false); }
@@ -183,7 +204,16 @@ export default function Platform({ params }: { params: { slug: string } }) {
   }
 
   if (!d) return <Frame><div className="pf-quiet" role="status" aria-label="Loading"><i /><i /><i /></div></Frame>;
-  if (!d.ok || !d.business) return <Frame><div className="pf-quiet">No business found.</div></Frame>;
+  if (!d.ok || !d.business) {
+    // A blip on our side is not a missing business, and saying so sent people
+    // looking for a wrong link.
+    return <Frame><div className="pf-quiet">
+      {d.reason === "unknown_tenant" ? "No business found." : <>
+        The dashboard did not load.{" "}
+        <button className="pf-mini" onClick={() => { setD(null); load(); }}>Try again</button>
+      </>}
+    </div></Frame>;
+  }
 
   const b = d.business;
   const C: string = brand.color.accent;
@@ -202,7 +232,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
       n: (d.automations ?? []).filter(a => a.is_on).length },
     { id: "finance", label: "Finance", glyph: "▤", n: d.finance?.count },
     { id: "insights", label: "Insights", glyph: "◔" },
-    { id: "team", label: "Team", glyph: "◍", n: (d.resources?.length ?? 0) + (d.team?.length ?? 0) },
+    { id: "team", label: "Team", glyph: "◍", n: (d.resources?.length ?? 0) + (d.team ?? []).filter(s => s.status === "active").length },
     { id: "connections", label: "Connections", glyph: "⚯",
       n: (d.credentials ?? []).filter(c => c.status === "active").length },
     { id: "settings", label: "Settings", glyph: "⚙" },
@@ -233,7 +263,9 @@ export default function Platform({ params }: { params: { slug: string } }) {
                 aria-current={mod === m.id ? "page" : undefined}>
                 <NavIcon id={m.id} />
                 <span>{m.label}</span>
-                {m.n ? <em>{m.n}</em> : null}
+                {m.id === "room" && unread > 0
+                  ? <em className="new" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</em>
+                  : m.n ? <em>{m.n}</em> : null}
               </button>
             ))}
           </nav>
@@ -253,7 +285,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
         </aside>
 
         <main className="pf-work">
-          {mod === "home" && <Home d={d} C={C} go={setMod} looks={looks} own={own} slug={slug} />}
+          {mod === "home" && <Home d={d} C={C} go={setMod} looks={looks} own={own} slug={slug} unread={unread} />}
           {mod === "agents" && <Agents d={d} C={C} slug={slug} act={act} busy={busy}
                                        looks={looks} setLooks={setLooks} own={own} role={role}
                                        onTalk={a => { setTalkTo(a); setMod("room"); }} />}
@@ -267,13 +299,13 @@ export default function Platform({ params }: { params: { slug: string } }) {
           {mod === "services" && <Services d={d} C={C} act={act} busy={busy} role={role} />}
           {mod === "knowledge" && <Knowledge d={d} C={C} act={act} busy={busy}
                                              role={role} slug={slug} reload={load} />}
-          {mod === "marketing" && <Marketing d={d} C={C} act={act} busy={busy} />}
+          {mod === "marketing" && <Marketing d={d} C={C} act={act} busy={busy} role={role} go={setMod} />}
           {mod === "automations" && <Automations d={d} C={C} act={act} busy={busy} role={role} />}
           {mod === "insights" && <Insights d={d} C={C} />}
           {mod === "activity" && <Activity d={d} C={C} />}
-          {mod === "finance" && d.finance && <Finance d={d} C={C} act={act} />}
+          {mod === "finance" && d.finance && <Finance d={d} C={C} act={act} busy={busy} />}
           {mod === "connections" && <Connections d={d} C={C} act={act} busy={busy} role={role} slug={slug} />}
-          {mod === "team" && <Team d={d} C={C} act={act} busy={busy} />}
+          {mod === "team" && <Team d={d} C={C} act={act} busy={busy} role={role} slug={slug} />}
           {mod === "billing" && d.billing && <Billing d={d} C={C} slug={slug} />}
           {mod === "settings" && <Settings d={d} C={C} slug={slug} act={act} busy={busy} role={role} />}
         </main>
@@ -295,8 +327,8 @@ export default function Platform({ params }: { params: { slug: string } }) {
 }
 
 /* ── Overview ──────────────────────────────────────────────────────────── */
-function Home({ d, C, go, looks, own, slug }:
-  { d: Data; C: string; go: (m: Mod) => void; looks: Record<string, Look>; own: string; slug: string }) {
+function Home({ d, C, go, looks, own, slug, unread }:
+  { d: Data; C: string; go: (m: Mod) => void; looks: Record<string, Look>; own: string; slug: string; unread: number }) {
   const f = d.finance;
   const st = d.stats;
   const lead = (d.agents ?? []).find(a => a.is_primary && a.audience === "public");
@@ -314,6 +346,9 @@ function Home({ d, C, go, looks, own, slug }:
           {st && (st.needs_you > 0
             ? `${st.needs_you} ${st.needs_you === 1 ? "person needs" : "people need"} you.`
             : "Nobody is waiting for you.")}
+          {/* Said here as well: on a phone the menu item can be off the edge. */}
+          {unread > 0 && <>{" "}<button onClick={() => go("room")}>
+            {unread > 99 ? "Over 99" : unread} new in the team chat.</button></>}
         </p>
         <div className="pf-hello-acts">
           {/* Whoever needs you can be answered in the inbox; with nobody
@@ -328,11 +363,11 @@ function Home({ d, C, go, looks, own, slug }:
       <div className="pf-cards">
         <Card label="AI employees" value={String(d.agents?.length ?? 0)}
               sub="answering right now" onClick={() => go("agents")} C={C} />
-        {f && <Card label="Paid this period" value={money(Math.round(f.paid))} prefix="RM"
+        {f && <Card label="Paid so far" value={money(Math.round(f.paid))} prefix="RM"
               sub={`RM ${money(Math.round(f.unpaid))} outstanding`} onClick={() => go("finance")} C={C} />}
         <Card label="Posts queued" value={String(queued)}
               sub={`${connected} ${connected === 1 ? "channel" : "channels"} connected`} onClick={() => go("marketing")} C={C} />
-        <Card label="Team" value={String(d.team?.length ?? 0)}
+        <Card label="Team" value={String((d.team ?? []).filter(s => s.status === "active").length)}
               sub="with access" onClick={() => go("team")} C={C} />
       </div>
 
@@ -442,9 +477,11 @@ function Agents({ d, C, slug, act, busy, looks, setLooks, own, role, onTalk }:
             One for your customers, more for your staff. Each has its own rules.
           </p>
         </div>
-        <button className="pf-btn" style={{ background: C }} onClick={() => setOpen(o => !o)}>
+        {/* The server allows the owner only; anybody else filled in the form
+            and was refused at the end. */}
+        {role === "owner" && <button className="pf-btn" style={{ background: C }} onClick={() => setOpen(o => !o)}>
           {open ? "Cancel" : "+ Hire one"}
-        </button>
+        </button>}
       </div>
 
       {open && (
@@ -609,7 +646,20 @@ function Services({ d, C, act, busy, role }:
 }
 
 /* ── Marketing ─────────────────────────────────────────────────────────── */
-function Marketing({ d, C, act, busy }: { d: Data; C: string; act: Function; busy: boolean }) {
+/**
+ * What a datetime-local box holds, as a real moment. The box gives "09:00" with
+ * no time zone and the database reads that as UTC, so a post for nine in the
+ * morning in Kuala Lumpur was stored for five in the afternoon.
+ */
+function instant(local: string): string | null {
+  const at = new Date(local);
+  return local && !Number.isNaN(at.getTime()) ? at.toISOString() : null;
+}
+const isPast = (local: string) => !!local && new Date(local).getTime() <= Date.now();
+
+function Marketing({ d, C, act, busy, role, go }:
+  { d: Data; C: string; act: Function; busy: boolean; role: string; go: (m: Mod) => void }) {
+  const can = ["owner", "manager"].includes(role);
   const [body, setBody] = useState("");
   const [when, setWhen] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
@@ -621,6 +671,12 @@ function Marketing({ d, C, act, busy }: { d: Data; C: string; act: Function; bus
     <>
       <h1 className="pf-h1">Marketing</h1>
       <p className="pf-lede">Write once, schedule everywhere.</p>
+
+      {!can && (
+        <p className="pf-note">
+          You&apos;re signed in as <b>{role}</b>. Changing these needs owner or manager.
+        </p>
+      )}
 
       <h2 className="pf-h2">Your channels</h2>
       <div className="pf-channels">
@@ -635,7 +691,7 @@ function Marketing({ d, C, act, busy }: { d: Data; C: string; act: Function; bus
                   {s.status === "connected" ? (s.handle ?? "connected") : "not connected"}
                 </div>
               </div>
-              <button className="pf-chan-btn" style={{ borderColor: C, color: C }}>
+              <button className="pf-chan-btn" style={{ borderColor: C, color: C }} onClick={() => go("connections")}>
                 {s.status === "connected" ? "Manage" : "Connect"}
               </button>
             </div>
@@ -645,10 +701,10 @@ function Marketing({ d, C, act, busy }: { d: Data; C: string; act: Function; bus
       <p className="pf-note">
         Connecting a channel needs approval from each platform — that&apos;s their
         process, not ours, and it takes a few weeks. Posts you write now are saved
-        and scheduled; they publish the moment a channel is live.
+        with their date, but nothing is published from here yet.
       </p>
 
-      <h2 className="pf-h2">Write a post</h2>
+      {can && <><h2 className="pf-h2">Write a post</h2>
       <div className="pf-panel">
         <textarea rows={4} value={body} onChange={e => setBody(e.target.value)}
           placeholder="Flu jabs are RM 85 this month. Walk in, or book through our page." />
@@ -666,17 +722,18 @@ function Marketing({ d, C, act, busy }: { d: Data; C: string; act: Function; bus
             <input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} />
           </label>
           <button className="pf-btn" style={{ background: C }}
-            disabled={busy || !body.trim()}
+            disabled={busy || !body.trim() || isPast(when)}
             onClick={async () => {
               const r = await act({ action: "save_post",
-                payload: { body, platforms: picked, scheduled_at: when || null } },
+                payload: { body, platforms: picked, scheduled_at: instant(when) } },
                 when ? "Scheduled." : "Saved as a draft.");
               if (r?.ok) { setBody(""); setWhen(""); setPicked([]); }
             }}>
             {when ? "Schedule" : "Save draft"}
           </button>
         </div>
-      </div>
+        {isPast(when) && <span className="pf-sub">That time has already passed. Choose a later one.</span>}
+      </div></>}
 
       <h2 className="pf-h2">Posts</h2>
       <div className="pf-list">
@@ -692,8 +749,8 @@ function Marketing({ d, C, act, busy }: { d: Data; C: string; act: Function; bus
               </div>
             </div>
             <span className={`pf-tag ${p.status}`}>{p.status}</span>
-            {p.status !== "cancelled" && (
-              <button className="pf-mini"
+            {can && ["draft", "queued"].includes(p.status) && (
+              <button className="pf-mini" disabled={busy}
                 onClick={() => act({ action: "set_post_status", id: p.id, status: "cancelled" }, "Cancelled.")}>
                 Cancel
               </button>
@@ -706,7 +763,7 @@ function Marketing({ d, C, act, busy }: { d: Data; C: string; act: Function; bus
 }
 
 /* ── Finance ───────────────────────────────────────────────────────────── */
-function Finance({ d, C, act }: { d: Data; C: string; act: Function }) {
+function Finance({ d, C, act, busy }: { d: Data; C: string; act: Function; busy: boolean }) {
   const f = d.finance!;
   return (
     <>
@@ -744,7 +801,7 @@ function Finance({ d, C, act }: { d: Data; C: string; act: Function }) {
             </div>
             <div className="pf-amt">{i.currency} {Number(i.amount).toFixed(2)}</div>
             {i.status === "unpaid" ? (
-              <button className="pf-mini on" style={{ borderColor: C, color: C }}
+              <button className="pf-mini on" style={{ borderColor: C, color: C }} disabled={busy}
                 onClick={() => act({ action: "invoice_status", id: i.id, status: "paid" }, "Marked paid.")}>
                 Mark paid
               </button>
@@ -757,7 +814,69 @@ function Finance({ d, C, act }: { d: Data; C: string; act: Function }) {
 }
 
 /* ── Team ──────────────────────────────────────────────────────────────── */
-function Team({ d, C, act, busy }: { d: Data; C: string; act: Function; busy: boolean }) {
+function StaffRow({ s, C, act, busy, can, you, roles }:
+  { s: Staff; C: string; act: Function; busy: boolean; can: boolean; you: boolean; roles: string[] }) {
+  // Asked in the row rather than in a browser dialog: on a phone the name being
+  // removed stays in view above the button.
+  const [asking, setAsking] = useState(false);
+  const gone = s.status !== "active";
+  const set = (payload: Record<string, string>, ok: string) =>
+    act({ action: "set_staff", payload: { id: s.id, ...payload } }, ok);
+  return (
+    <div className="pf-row">
+      <span className="pf-avatar" style={{ background: C }}>{s.name.charAt(0)}</span>
+      <div className="pf-row-main">
+        <div className="pf-row-title">{s.name}{you ? " (you)" : ""}</div>
+        <div className="pf-row-sub">{s.email ?? "no email"}</div>
+      </div>
+      {!gone && s.access_code && <code className="pf-key">{s.access_code}</code>}
+      {(!can || gone) && <span className="pf-tag role">{s.role}</span>}
+      {can && gone && (
+        <div className="pf-staffacts">
+          <button className="pf-mini" disabled={busy}
+            onClick={() => set({ status: "active" }, `${s.name} can sign in again.`)}>
+            Give access back
+          </button>
+        </div>
+      )}
+      {can && !gone && !asking && (
+        <div className="pf-staffacts">
+          <select aria-label={`Role for ${s.name}`} value={s.role} disabled={busy}
+            onChange={e => set({ role: e.target.value }, `${s.name} is now ${e.target.value}.`)}>
+            {roles.map(r => <option key={r} value={r}>{r}</option>)}
+          </select>
+          <button className="pf-mini" disabled={busy} onClick={() => setAsking(true)}>Remove</button>
+        </div>
+      )}
+      {can && !gone && asking && (
+        <div className="pf-staffask">
+          <span>Remove {s.name}? They are signed out and their key stops working.</span>
+          <div className="pf-staffacts">
+            <button className="pf-mini danger" disabled={busy}
+              onClick={async () => {
+                await set({ status: "suspended" }, `${s.name} can't sign in any more.`);
+                setAsking(false);
+              }}>Yes, remove</button>
+            <button className="pf-mini" disabled={busy} onClick={() => setAsking(false)}>Keep</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Team({ d, C, act, busy, role: mine, slug }:
+  { d: Data; C: string; act: Function; busy: boolean; role: string; slug: string }) {
+  const can = mine === "owner";
+  const team = d.team ?? [];
+  const removed = team.filter(s => s.status !== "active");
+  // Your own row has no buttons. If this does not load they show, and the
+  // server refuses.
+  const [you, setYou] = useState<string[]>([]);
+  useEffect(() => {
+    fetch(`/api/dashboard?slug=${encodeURIComponent(slug)}&me=1`)
+      .then(r => r.json()).then(j => { if (j?.ok) setYou(j.you ?? []); }).catch(() => {});
+  }, [slug]);
   const [name, setName] = useState("");
   const [role, setRole] = useState("staff");
   const [rName, setRName] = useState("");
@@ -777,6 +896,12 @@ function Team({ d, C, act, busy }: { d: Data; C: string; act: Function; busy: bo
         sign in to this dashboard.
       </p>
 
+      {!can && (
+        <p className="pf-note">
+          You&apos;re signed in as <b>{mine}</b>. Only an owner can change this.
+        </p>
+      )}
+
       <h2 className="pf-h2">Who takes appointments</h2>
       <p className="pf-sub" style={{ marginTop: -6, marginBottom: 14 }}>
         Add everyone who sees customers. Bookings are spread across them, so two
@@ -784,7 +909,7 @@ function Team({ d, C, act, busy }: { d: Data; C: string; act: Function; busy: bo
         who they are and what they do.
       </p>
 
-      <div className="pf-panel">
+      {can && <div className="pf-panel">
         <div className="pf-schedrow">
           <input value={rName} onChange={e => setRName(e.target.value)} placeholder="Dr Lim" />
           <input value={rTitle} onChange={e => setRTitle(e.target.value)}
@@ -799,7 +924,7 @@ function Team({ d, C, act, busy }: { d: Data; C: string; act: Function; busy: bo
         </div>
         <input value={rBio} onChange={e => setRBio(e.target.value)} style={{ marginTop: 8 }}
                placeholder="One line your AI can tell customers — optional" />
-      </div>
+      </div>}
 
       <div className="pf-list" style={{ marginBottom: 8 }}>
         {(d.resources ?? []).length === 0 && (
@@ -818,17 +943,17 @@ function Team({ d, C, act, busy }: { d: Data; C: string; act: Function; busy: bo
               <div className="pf-num">{r.upcoming}</div>
               <div className="pf-row-sub">upcoming</div>
             </div>
-            <button className="pf-mini"
+            {can && <button className="pf-mini" disabled={busy}
               onClick={() => act({ action: "remove_resource", payload: { id: r.id } }, "Removed.")}>
               Remove
-            </button>
+            </button>}
           </div>
         ))}
       </div>
 
       <h2 className="pf-h2">Who can sign in</h2>
 
-      <div className="pf-panel">
+      {can && <div className="pf-panel">
         <div className="pf-schedrow">
           <input value={name} onChange={e => setName(e.target.value)} placeholder="Their name" />
           <select value={role} onChange={e => setRole(e.target.value)}>
@@ -845,21 +970,29 @@ function Team({ d, C, act, busy }: { d: Data; C: string; act: Function; busy: bo
             <div key={r}><b>{r}</b><span>{what}</span></div>
           ))}
         </div>
-      </div>
+      </div>}
 
       <div className="pf-list">
-        {(d.team ?? []).map(s => (
-          <div key={s.id} className="pf-row">
-            <span className="pf-avatar" style={{ background: C }}>{s.name.charAt(0)}</span>
-            <div className="pf-row-main">
-              <div className="pf-row-title">{s.name}</div>
-              <div className="pf-row-sub">{s.email ?? "no email"}</div>
-            </div>
-            {s.access_code && <code className="pf-key">{s.access_code}</code>}
-            <span className={`pf-tag role`}>{s.role}</span>
-          </div>
+        {team.length === removed.length && <div className="pf-empty">Nobody added yet.</div>}
+        {team.filter(s => s.status === "active").map(s => (
+          <StaffRow key={s.id} s={s} C={C} act={act} busy={busy} you={you.includes(s.id)}
+                    can={can && !you.includes(s.id)} roles={ROLES.map(([r]) => r)} />
         ))}
       </div>
+
+      {removed.length > 0 && (
+        <>
+          <h2 className="pf-h2">Removed</h2>
+          <p className="pf-sub" style={{ marginTop: -6, marginBottom: 14 }}>
+            They can&apos;t sign in. What they did stays in your records.
+          </p>
+          <div className="pf-list">
+            {removed.map(s => (
+              <StaffRow key={s.id} s={s} C={C} act={act} busy={busy} can={can} you={false} roles={ROLES.map(([r]) => r)} />
+            ))}
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -1239,16 +1372,17 @@ function Automations({ d, C, act, busy, role }:
             <input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} />
           </label>
           <button className="pf-btn" style={{ background: C }}
-            disabled={!can || busy || !body.trim()}
+            disabled={!can || busy || !body.trim() || isPast(when)}
             onClick={async () => {
               const r = await act({ action: "save_broadcast",
-                payload: { body, audience: aud, scheduled_at: when || null } },
-                "Queued.");
+                payload: { body, audience: aud, scheduled_at: instant(when) } },
+                when ? "Scheduled." : "Saved as a draft.");
               if (r?.ok) {
                 setBody(""); setWhen("");
               }
             }}>{when ? "Schedule" : "Save draft"}</button>
         </div>
+        {isPast(when) && <span className="pf-sub">That time has already passed. Choose a later one.</span>}
       </div>
 
       {(d.broadcasts ?? []).length > 0 && (
@@ -1282,13 +1416,30 @@ function Automations({ d, C, act, busy, role }:
 
 
 /* ── Insights ──────────────────────────────────────────────────────────── */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The days arrive as "29 Nov" and sorted as text, which puts 1 December before
+ *  29 November. They carry no year; none is ahead of tomorrow. */
+function inOrder<T extends { day: string }>(rows: T[]): T[] {
+  const now = new Date();
+  const at = (day: string) => {
+    const [n, m] = day.split(" ");
+    const t = new Date(now.getFullYear(), MONTHS.indexOf(m), Number(n)).getTime();
+    return t > now.getTime() + 86_400_000 ? new Date(now.getFullYear() - 1, MONTHS.indexOf(m), Number(n)).getTime() : t;
+  };
+  return [...rows].sort((x, y) => at(x.day) - at(y.day));
+}
+
 function Insights({ d, C }: { d: Data; C: string }) {
   const a = d.analytics;
-  if (!a?.ok) return (<><h1 className="pf-h1">Insights</h1>
+  // The database always answers with thirty days of zeros, so a new business saw
+  // an empty chart instead of this sentence.
+  if (!a?.ok || (a.summary.conversations === 0 && a.summary.bookings === 0)) return (<><h1 className="pf-h1">Insights</h1>
     <div className="pf-empty">Not enough yet. Come back after a few conversations.</div></>);
 
   const s = a.summary;
-  const maxDay = Math.max(1, ...a.by_day.map(x => x.conversations));
+  const days = inOrder(a.by_day);
+  const maxDay = Math.max(1, ...days.map(x => Math.max(x.conversations, x.bookings)));
   const maxHour = Math.max(1, ...a.by_hour.map(x => x.messages));
   const busiest = [...a.by_hour].sort((x, y) => y.messages - x.messages)[0];
 
@@ -1326,7 +1477,7 @@ function Insights({ d, C }: { d: Data; C: string }) {
 
       <h2 className="pf-h2">Day by day</h2>
       <div className="pf-chart">
-        {a.by_day.map(x => (
+        {days.map(x => (
           <div key={x.day} className="pf-bar" title={`${x.day}: ${x.conversations} chats, ${x.bookings} booked`}>
             <div className="pf-bar-stack">
               <div className="pf-bar-fill" style={{
@@ -1430,7 +1581,7 @@ function Activity({ d, C }: { d: Data; C: string }) {
                 {(t => t.charAt(0).toUpperCase() + t.slice(1))(a.action.replace(/_/g, " "))}
                 {a.actor === "platform" && <span className="pf-tag internal">Automology</span>}
               </div>
-              <div className="pf-row-sub">{a.actor}{a.actor_role ? ` · ${a.actor_role}` : ""}</div>
+              <div className="pf-row-sub">{a.actor}{a.actor_role && a.actor_role !== a.actor ? ` · ${a.actor_role}` : ""}</div>
             </div>
             <div className="pf-row-sub">
               {new Date(a.created_at).toLocaleString("en-GB", {
@@ -2040,6 +2191,7 @@ html, body { margin: 0; background: #fff; }
 .pf-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .pf-nav em { margin-inline-start: auto; font-size: 14px; font-weight: 500; font-style: normal; font-variant-numeric: tabular-nums; color: var(--fade); }
 .pf-nav button.on em { color: rgba(255,255,255,.7); }
+.pf-nav em.new { min-width: 22px; padding: 0 7px; border-radius: 99px; background: var(--bad); color: #fff; font-size: 13.5px; font-weight: 600; line-height: 22px; text-align: center; }
 .pf-side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
 @media (max-width: 859px) { .pf-side-foot { order: 9; flex-direction: row; flex-wrap: wrap; align-items: center; margin: 0; padding: 14px 8px 92px; } }
 .pf-side-foot a, .pf-side-foot button {
@@ -2059,6 +2211,7 @@ html, body { margin: 0; background: #fff; }
 .pf-hello > :not(.pf-hello-man) { position: relative; }
 .pf-hello h1 { margin: 0 0 0 -.03em; font-size: clamp(50px, 7.2vw, 92px); font-weight: 600; letter-spacing: -.045em; line-height: .9; }
 .pf-hello p { margin: 16px 0 24px; font-size: 19px; line-height: 1.35; }
+.pf-hello p button { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; text-decoration: underline; text-underline-offset: 3px; }
 .pf-hello-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .pf-hello-acts a { height: 48px; display: inline-flex; align-items: center; padding: 0 22px; border-radius: 99px; background: var(--on); color: var(--c); font-size: 16px; font-weight: 600; text-decoration: none; transition: transform .45s var(--spring); }
 .pf-hello-acts a.quiet { background: transparent; color: var(--on); box-shadow: inset 0 0 0 1.5px var(--on); }
@@ -2164,6 +2317,17 @@ html, body { margin: 0; background: #fff; }
 .pf-mini { height: 38px; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 0 15px; font-size: 15px; font-weight: 550; color: var(--mut); cursor: pointer; font-family: inherit; transition: border-color .2s, color .2s; }
 .pf-mini:hover { border-color: var(--ink); color: var(--ink); }
 .pf-mini.on { font-weight: 650; }
+.pf-mini.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.pf-mini:disabled { opacity: .45; cursor: default; }
+.pf-staffacts { display: flex; gap: 8px; align-items: center; }
+.pf-staffacts select { height: 38px; border: 1px solid var(--line); border-radius: 99px; padding: 0 38px 0 14px; font-size: 15px; font-weight: 550; font-family: inherit; color: var(--ink); background-color: #fff; }
+.pf-staffask { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; font-size: 15px; line-height: 1.45; }
+/* Thumb-sized on a phone, and 16px so iOS does not zoom into the picker. */
+@media (max-width: 859px) {
+  .pf-staffacts { flex: 1 1 100%; }
+  .pf-staffacts > * { flex: 1; }
+  .pf-staffacts .pf-mini, .pf-staffacts select { height: 44px; font-size: 16px; }
+}
 .pf-roles { display: grid; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .pf-roles div { display: flex; gap: 12px; font-size: 15px; }
 .pf-roles b { min-width: 70px; text-transform: capitalize; }
@@ -2297,6 +2461,8 @@ html, body { margin: 0; background: #fff; }
   background: var(--ink, #0B0B0B); color: #fff; border-radius: 14px; padding: 13px 18px; font: 550 14.5px "Outfit", "Alexandria", system-ui, sans-serif;
   box-shadow: 0 20px 40px -16px rgba(0,0,0,.6); max-width: min(92vw, 480px); animation: pfToast .5s cubic-bezier(.34,1.35,.64,1) both;
 }
+/* On a phone the two meet in the corner, and the Ask button hid the message. */
+@media (max-width: 859px) { .pf-toast { bottom: 88px; } }
 .pf-toast i { width: 8px; height: 8px; border-radius: 50%; background: #4ADE9B; flex: none; }
 .pf-toast.bad i { background: #FF6B5E; }
 
