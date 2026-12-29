@@ -36,7 +36,7 @@ globalThis.fetch = (async (input: any, init: any = {}) => {
   const a = answers[`${c.method} ${name}`] ?? answers[name];
   if (a instanceof Response) return a.clone();
   if (a === undefined) {
-    if (name === "log_email" || name === "finish_outbox") return json(null);
+    if (["log_email", "finish_outbox", "platform_mail"].includes(name)) return json(null);
     throw new Error(`unexpected call: ${c.method} ${c.path}`);
   }
   return json(a);
@@ -138,6 +138,18 @@ test("email works only once something has got through since the last refusal", a
   answers = { email_log: [{ status: "sent" }] };   assert.equal(await emailWorks(), true);
   answers = { email_log: [] };                     assert.equal(await emailWorks(), true);
   delete process.env.RESEND_API_KEY;               assert.equal(await emailWorks(), false);
+});
+
+test("email works through a connected mailbox, whatever Resend said before it", async () => {
+  delete process.env.RESEND_API_KEY;
+  const mailbox = { client_id: "c", client_secret: "s", refresh_token: "r", sender_email: "hello@example.test", connected_at: "2026-12-29T10:00:00Z" };
+  answers = { platform_mail: mailbox, email_log: [] };
+  assert.equal(await emailWorks(), true);
+  const asked = decodeURIComponent(to("email_log")[0].url.replace(/\+/g, " "));
+  assert.match(asked, /created_at=gte.2026-12-29T10:00:00Z/);
+  assert.match(asked, /gmail_auth: invalid/);
+  answers.email_log = [{ status: "failed" }];
+  assert.equal(await emailWorks(), false);
 });
 
 test("codes: when email is down the page is told, and nobody is looked up", async () => {

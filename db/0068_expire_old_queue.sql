@@ -3,10 +3,10 @@
 -- was off. CHANGES EXISTING ROWS. Run by hand, once, just before switching the
 -- worker on. Not part of the numbered set: nothing else depends on it.
 --
--- On 29 Dec 2026 the queue held 20 rows, all pending, all for damai-clinic, all
--- written on 27 Dec by test bookings that have since been cancelled: 10 "new
--- booking" alerts and 10 "cancelled" alerts to the owner. None is to a customer.
--- Sent now they would be 20 emails about appointments that do not exist.
+-- On 29 Dec 2026 the queue held 24 rows, all pending, all for damai-clinic, all
+-- written by test bookings that have since been cancelled: 12 "new booking"
+-- alerts and 12 "cancelled" alerts to the owner. None is to a customer.
+-- Sent now they would be 24 emails about appointments that do not exist.
 --
 -- 'cancelled' rather than deleted, so there is still a record of what was not
 -- sent and why.

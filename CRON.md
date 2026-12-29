@@ -7,9 +7,9 @@ briefing. Nothing goes out unless something calls it.
 
 `vercel.json` asks Vercel to call it once a day. Vercel only runs crons on a
 **production** deployment, and this app is deployed from `mvp-rebuild` as a
-preview, so the call never comes. On 29 Dec 2026 the outbox held 20 rows,
-every one with `attempts = 0`. They had not failed. Nobody had tried. All 20 are
-alerts to the owner about test bookings on 27 December; none is to a customer.
+preview, so the call never comes. On 29 Dec 2026 the outbox held 24 rows,
+every one with `attempts = 0`. They had not failed. Nobody had tried. All 24 are
+alerts to the owner about test bookings; none is to a customer.
 
 Setting `CRON_SECRET` did not change that. It lets the route accept a call; it
 does not make one.
@@ -24,10 +24,10 @@ Do these in order. Email comes first, because a failed message is tried three
 times and then marked `failed`: without a working domain the first real
 reminders are used up on failures.
 
-1. **Verify the sending domain.** In Resend, add `automology.ai` and copy the
-   records it shows into Cloudflare, each one set to "DNS only". Then set
-   `EMAIL_FROM` in Vercel to an address on that domain and redeploy. Never use
-   `automology.com`: it belongs to somebody else.
+1. **Connect the sending mailbox.** On `/master`, in the Email section, connect
+   an `automology.ai` Google mailbox. That needs no DNS changes. The other way is
+   to verify `automology.ai` in Resend and set `EMAIL_FROM`; a connected mailbox
+   is used first. Never use `automology.com`: it belongs to somebody else.
 
 2. **See one email arrive.** Make a test booking on a business's page with your
    own address. The confirmation should reach you, and:
@@ -36,8 +36,8 @@ reminders are used up on failures.
    select created_at, kind, status, error from email_log order by created_at desc limit 5;
    ```
 
-   This also turns on the sign-in codes at `/my/<business>`. Until an email has
-   got through, that page says codes can't be sent.
+   With Resend, this also turns on the sign-in codes at `/my/<business>`: until an
+   email has got through, that page says codes can't be sent.
 
 3. **Clear the old queue.** Run `db/0068_expire_old_queue.sql`. It shows what is
    waiting, then cancels what is more than an hour old. Nothing is deleted.

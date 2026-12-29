@@ -22,9 +22,9 @@ type SendArgs = {
   html: string;
   kind: string;
   tenantId?: string | null;
-  /** Same key, same email: a retry after a crash is dropped by Resend, not sent twice. */
+  /** Same key, same email: a retry after a crash is dropped by Resend, not sent twice. Gmail has no such key. */
   idempotencyKey?: string;
-  /** Marketing only. Lets the mail app show its own unsubscribe button. */
+  /** Marketing only. Lets the mail app show its own unsubscribe button. Resend only: the link in the body is there either way. */
   unsubscribeUrl?: string;
 };
 
@@ -96,17 +96,26 @@ export async function sendEmail(a: SendArgs): Promise<boolean> {
 /**
  * Whether email is getting out at all, asked before promising somebody one.
  *
- * Resend answers 401 or 403 when it will not send for us: a wrong key, or a
- * sending domain that is not verified. That is true of every address, so the
- * last such answer stands until something does get through. Booking
- * confirmations are tried on every booking, so the first one that arrives after
- * the domain is verified turns this back on by itself. A 422 or a timeout is
- * about one message and does not count.
+ * Some refusals are about us and not about the address: Google no longer
+ * accepting the connected mailbox, or Resend answering 401 or 403 because the
+ * key is wrong or the domain unverified. The last such answer stands until
+ * something does get through. A bad address or a timeout is about one message
+ * and does not count.
+ *
+ * Only what happened since the mailbox was connected says anything about it, so
+ * connecting one is enough: Resend's old refusals are not held against it. With
+ * Resend, the first booking confirmation to arrive turns this back on.
  */
 export async function emailWorks(): Promise<boolean> {
-  if (!process.env.RESEND_API_KEY) return false;
+  const mail = await readMailConfig();
+  const mailbox = Boolean(mail?.refresh_token && mail.sender_email);
+  if (!mailbox && !process.env.RESEND_API_KEY) return false;
+  const refused = mailbox
+    ? ["gmail_auth: invalid*", "gmail_auth: unauthorized*", "gmail 401*", "gmail 403*"]
+    : ["401*", "403*"];
   const { data, error } = await supabaseAdmin().from("email_log").select("status")
-    .or("status.eq.sent,error.like.401*,error.like.403*")
+    .or(["status.eq.sent", ...refused.map(r => `error.like."${r}"`)].join(","))
+    .gte("created_at", (mailbox && mail?.connected_at) || "1970-01-01")
     .order("created_at", { ascending: false }).limit(1);
   if (error) throw new Error(error.message);
   return (data as any[])[0]?.status !== "failed";
