@@ -299,6 +299,7 @@ const CSS = `
 .st-views{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;scrollbar-width:none}
 .st-views::-webkit-scrollbar{display:none}
 .st-sub{margin-inline-start:6px;font-weight:500;opacity:.6}
+@media (max-width:440px){.st-views button{padding:0 12px;font-size:14px}.st-sub{display:none}}
 .st-views button{flex:1 0 auto;padding:0 16px;white-space:nowrap;height:44px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);
   font-size:15px;font-weight:600;font-family:inherit;cursor:pointer}
 .st-views button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
