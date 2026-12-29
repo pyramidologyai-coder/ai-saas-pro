@@ -23,6 +23,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Dots } from "@/components/Dots";
 import { brandVars } from "@/lib/colour";
+import { AlertsSwitch } from "@/components/AlertsSwitch";
 
 type Row = {
   id: string; customer: string; phone: string | null; channel: string; status: string;
@@ -51,6 +52,13 @@ export default function InboxPage({ params }: { params: { slug: string } }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
+
+  // An alert links here with ?c=<conversation>, so tapping it opens the
+  // conversation it was about rather than the list.
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("c");
+    if (c && /^[0-9a-f-]{36}$/i.test(c)) setOpen(c);
+  }, []);
 
   const loadList = useCallback(async () => {
     try {
@@ -95,6 +103,13 @@ export default function InboxPage({ params }: { params: { slug: string } }) {
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [count, open]);
+
+  // A tab left open at reception shows the count without being looked at.
+  useEffect(() => {
+    const n = (inbox?.conversations ?? []).filter(r => r.open_escalations > 0 || r.waiting).length;
+    const name = biz?.name ?? slug;
+    document.title = n ? `(${n}) Inbox · ${name}` : `Inbox · ${name}`;
+  }, [inbox, biz, slug]);
 
   useEffect(() => {
     if (!toast) return;
@@ -158,6 +173,7 @@ export default function InboxPage({ params }: { params: { slug: string } }) {
         <div>
           <h1 style={S.h1}>Inbox</h1>
           <p style={S.sub}>{biz?.name ?? slug} · answer a customer yourself</p>
+          <div style={{ marginTop: 12 }}><AlertsSwitch slug={slug} color={C} /></div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <a href={`/dashboard/${slug}`} style={S.linkQuiet}>← Dashboard</a>
