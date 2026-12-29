@@ -309,7 +309,9 @@ from a source, which nothing here is. Verified on the preview, 29 Dec, signed
 in as Kai (manager) and Farah (staff): the whole run, approval, and each
 person reading their own payslip; Farah refused the team view, another
 person's pay and changing her own; anonymous refused. No dashboard page yet:
-payroll is through the agent only.
+payroll is through the agent only, which an owner or manager opens from "Ask your
+team" on the dashboard (HR, payroll and finance there use `/api/chat`, because
+`/api/assistant` cannot act).
 
 **Finance is built (0075, 0076).** Lina, Damai's finance agent (internal). An
 owner or manager records expenses (`[[EXPENSE]]`), reads the month's money

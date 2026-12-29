@@ -133,6 +133,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
   const [looks, setLooks] = useState<Record<string, Look>>({});
   // Which agent the team chat opens on, when it was opened from their card.
   const [talkTo, setTalkTo] = useState<string | null>(null);
+  const [askOn, setAskOn] = useState<{ agent: string } | null>(null);
   const unread = useTeamUnread(slug, mod === "room", undefined, !!d?.ok);
 
   // Faces come from their own route, not platform_data, so a presentation
@@ -290,7 +291,8 @@ export default function Platform({ params }: { params: { slug: string } }) {
           {mod === "home" && <Home d={d} C={C} go={setMod} looks={looks} own={own} slug={slug} unread={unread} />}
           {mod === "agents" && <Agents d={d} C={C} slug={slug} act={act} busy={busy}
                                        looks={looks} setLooks={setLooks} own={own} role={role}
-                                       onTalk={a => { setTalkTo(a); setMod("room"); }} />}
+                                       onTalk={a => { setTalkTo(a); setMod("room"); }}
+                                       onAsk={agent => setAskOn({ agent })} />}
           {mod === "room" && (
             <>
               <h1 className="pf-h1">Team chat</h1>
@@ -316,7 +318,7 @@ export default function Platform({ params }: { params: { slug: string } }) {
       {/* Not over the team chat: the button would cover its Send. */}
       {mod !== "room" && ["owner", "manager"].includes(role) && (
         <Assistant slug={slug} color={C}
-                   agents={(d.agents ?? []).filter(a => a.audience === "internal")} />
+                   agents={(d.agents ?? []).filter(a => a.audience === "internal")} openOn={askOn} />
       )}
 
       {toast && (
@@ -437,10 +439,10 @@ function Card({ label, value, sub, prefix, onClick, C }:
 }
 
 /* ── AI employees ──────────────────────────────────────────────────────── */
-function Agents({ d, C, slug, act, busy, looks, setLooks, own, role, onTalk }:
+function Agents({ d, C, slug, act, busy, looks, setLooks, own, role, onTalk, onAsk }:
   { d: Data; C: string; slug: string; act: Function; busy: boolean;
     looks: Record<string, Look>; setLooks: (f: (l: Record<string, Look>) => Record<string, Look>) => void;
-    own: string; role: string; onTalk: (agent: string) => void }) {
+    own: string; role: string; onTalk: (agent: string) => void; onAsk: (agent: string) => void }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Look>({ style: "simple" });
@@ -537,7 +539,9 @@ function Agents({ d, C, slug, act, busy, looks, setLooks, own, role, onTalk }:
           <Fragment key={a.slug}>
             <AgentCard agent={a} biz={d.business!} pair={pair} look={looks[a.slug]}
                        trade={tradeFor(a.sector_id)} canEdit={canEdit && editing !== a.slug}
-                       onTalk={inRoom(a) ? () => onTalk(a.slug) : undefined}
+                       // Payroll, finance and insights are not in the team chat, so
+                       // whoever may ask them does it in the private window.
+                       onTalk={inRoom(a) ? () => onTalk(a.slug) : canEdit ? () => onAsk(a.slug) : undefined}
                        onEditLook={() => { setEditing(a.slug); setDraft(looks[a.slug] ?? { style: "simple" }); setLookMsg(""); }} />
             {editing === a.slug && (
               <div className="pf-lookedit">

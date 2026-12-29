@@ -110,6 +110,7 @@ function can exist and still throw the moment it's used.
 | 0075 | finance: expenses, staff claims paid through payroll, the month's money; payroll approval recomputes first |
 | 0076 | finance: the same claim or expense twice within ten minutes is one |
 | 0078 | project page: updates by email, and room for the design answers |
+| 0079 | the chats page lists customers' chats only |
 
 Several numbers are used twice, because more than one piece of work was under way
 at once. Files that share a number do not depend on each other and run in the

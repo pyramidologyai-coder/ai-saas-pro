@@ -38,9 +38,13 @@ artifact, "Automology — Where We Are".
   address, or the owner adds it, and "Email what changed" sends the newest day
   (`db/0078_project_mail.sql`, run live). Until the mailbox is connected it opens
   the owner's own mail app instead. Never sent for real yet.
-- ⚠️ **Payroll and finance assistants have no button in the app.** Both work on
-  preview (0073, 0075) but open only from `/demo/<slug>?agent=<agent>` while signed
-  in. The dashboard card says "Staff only" and the staff page reaches HR alone.
+- ✅ **Clients can open their own payroll, finance and HR (30 Dec, preview).** These
+  agents are for each client's staff and money, never for Automology's own. Staff
+  have tabs on `/staff/<slug>`. An owner or manager presses "Ask your team", or
+  "Talk to" on the agent's card. That window used `/api/assistant`, which could only
+  explain; HR, payroll and finance now go through `/api/chat`, where they act.
+  `0079` (run live) keeps those conversations out of the chats page. Checked with
+  stand-in replies only: nobody has yet run it signed in as an owner.
 - **`practice-clinic` and `practice-salon` are the team's test businesses.** Made
   29 Dec. Their keys are on the project page, for the team only. Leave them be.
 - ✅ `main` created and `master` replaced with the real project. Old project

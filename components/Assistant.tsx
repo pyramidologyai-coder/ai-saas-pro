@@ -15,6 +15,11 @@
  * loaded, because only it has a diary to load — the others open quietly and
  * wait, since greeting an HR agent with "what's happening today?" reads as a
  * non-sequitur.
+ *
+ * HR, payroll and finance are asked through /api/chat, the same as on the staff
+ * page, because that is where they can act: approve leave, run a month's
+ * payroll, record spending. /api/assistant only lets them explain. The chat
+ * route works out from the session that this is an owner or a manager.
  */
 
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
@@ -28,6 +33,13 @@ const OWNER_OPENERS = [
   "How was this week?",
 ];
 
+// Messages each of them knows how to act on.
+const WORKERS: Record<string, string[]> = {
+  hr: ["Show me the leave requests waiting for me."],
+  payroll: ["Prepare this month's payroll.", "I want to set somebody's pay."],
+  finance: ["How is the money looking this month?", "Show me the claims waiting for me.", "I want to record something we spent."],
+};
+
 // A short label for an agent whose department wasn't set.
 function deptOf(a: AgentLite): string {
   if (a.department) return a.department;
@@ -40,8 +52,10 @@ function deptOf(a: AgentLite): string {
   }
 }
 
-export function Assistant({ slug, color, agents }:
-  { slug: string; color: string; agents?: AgentLite[] }) {
+export function Assistant({ slug, color, agents, openOn }:
+  { slug: string; color: string; agents?: AgentLite[];
+    /** Opens the panel on this agent. A new object each press, so a second press works. */
+    openOn?: { agent: string } | null }) {
   const [open, setOpen] = useState(false);
   // Threads are kept per agent, so switching back and forth doesn't lose what
   // was said. Keyed by agent slug; the owner-default (no agent) uses "".
@@ -51,6 +65,9 @@ export function Assistant({ slug, color, agents }:
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // One conversation per agent for the life of the panel, like the threads. The
+  // chat route files a conversation by session, so each agent needs its own.
+  const session = useRef("");
 
   // Owner insights first, then the rest by name. Only internal agents reach
   // this console; the parent passes those.
@@ -63,11 +80,16 @@ export function Assistant({ slug, color, agents }:
   }, [agents]);
 
   const [currentSlug, setCurrentSlug] = useState<string | null>(null);
+  useEffect(() => {
+    if (openOn) { setCurrentSlug(openOn.agent); setOpen(true); }
+  }, [openOn]);
   // Resolve the selection against the current roster each render, so it stays
   // valid even if the roster loads after first paint.
   const current = roster.find(a => a.slug === currentSlug) ?? roster[0] ?? null;
   const key = current?.slug ?? "";
   const isOwner = current?.sector_id === "owner" || (!current && roster.length === 0);
+  const chips = isOwner ? OWNER_OPENERS : (WORKERS[current?.sector_id ?? ""] ?? []);
+  const works = !isOwner && chips.length > 0;
   const messages = threads[key] ?? [];
   const name = current?.name ?? "your assistant";
 
@@ -82,9 +104,16 @@ export function Assistant({ slug, color, agents }:
     setBusy(true);
 
     try {
+      if (works && !session.current) {
+        session.current = `owner-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+      }
       // The slug goes in the URL, not just the body — the dashboard guard reads
       // it from there, and a request without it is rejected before it arrives.
-      const res = await fetch(`/api/assistant?slug=${encodeURIComponent(slug)}`, {
+      const res = works ? await fetch("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, agent: key, message: clean, session: `${session.current}-${key}` }),
+      }) : await fetch(`/api/assistant?slug=${encodeURIComponent(slug)}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         // agent is the slug of whoever is selected; omitted for the owner
@@ -94,7 +123,8 @@ export function Assistant({ slug, color, agents }:
       const j = await res.json();
       setThreads(t => ({ ...t, [key]: [...(t[key] ?? next), {
         role: "assistant",
-        content: j.reply ?? "I couldn't reach the assistant just then.",
+        content: j.error === "staff_only" ? "You have been signed out. Sign in again to carry on."
+          : j.reply || "I couldn't reach the assistant just then.",
       }] }));
     } catch {
       setThreads(t => ({ ...t, [key]: [...(t[key] ?? next), {
@@ -102,7 +132,7 @@ export function Assistant({ slug, color, agents }:
         content: "Something went wrong. Try again in a moment.",
       }] }));
     } finally { setBusy(false); }
-  }, [busy, threads, key, slug, current]);
+  }, [busy, threads, key, slug, current, works]);
 
   // Open — or switch to — an agent with its first useful line already there.
   // Only the owner insights agent is greeted automatically, because only it has
@@ -191,15 +221,20 @@ export function Assistant({ slug, color, agents }:
                 <div className="as-bub assistant as-dots"><i /><i /><i /></div>
               </div>
             )}
-            {isOwner && messages.length <= 2 && !busy && (
+            {works && messages.length === 0 && !busy && (
+              <div className="as-empty">
+                {name} can do this for you, not only explain it. Pick one, or say it in your own words.
+              </div>
+            )}
+            {((isOwner && messages.length <= 2) || (works && messages.length === 0)) && !busy && (
               <div className="as-chips">
-                {OWNER_OPENERS.map(q => (
+                {chips.map(q => (
                   <button key={q} onClick={() => send(q)}
                           style={{ borderColor: color, color }}>{q}</button>
                 ))}
               </div>
             )}
-            {!isOwner && messages.length === 0 && !busy && (
+            {!isOwner && !works && messages.length === 0 && !busy && (
               <div className="as-empty">
                 Ask {name} about {deptOf(current!).toLowerCase()}. It answers from
                 the notes and documents it&apos;s been given, and nothing outside them.
