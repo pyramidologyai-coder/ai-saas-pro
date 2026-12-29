@@ -324,8 +324,10 @@ employee replied (0076 now treats the same claim within ten minutes as one),
 and wrote a month summary of its own with invented invoices above the real
 one. For payroll and finance, an agent sentence containing a digit is dropped
 when figures are appended, so every number shown comes from the records.
-Re-verified after both fixes. The staff page (`/staff/<slug>`) still talks
-only to the HR agent, so staff reach Lina through the API, not the page.
+Re-verified after both fixes. The staff page (`/staff/<slug>`) has a tab for
+each of the HR, payroll and finance agents, each with its own conversation
+(the chat route files a conversation by session, so they cannot share one);
+checked in a phone-sized browser on the preview as Farah and Kai, 29 Dec.
 
 **Blocked on a key, not code:** email that arrives, and payments. `CRON_SECRET`
 is now set and live. For email, DNS for `automology.com` is at Cloudflare and
