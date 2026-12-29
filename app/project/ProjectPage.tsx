@@ -12,6 +12,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Dots } from "@/components/Dots";
 import { Logo } from "@/components/Logo";
+import { Ask, Inbox, Mine, useMessages } from "./Questions";
 
 type Section = { slug: string; title: string; body: string; audience: string; updated_at: string };
 type Plan = { code: string; label: string; amount: number; currency: string; features: string[] };
@@ -21,7 +22,7 @@ type Live = {
 };
 type Data = {
   ok: boolean; reason?: string; sections: Section[]; live: Live;
-  reader: { master: boolean; level: string; name: string };
+  reader: { master: boolean; level: string; name: string; guide: string | null };
   designs: { slug: string; title: string; updated_at: string }[];
   agents: Kind[];
 };
@@ -49,6 +50,8 @@ export default function ProjectPage() {
   const [d, setD] = useState<Data | null>(null);
   const [view, setView] = useState<View>("all");
   const [note, setNote] = useState("");
+  const [asking, setAsking] = useState<{ section: string | null } | null>(null);
+  const msgs = useMessages(!!d?.ok);
 
   const load = useCallback(async () => {
     try {
@@ -83,8 +86,8 @@ export default function ProjectPage() {
   const counts = useMemo(() => {
     const c = Object.fromEntries(ORDER.map(s => [s, 0])) as Record<State, number>;
     // "next" is a running order of things listed in the other sections, so
-    // counting it would count them twice.
-    d?.sections?.filter(s => s.slug !== "next").forEach(s => s.body.split("\n").forEach(l => {
+    // counting it would count them twice. A guide repeats them too.
+    d?.sections?.filter(s => s.slug !== "next" && s.audience !== "guide").forEach(s => s.body.split("\n").forEach(l => {
       const m = ITEM.exec(l); if (m) c[m[1] as State]++;
     }));
     return c;
@@ -100,15 +103,25 @@ export default function ProjectPage() {
 
   const total = ORDER.reduce((n, s) => n + counts[s], 0);
   const left = total - counts.live;
-  const shown = d.sections.map(s => ({ s, blocks: filter(parse(s.body), view) }))
+  // Somebody with a guide reads that first, and the rest of the page after it.
+  const guide = d.sections.find(s => s.slug === d.reader.guide);
+  const shown = d.sections.filter(s => s !== guide).map(s => ({ s, blocks: filter(parse(s.body), view) }))
     .filter(x => view === "all" || x.blocks.length > 0);
   const newest = d.sections.map(s => s.updated_at).sort().at(-1);
   const L = d.live;
+  const Title = guide ? "h2" : "h1";
 
   return (
     <Shell reader={d.reader}>
-      <div className="pj-hero">
-        <h1>{counts.live} things live. <span>{left} left.</span></h1>
+      {guide && (
+        <article className="pj-guide" id={guide.slug}>
+          <h1>{guide.title}</h1>
+          {parse(guide.body).map((b, i) => <Fragment key={i}>{draw(b)}</Fragment>)}
+        </article>
+      )}
+      {!d.reader.master && <Mine list={msgs.list} />}
+      <div className={guide ? "pj-hero second" : "pj-hero"}>
+        <Title>{counts.live} things live. <span>{left} left.</span></Title>
         <p>An AI receptionist for small businesses. This is everything we have built, what is still missing, and how it works.</p>
         {newest && <p className="pj-when">Text last updated {day(newest)}. Numbers are counted now.</p>}
       </div>
@@ -131,7 +144,8 @@ export default function ProjectPage() {
              l={`emails delivered, of ${L.emailsTried ?? "?"} tried`} />
       </div>
 
-      {d.reader.master && <People />}
+      {d.reader.master && <Inbox {...msgs} />}
+      {d.reader.master && <People guides={d.sections.filter(s => s.audience === "guide")} />}
 
       <nav className="pj-nav" aria-label="Sections">
         <div className="pj-seg" role="group" aria-label="Show">
@@ -145,7 +159,8 @@ export default function ProjectPage() {
       </nav>
 
       {shown.map(({ s, blocks }) => (
-        <SectionView key={s.slug} s={s} blocks={blocks} master={d.reader.master} onSaved={load} agents={d.agents}>
+        <SectionView key={s.slug} s={s} blocks={blocks} master={d.reader.master} onSaved={load} agents={d.agents}
+                     onAsk={() => setAsking({ section: s.title })}>
           {s.slug === "pricing" && view === "all" && L.plans.length > 0 && (
             <div className="pj-plans">
               {L.plans.map(p => (
@@ -174,6 +189,10 @@ export default function ProjectPage() {
           )}
         </SectionView>
       ))}
+      {!d.reader.master && <>
+        <button className="pj-btn solid pj-float" onClick={() => setAsking({ section: null })}>Ask a question</button>
+        <Ask about={asking} onClose={() => setAsking(null)} onSent={msgs.load} />
+      </>}
     </Shell>
   );
 }
@@ -195,7 +214,7 @@ function Door({ note, onKey }: { note: string; onKey: (k: string) => Promise<voi
              autoComplete="off" autoCapitalize="characters" spellCheck={false} />
       {note && <p className="pj-err" role="alert">{note}</p>}
       <button className="pj-btn solid" disabled={busy}>{busy ? "Checking" : "Open"}</button>
-      <a href="/login">Owner sign in</a>
+      <a href="/login?next=/project">Owner sign in</a>
     </form>
   );
 }
@@ -206,10 +225,11 @@ const manage = (body: object) => fetch("/api/project/manage", {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
 }).then(r => r.json()).catch(() => ({ ok: false }));
 
-function People() {
+function People({ guides }: { guides: Section[] }) {
   const [list, setList] = useState<Person[] | null>(null);
   const [name, setName] = useState("");
   const [level, setLevel] = useState("team");
+  const [guide, setGuide] = useState("");
   const [fresh, setFresh] = useState<{ name: string; link: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
@@ -238,13 +258,19 @@ function People() {
       <p>Add a person and send them their link. It opens the page straight away, with nothing to install and no password.</p>
       <form onSubmit={async e => {
         e.preventDefault(); if (!name.trim()) return;
-        if (await act({ action: "add", name, level }, name.trim())) setName("");
+        if (await act({ action: "add", name, level, guide }, name.trim())) setName("");
       }}>
         <input aria-label="Name" placeholder="Name" value={name} onChange={e => setName(e.target.value)} />
         <select aria-label="What they can see" value={level} onChange={e => setLevel(e.target.value)}>
           <option value="team">Team: everything</option>
           <option value="guest">Guest: not the team-only part</option>
         </select>
+        {guides.length > 0 && (
+          <select aria-label="What they read first" value={guide} onChange={e => setGuide(e.target.value)}>
+            <option value="">Starts with the full page</option>
+            {guides.map(g => <option key={g.slug} value={g.slug}>Starts with: {g.title}</option>)}
+          </select>
+        )}
         <button className="pj-btn solid">Make a link</button>
       </form>
       {err && <p className="pj-err" role="alert">{err}</p>}
@@ -260,6 +286,7 @@ function People() {
             }}>{copied ? "Copied" : "Copy link"}</button>
             <a className="pj-btn" target="_blank" rel="noreferrer"
                href={`https://wa.me/?text=${encodeURIComponent(`Automology project page: ${fresh.link}`)}`}>WhatsApp</a>
+            <a className="pj-btn" href={`mailto:?subject=${encodeURIComponent("Automology: your link to the project page")}&body=${encodeURIComponent(`Hi ${fresh.name},\n\nThis is our live project page. It shows what works, what is left and what comes next:\n${fresh.link}\n\nThe link is yours, so please do not forward it. If anything is unclear, press Ask a question on the page and I will answer there.`)}`}>Email</a>
           </div>
           <p>Shown once. If it gets lost, make a new link for them. Anyone holding this link can read the page.</p>
         </div>
@@ -296,8 +323,9 @@ function People() {
 
 /* ── one section ────────────────────────────────────────────────────────── */
 
-function SectionView({ s, blocks, master, onSaved, agents, children }: {
-  s: Section; blocks: Block[]; master: boolean; onSaved: () => Promise<void>; agents?: Kind[]; children?: React.ReactNode;
+function SectionView({ s, blocks, master, onSaved, agents, onAsk, children }: {
+  s: Section; blocks: Block[]; master: boolean; onSaved: () => Promise<void>; agents?: Kind[]; onAsk: () => void;
+  children?: React.ReactNode;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [err, setErr] = useState("");
@@ -306,6 +334,8 @@ function SectionView({ s, blocks, master, onSaved, agents, children }: {
       <header>
         <h2>{s.title}</h2>
         {s.audience === "team" && <span className="pj-lock">Team only</span>}
+        {s.audience === "guide" && <span className="pj-lock">A guide, read first by some people</span>}
+        {!master && <button className="pj-btn" onClick={onAsk} aria-label={`Ask about ${s.title}`}>Ask about this</button>}
         {master && draft === null && <button className="pj-btn" onClick={() => setDraft(s.body)}>Edit</button>}
       </header>
       {draft === null ? <>{children}{blocks.map((b, i) => <Fragment key={i}>{
@@ -425,10 +455,11 @@ function filter(blocks: Block[], view: View): Block[] {
 }
 
 function inline(text: string): React.ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:https:\/\/|\/)[^)\s]+\))/).map((x, i) => {
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:https:\/\/|\/|#)[^)\s]+\))/).map((x, i) => {
     if (x.startsWith("**")) return <b key={i}>{x.slice(2, -2)}</b>;
     if (x.startsWith("`")) return <code key={i}>{x.slice(1, -1)}</code>;
     const a = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(x);
+    if (a?.[2].startsWith("#")) return <a key={i} href={a[2]}>{a[1]}</a>;
     return a ? <a key={i} href={a[2]} target="_blank" rel="noreferrer">{a[1]}</a> : x;
   });
 }
@@ -527,6 +558,17 @@ const CSS = `
 .pj-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;border-top:1px solid #DCDCDC}
 .pj-list b{display:block;font-weight:600;overflow-wrap:anywhere}.pj-list span{font-size:15.5px;color:var(--mut)}
 .pj-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pj-acts select{min-height:44px;font-size:16px}
+
+.pj-guide{padding:clamp(40px,7vw,80px) 0 20px}.pj-guide h1{margin:0 0 20px;font-size:clamp(42px,7vw,68px);font-weight:600;letter-spacing:-.045em;line-height:1;text-wrap:balance}
+.pj-guide h3{margin:38px 0 8px;font-size:26px;font-weight:600;letter-spacing:-.03em}.pj-guide p{margin:0 0 14px;max-width:62ch;font-size:18.5px}.pj-guide .pj-ul{font-size:18.5px;max-width:62ch}
+.pj-hero h2{margin:0;font-size:clamp(36px,6vw,56px);font-weight:600;letter-spacing:-.045em;line-height:1}.pj-hero h2 span{color:#767676}.pj-hero.second{border-top:1px solid var(--line);margin-top:28px;padding-top:44px}
+.pj-people .pj-msgs{list-style:none;margin:0;padding:0}.pj-msgs li{padding:18px 0;border-top:1px solid #DCDCDC}.pj-msgs li:first-child{border-top:0}.pj-msgs span{font-size:15.5px;color:var(--mut)}
+.pj-msgs p{margin:4px 0 10px;max-width:62ch;white-space:pre-wrap;overflow-wrap:anywhere}.pj-ans{background:#fff;border-radius:16px;padding:14px 16px;margin-bottom:12px}.pj-ans p{margin:2px 0 0}
+.pj-msgs form textarea{flex:1 1 100%;min-height:110px;padding:12px 14px}.pj-people details{margin-top:12px}.pj-people summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:550}
+.pj-alerts{margin-top:20px;padding-top:20px;border-top:1px solid #DCDCDC}.pj-alerts h3{margin:0 0 10px;font-size:20px;font-weight:600}.pj-alerts p{margin:10px 0 0;color:var(--mut);max-width:60ch}
+.pj-float{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:6;min-height:52px;padding:0 24px;border:2px solid #fff}
+.pj-ask{border:0;padding:0;border-radius:24px;width:min(520px,calc(100vw - 24px));color:var(--ink);background:#fff}.pj-ask::backdrop{background:rgba(0,0,0,.5)}
+.pj-ask-in{padding:26px 22px;display:grid;gap:16px}.pj-ask h2{margin:0;font-size:30px;font-weight:600;letter-spacing:-.035em}.pj-ask p{margin:0}.pj-ask textarea{width:100%;min-height:150px;padding:14px;line-height:1.45}.pj-ask-in>div:last-child{display:flex;gap:10px;flex-wrap:wrap}.pj-ask .pj-seg{justify-self:start}
 
 .pj-nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);margin-top:40px;padding:12px 0;display:flex;gap:16px;align-items:center}
 .pj-seg{display:flex;flex:none;border:1px solid #C9C9C9;border-radius:99px;padding:3px}

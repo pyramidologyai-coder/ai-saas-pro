@@ -51,7 +51,7 @@ export async function pushTo(target: PushTarget, alert: Alert): Promise<{ ok: bo
   try {
     const r = await webpush.sendNotification(target, JSON.stringify(alert), {
       // Apple refuses a subject that is not a mailto: or https: address.
-      vapidDetails: { subject: "https://automology.com", publicKey: keys.publicKey, privateKey: keys.privateKey },
+      vapidDetails: { subject: "https://automology.ai", publicKey: keys.publicKey, privateKey: keys.privateKey },
       // An alert about a waiting customer is useless tomorrow.
       TTL: 60 * 60,
       urgency: "high",
