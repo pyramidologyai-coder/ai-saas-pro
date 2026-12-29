@@ -110,6 +110,8 @@ export default function ProjectPage() {
   const newest = d.sections.map(s => s.updated_at).sort().at(-1);
   const L = d.live;
   const Title = guide ? "h2" : "h1";
+  // Somebody waiting comes before the figures.
+  const waiting = d.reader.master && !!msgs.list?.some(m => !m.closed_at);
 
   return (
     <Shell reader={d.reader}>
@@ -120,6 +122,7 @@ export default function ProjectPage() {
         </article>
       )}
       {!d.reader.master && <Mine list={msgs.list} />}
+      {waiting && <Inbox {...msgs} />}
       <div className={guide ? "pj-hero second" : "pj-hero"}>
         <Title>{counts.live} things live. <span>{left} left.</span></Title>
         <p>An AI receptionist for small businesses. This is everything we have built, what is still missing, and how it works.</p>
@@ -144,7 +147,7 @@ export default function ProjectPage() {
              l={`emails delivered, of ${L.emailsTried ?? "?"} tried`} />
       </div>
 
-      {d.reader.master && <Inbox {...msgs} />}
+      {d.reader.master && !waiting && <Inbox {...msgs} />}
       {d.reader.master && <People guides={d.sections.filter(s => s.audience === "guide")} />}
 
       <nav className="pj-nav" aria-label="Sections">
