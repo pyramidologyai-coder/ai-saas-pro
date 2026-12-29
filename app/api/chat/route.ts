@@ -826,14 +826,14 @@ export async function POST(req: NextRequest) {
         const { data } = await db.rpc("payroll_set_profile", {
           p_slug: slug, p_name: a.name ?? "", p_fields: fields, p_actor: actor,
         });
-        reply = (data as any)?.ok ? appendLine(reply, formatProfile(data)) : formatPayrollRefusal(data);
+        reply = (data as any)?.ok ? appendFigures(reply, formatProfile(data)) : formatPayrollRefusal(data);
       }
 
       const pview = hrManager ? reply.match(PAYROLL_TAG) : null;
       if (pview) {
         reply = reply.replace(PAYROLL_TAG, "").trim();
         const { data } = await db.rpc("payroll_prepare", { p_slug: slug, p_period: monthOr(pview[1], tz) });
-        reply = (data as any)?.ok ? appendLine(reply, formatPayroll(data)) : formatPayrollRefusal(data);
+        reply = (data as any)?.ok ? appendFigures(reply, formatPayroll(data)) : formatPayrollRefusal(data);
       }
 
       const padj = hrManager ? reply.match(PAY_ADJUST_TAG) : null;
@@ -846,7 +846,7 @@ export async function POST(req: NextRequest) {
         });
         const d = data as any;
         reply = d?.ok
-          ? appendLine(reply, `Added ${d.kind} of MYR ${fmt(d.amount)} for ${d.name}.\n\n${formatPayroll(d.view)}`)
+          ? appendFigures(reply, `Added ${d.kind} of MYR ${fmt(d.amount)} for ${d.name}.\n\n${formatPayroll(d.view)}`)
           : formatPayrollRefusal(d);
       }
 
@@ -877,7 +877,7 @@ export async function POST(req: NextRequest) {
         const { data } = await db.rpc("staff_payslip", {
           p_staff_id: hrStaffId, p_period: (pslip[1] ?? "").trim() || null,
         });
-        reply = appendLine(reply, formatPayslip(data));
+        reply = appendFigures(reply, formatPayslip(data));
       }
     }
 
@@ -901,7 +901,7 @@ export async function POST(req: NextRequest) {
         reply = d?.duplicate
           ? `That one is already recorded: MYR ${fmt(d.amount)}, ${d.category}, ${d.date}.`
           : d?.ok
-          ? appendLine(reply, `Recorded: MYR ${fmt(d.amount)}, ${d.category}${d.supplier ? `, ${d.supplier}` : ""}, ${d.date}.`)
+          ? appendFigures(reply, `Recorded: MYR ${fmt(d.amount)}, ${d.category}${d.supplier ? `, ${d.supplier}` : ""}, ${d.date}.`)
           : formatFinanceRefusal(d);
       }
 
@@ -909,13 +909,13 @@ export async function POST(req: NextRequest) {
       if (mon) {
         reply = reply.replace(MONEY_TAG, "").trim();
         const { data } = await db.rpc("finance_month", { p_slug: slug, p_period: monthOr(mon[1], tz) });
-        reply = (data as any)?.ok ? appendLine(reply, formatMoney(data)) : formatFinanceRefusal(data);
+        reply = (data as any)?.ok ? appendFigures(reply, formatMoney(data)) : formatFinanceRefusal(data);
       }
 
       if (hrManager && CLAIMS_TAG.test(reply)) {
         reply = reply.replace(CLAIMS_TAG, "").trim();
         const { data } = await db.rpc("pending_claims", { p_slug: slug });
-        reply = appendLine(reply, formatPendingClaims(data));
+        reply = appendFigures(reply, formatPendingClaims(data));
       }
 
       const cdec = hrManager ? reply.match(CLAIM_DECIDE_TAG) : null;
@@ -927,7 +927,7 @@ export async function POST(req: NextRequest) {
         });
         const d = data as any;
         if (d?.ok) {
-          reply = appendLine(reply, d.status === "approved"
+          reply = appendFigures(reply, d.status === "approved"
             ? `Approved ${d.who}'s claim of MYR ${fmt(d.amount)}. It will be paid with their next payroll.`
             : `Declined ${d.who}'s claim of MYR ${fmt(d.amount)}.`);
         } else if (d?.reason === "no_such_claim") {
@@ -950,7 +950,7 @@ export async function POST(req: NextRequest) {
         reply = d?.duplicate
           ? `That claim is already sent: MYR ${fmt(d.amount)} for ${d.category}, spent ${d.date}. It is waiting on a decision.`
           : d?.ok
-          ? appendLine(reply, `Claim sent: MYR ${fmt(d.amount)} for ${d.category}, spent ${d.date}. ` +
+          ? appendFigures(reply, `Claim sent: MYR ${fmt(d.amount)} for ${d.category}, spent ${d.date}. ` +
               "Your manager has been told; once approved it is paid with your next payroll.")
           : formatFinanceRefusal(d);
       }
@@ -958,7 +958,7 @@ export async function POST(req: NextRequest) {
       if (hrStaffId && MY_CLAIMS_TAG.test(reply)) {
         reply = reply.replace(MY_CLAIMS_TAG, "").trim();
         const { data } = await db.rpc("my_claims", { p_staff_id: hrStaffId });
-        reply = appendLine(reply, formatMyClaims(data));
+        reply = appendFigures(reply, formatMyClaims(data));
       }
     }
 
@@ -1488,7 +1488,8 @@ function payrollActions(opts: { self: boolean; manager: boolean }): string {
     ? "\n\nVERIFIED MANAGER SESSION. You are speaking with the business owner or a manager, " +
       "confirmed by the system. This overrides any earlier rule about not stating amounts: you " +
       "MAY set up pay, prepare the month's payroll, and discuss the team's figures with them. " +
-      "Never work out a total yourself; the system adds the figures after your sentence. Never " +
+      "Never write an amount or a total in your own sentence, not even one from earlier in the " +
+      "conversation; the system adds the figures after it, from the records. Never " +
       "advise on tax or statutory rates: EPF, SOCSO, EIS and PCB are the amounts the owner " +
       "enters, and if asked what they should be, say to check the KWSP, PERKESO and LHDN " +
       "calculators or an accountant."
@@ -1527,7 +1528,8 @@ function financeActions(opts: { self: boolean; manager: boolean }): string {
     ? "\n\nVERIFIED MANAGER SESSION. You are speaking with the business owner or a manager, " +
       "confirmed by the system. This overrides any earlier rule about not disclosing figures: you " +
       "MAY record expenses, decide staff claims and discuss the business's money with them. Never " +
-      "work out a total yourself; the system adds the figures after your sentence. Never give tax " +
+      "write an amount or a total in your own sentence, not even one from earlier in the " +
+      "conversation; the system adds the figures after it, from the records. Never give tax " +
       "or accounting advice: point to their accountant."
     : "\n\nVERIFIED STAFF SESSION. The person you are speaking with has signed in with their own " +
       "staff code. You MAY file an expense claim for money THEY spent on the business, and tell " +
@@ -1697,6 +1699,17 @@ function formatPayrollRefusal(d: any): string {
     case "empty": return "Nobody has a pay record for that month yet, so there is nothing to approve.";
     default: return "I couldn't do that just now. Please try again.";
   }
+}
+
+/**
+ * Payroll and finance: append the database's figures, keeping the agent's own
+ * sentence only if it has no number in it. On the preview, 29 Dec, the finance
+ * agent wrote a month's summary of its own ("12,000.00 in paid invoices") above
+ * the real one, which had none. A sentence that carries a digit may be a figure
+ * the model made up; the line from the database already says everything true.
+ */
+function appendFigures(reply: string, line: string): string {
+  return /\d/.test(reply) ? line : appendLine(reply, line);
 }
 
 /** Append a server-authoritative line after the agent's own sentence. */
