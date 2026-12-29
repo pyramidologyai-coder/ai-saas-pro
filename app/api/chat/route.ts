@@ -431,6 +431,14 @@ export async function POST(req: NextRequest) {
       hrBlock = who + hrActions({ self: !!hrStaffId, manager: hrManager });
     }
 
+    // Internal payroll agent (0073): the owner or a manager prepares, adjusts
+    // and approves the month; a signed-in employee reads their own payslip.
+    // Same identity rules as HR above, and the same tag contract.
+    const payrollSector = employee.audience === "internal" && (employee as any).sector_id === "payroll";
+    if (payrollSector) {
+      hrBlock = payrollActions({ self: !!hrStaffId, manager: hrManager });
+    }
+
     // The business's notes beyond what fits in the compiled prompt (0058). The
     // function returns nothing unless this agent's notes were over budget, so
     // for almost every agent this is one cheap call that adds nothing. Before
@@ -789,6 +797,82 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // ── Payroll actions (internal payroll agent only) ────────────────────────
+    // The team tags run only for an owner or manager; [[PAYSLIP]] only with a
+    // signed-in staff id, for that person. Every figure in the reply comes from
+    // the database, appended after the agent's own sentence, so the model never
+    // states a total it worked out itself.
+    if (payrollSector) {
+      const actor = hrStaffId ? `s.${hrStaffId}` : scope.master ? "platform" : (scope.role ?? "owner");
+      const tz = tenant.timezone ?? "Asia/Kuala_Lumpur";
+
+      const pset = hrManager ? reply.match(PAY_SET_TAG) : null;
+      if (pset) {
+        reply = reply.replace(PAY_SET_TAG, "").trim();
+        const a = tagAttrs(pset[1]);
+        const fields: Record<string, string> = {};
+        for (const [k, col] of Object.entries(PAY_FIELDS)) {
+          const v = money(a[k]);
+          if (v !== null) fields[col] = v;
+        }
+        const { data } = await db.rpc("payroll_set_profile", {
+          p_slug: slug, p_name: a.name ?? "", p_fields: fields, p_actor: actor,
+        });
+        reply = (data as any)?.ok ? appendLine(reply, formatProfile(data)) : formatPayrollRefusal(data);
+      }
+
+      const pview = hrManager ? reply.match(PAYROLL_TAG) : null;
+      if (pview) {
+        reply = reply.replace(PAYROLL_TAG, "").trim();
+        const { data } = await db.rpc("payroll_prepare", { p_slug: slug, p_period: monthOr(pview[1], tz) });
+        reply = (data as any)?.ok ? appendLine(reply, formatPayroll(data)) : formatPayrollRefusal(data);
+      }
+
+      const padj = hrManager ? reply.match(PAY_ADJUST_TAG) : null;
+      if (padj) {
+        reply = reply.replace(PAY_ADJUST_TAG, "").trim();
+        const a = tagAttrs(padj[1]);
+        const { data } = await db.rpc("payroll_adjust", {
+          p_slug: slug, p_period: monthOr(a.month, tz), p_ref: parseInt(a.ref ?? "", 10) || 0,
+          p_kind: (a.kind ?? "").toLowerCase(), p_amount: Number(money(a.amount) ?? NaN), p_note: a.note ?? null,
+        });
+        const d = data as any;
+        reply = d?.ok
+          ? appendLine(reply, `Added ${d.kind} of MYR ${fmt(d.amount)} for ${d.name}.\n\n${formatPayroll(d.view)}`)
+          : formatPayrollRefusal(d);
+      }
+
+      const papp = hrManager ? reply.match(PAY_APPROVE_TAG) : null;
+      if (papp) {
+        reply = reply.replace(PAY_APPROVE_TAG, "").trim();
+        const a = tagAttrs(papp[1]);
+        const period = monthOr(a.month, tz);
+        const { data } = await db.rpc("payroll_approve", {
+          p_slug: slug, p_period: period, p_expected_net: Number(money(a.total) ?? NaN), p_actor: actor,
+        });
+        const d = data as any;
+        if (d?.ok) {
+          reply = `Approved. ${d.payslips} payslip${d.payslips === 1 ? "" : "s"} issued for ${monthName(period)}, ` +
+            `MYR ${fmt(d.total_net)} to pay in total. Each person can now ask for their payslip.`;
+        } else if (d?.reason === "total_changed") {
+          // Something changed after the owner said yes. Show the month again
+          // rather than approving a figure nobody confirmed.
+          const { data: again } = await db.rpc("payroll_prepare", { p_slug: slug, p_period: period });
+          reply = `Not approved: the total is now MYR ${fmt(d.total_net)}, not the figure you confirmed. ` +
+            `Here is the month as it stands; say yes to this total to approve it.\n\n${formatPayroll(again)}`;
+        } else reply = formatPayrollRefusal(d);
+      }
+
+      const pslip = hrStaffId ? reply.match(PAYSLIP_TAG) : null;
+      if (pslip) {
+        reply = reply.replace(PAYSLIP_TAG, "").trim();
+        const { data } = await db.rpc("staff_payslip", {
+          p_staff_id: hrStaffId, p_period: (pslip[1] ?? "").trim() || null,
+        });
+        reply = appendLine(reply, formatPayslip(data));
+      }
+    }
+
     // Safety net. By here every tag we understand has been consumed and stripped.
     // Anything bracketed that remains is a tag the model malformed, duplicated, or
     // was cut off mid-way through — never something the customer should see. Remove
@@ -894,6 +978,17 @@ const LEAD_TAG = /\[\[LEAD(?:\s+name="([^"]*)")?(?:\s+phone="([^"]*)")?(?:\s+top
 // are optional, so a tag with only what the agent has still parses.
 const LEAVE_REQUEST_TAG = /\[\[LEAVE_REQUEST\s+from="([^"]*)"(?:\s+to="([^"]*)")?(?:\s+type="([^"]*)")?(?:\s+note="([^"]*)")?\s*\]\]/i;
 const PAYSLIP_TAG = /\[\[PAYSLIP(?:\s+month="([^"]*)")?\s*\]\]/i;
+// Payroll (0073). Attributes are read by name, in any order, by tagAttrs().
+const PAY_SET_TAG = /\[\[PAY_SET\s+([^\]]*)\]\]/i;
+const PAYROLL_TAG = /\[\[PAYROLL(?:\s+month="([^"]*)")?\s*\]\]/i;
+const PAY_ADJUST_TAG = /\[\[PAY_ADJUST\s+([^\]]*)\]\]/i;
+const PAY_APPROVE_TAG = /\[\[PAY_APPROVE\s+([^\]]*)\]\]/i;
+// The names the agent writes, and the pay_profiles columns they set.
+const PAY_FIELDS: Record<string, string> = {
+  base: "base_monthly", allowances: "allowances", epf: "epf_employee", socso: "socso_employee",
+  eis: "eis_employee", pcb: "pcb", epf_employer: "epf_employer", socso_employer: "socso_employer",
+  eis_employer: "eis_employer",
+};
 const LEAVE_DECIDE_TAG = /\[\[LEAVE_DECIDE\s+ref="([^"]*)"(?:\s+decision="([^"]*)")?\s*\]\]/i;
 
 function parseHandoverTag(text: string): { to: string; reason: string } | null {
@@ -1289,6 +1384,132 @@ function hrActions(opts: { self: boolean; manager: boolean }): string {
   return identity + head + self + mgr;
 }
 
+function payrollActions(opts: { self: boolean; manager: boolean }): string {
+  if (!opts.self && !opts.manager) return "";
+  // Overrides the template's privacy line for exactly what this session is
+  // entitled to, as hrActions does for leave.
+  const identity = opts.manager
+    ? "\n\nVERIFIED MANAGER SESSION. You are speaking with the business owner or a manager, " +
+      "confirmed by the system. This overrides any earlier rule about not stating amounts: you " +
+      "MAY set up pay, prepare the month's payroll, and discuss the team's figures with them. " +
+      "Never work out a total yourself; the system adds the figures after your sentence. Never " +
+      "advise on tax or statutory rates: EPF, SOCSO, EIS and PCB are the amounts the owner " +
+      "enters, and if asked what they should be, say to check the KWSP, PERKESO and LHDN " +
+      "calculators or an accountant."
+    : "\n\nVERIFIED STAFF SESSION. The person you are speaking with has signed in with their own " +
+      "staff code. This overrides any earlier rule about amounts for exactly one thing: you MAY " +
+      "show THIS person their own payslip. Never anyone else's, and never the team's.";
+  const head =
+    "\n\nACTIONS YOU CAN TAKE. End your reply with the tag on its own final line, after one short " +
+    "sentence; write nothing after it. Never show a tag or anything in double square brackets. " +
+    "Write months as YYYY-MM, resolved from \"Today is ...\" above. Amounts are plain numbers " +
+    "without RM or commas. Never claim an action was done unless you added its tag.";
+  const mgr = opts.manager ?
+    "\n- Set or change one person's pay. Include only the figures they gave you; the rest keep " +
+    "their value. base and allowances are monthly; epf, socso, eis and pcb are the employee's " +
+    "monthly deductions; epf_employer, socso_employer and eis_employer are the business's share:\n" +
+    "  [[PAY_SET name=\"Farah\" base=\"3000\" allowances=\"200\" epf=\"330\" socso=\"15\" eis=\"6\" pcb=\"0\" epf_employer=\"390\"]]\n" +
+    "- Prepare or show a month's payroll (it includes approved unpaid leave from HR):\n" +
+    "  [[PAYROLL month=\"YYYY-MM\"]]\n" +
+    "- Add overtime, a bonus, an allowance, a claim or a deduction to one person, by their number " +
+    "in the payroll list you last showed:\n" +
+    "  [[PAY_ADJUST month=\"YYYY-MM\" ref=\"1\" kind=\"overtime\" amount=\"150\" note=\"short reason\"]]\n" +
+    "- Approve the month and issue payslips. Only after you have shown the payroll and they have " +
+    "said yes to its total. Put that exact total in the tag:\n" +
+    "  [[PAY_APPROVE month=\"YYYY-MM\" total=\"2999.00\"]]"
+    : "";
+  const self = opts.self ?
+    "\n- Show them their own payslip. A month like 2026-11, or leave month out for the latest:\n" +
+    "  [[PAYSLIP month=\"YYYY-MM\"]]"
+    : "";
+  return identity + head + mgr + self;
+}
+
+/** name="value" pairs from a tag, by name. */
+function tagAttrs(s: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of s.matchAll(/(\w+)\s*=\s*"([^"]*)"/g)) out[m[1].toLowerCase()] = m[2].trim();
+  return out;
+}
+
+/** "RM 3,200.50" -> "3200.50"; anything else that is not a number -> null. */
+function money(v: string | undefined): string | null {
+  if (v == null) return null;
+  const t = v.replace(/^(rm|myr)\s*/i, "").replace(/,/g, "").trim();
+  return /^\d+(\.\d{1,2})?$/.test(t) ? t : null;
+}
+
+/** The month the agent named, or this month in the business's own time zone. */
+function monthOr(m: string | undefined, tz: string): string {
+  if (m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m.trim())) return m.trim();
+  // en-CA formats as YYYY-MM-DD. Not the "Today is" string: that is written
+  // for the model in en-GB long form, which Date() does not parse reliably.
+  return new Date().toLocaleDateString("en-CA", { timeZone: tz }).slice(0, 7);
+}
+
+function monthName(period: string): string {
+  const [y, m] = period.split("-").map(Number);
+  const names = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  return names[m - 1] ? `${names[m - 1]} ${y}` : period;
+}
+
+function fmt(n: unknown): string {
+  return Number(n ?? 0).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatProfile(d: any): string {
+  const parts = [`base ${fmt(d.base_monthly)}`, `allowances ${fmt(d.allowances)}`,
+    `EPF ${fmt(d.epf_employee)}`, `SOCSO ${fmt(d.socso_employee)}`, `EIS ${fmt(d.eis_employee)}`, `PCB ${fmt(d.pcb)}`];
+  const er = Number(d.epf_employer) + Number(d.socso_employer) + Number(d.eis_employer);
+  return `Saved ${d.name}'s pay (MYR a month): ${parts.join(", ")}` +
+    `${er ? `; employer share EPF ${fmt(d.epf_employer)}, SOCSO ${fmt(d.socso_employer)}, EIS ${fmt(d.eis_employer)}` : ""}.`;
+}
+
+/** The month as the owner reads it: one numbered line per person, then totals. */
+function formatPayroll(d: any): string {
+  if (!d?.ok) return formatPayrollRefusal(d);
+  const head = `Payroll for ${monthName(d.period)}` +
+    (d.status === "approved" ? ` (approved ${d.approved_at}, payslips issued):` : " (draft):");
+  const lines = ((d.lines ?? []) as any[]).map(l => {
+    const bits = [`base ${fmt(l.base)}`];
+    if (Number(l.allowances)) bits.push(`+ allowances ${fmt(l.allowances)}`);
+    for (const a of (l.adjustments ?? []) as any[]) {
+      bits.push(`${a.kind === "deduction" ? "−" : "+"} ${a.kind} ${fmt(a.amount)}`);
+    }
+    if (Number(l.unpaid_days)) bits.push(`− unpaid leave ${Number(l.unpaid_days)} day${Number(l.unpaid_days) === 1 ? "" : "s"} ${fmt(l.unpaid_deduction)}`);
+    if (Number(l.statutory_employee)) bits.push(`− EPF/SOCSO/EIS/PCB ${fmt(l.statutory_employee)}`);
+    return `${l.ref}. ${l.name}: ${bits.join(" ")} = net ${fmt(l.net)}`;
+  });
+  const out = [head, ...(lines.length ? lines : ["Nobody has a pay record yet."])];
+  if (lines.length) {
+    out.push(`Total to pay: MYR ${fmt(d.total_net)}. Employer EPF/SOCSO/EIS on top: MYR ${fmt(d.total_employer)}. ` +
+      `Total cost: MYR ${fmt(d.total_cost)}.`);
+  }
+  if ((d.missing ?? []).length) out.push(`No pay record yet: ${(d.missing as string[]).join(", ")}.`);
+  if (d.status !== "approved" && lines.length) {
+    out.push("EPF, SOCSO, EIS and PCB are the fixed amounts entered for each person; they do not change " +
+      "with overtime, bonus or unpaid leave. Check them against KWSP, PERKESO and LHDN before you approve. " +
+      "Unpaid leave is taken from HR and deducted at base pay ÷ 26 a day.");
+  }
+  return out.join("\n");
+}
+
+function formatPayrollRefusal(d: any): string {
+  switch (d?.reason) {
+    case "ambiguous": return `More than one person matches that name: ${(d.names ?? []).join(", ")}. Which one?`;
+    case "no_such_staff": return `I can't find that person. The team is: ${(d.names ?? []).join(", ")}.`;
+    case "not_a_number": case "out_of_range": return "One of those amounts isn't a number I can use. Could you give it again?";
+    case "bad_month": return "Which month? For example, January 2027.";
+    case "no_run": return "That month hasn't been prepared yet. Shall I prepare it?";
+    case "already_approved": return "That month is already approved and its payslips issued, so it can't change.";
+    case "bad_kind": return "I can add overtime, a bonus, an allowance, a claim or a deduction.";
+    case "bad_amount": return "I need an amount above zero for that.";
+    case "no_such_line": return "I couldn't match that number to anyone in the list. Shall I show it again?";
+    case "empty": return "Nobody has a pay record for that month yet, so there is nothing to approve.";
+    default: return "I couldn't do that just now. Please try again.";
+  }
+}
+
 /** Append a server-authoritative line after the agent's own sentence. */
 function appendLine(reply: string, line: string): string {
   return reply ? `${reply}\n\n${line}` : line;
@@ -1331,8 +1552,20 @@ function formatLeaveFiled(data: any): string {
 
 function formatPayslip(data: any): string {
   if (data?.ok) {
-    return `Your ${data.period} payslip: gross ${data.currency} ${data.gross}, ` +
-      `deductions ${data.currency} ${data.deductions}, net ${data.currency} ${data.net}.`;
+    const head = `Your ${data.period} payslip: gross ${data.currency} ${fmt(data.gross)}, ` +
+      `deductions ${data.currency} ${fmt(data.deductions)}, net ${data.currency} ${fmt(data.net)}.`;
+    // Payslips issued by a payroll run (0073) say what made them up; older
+    // ones typed in by hand have no breakdown and read as before.
+    const b = data.breakdown;
+    if (!b) return head;
+    const parts = [`base ${fmt(b.base)}`];
+    if (Number(b.allowances)) parts.push(`allowances ${fmt(b.allowances)}`);
+    for (const a of (b.adjustments ?? []) as any[]) parts.push(`${a.kind} ${fmt(a.amount)}`);
+    if (Number(b.unpaid_days)) parts.push(`unpaid leave ${Number(b.unpaid_days)} days −${fmt(b.unpaid_deduction)}`);
+    const ded = [["EPF", b.epf], ["SOCSO", b.socso], ["EIS", b.eis], ["PCB", b.pcb]]
+      .filter(([, v]) => Number(v)).map(([k, v]) => `${k} ${fmt(v)}`);
+    if (Number(b.other_deductions)) ded.push(`other ${fmt(b.other_deductions)}`);
+    return `${head}\nMade up of: ${parts.join(", ")}.${ded.length ? `\nDeducted: ${ded.join(", ")}.` : ""}`;
   }
   if (data?.reason === "none") return "I don't have a payslip on file for that period.";
   return "I can't read your payslip just now.";
