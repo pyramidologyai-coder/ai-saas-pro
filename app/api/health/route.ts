@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { telegramKeySource } from "@/lib/telegram";
+import { readMailConfig } from "@/lib/gmail";
 
 // Reads live database state, so it must not be prerendered at build time.
 export const dynamic = "force-dynamic";
@@ -38,7 +39,11 @@ export async function GET() {
     ? "set (anthropic)"
     : "MISSING";
   checks.env_llm_key = llm;
-  checks.email = process.env.RESEND_API_KEY ? "set" : "missing (keys and confirmations won't send)";
+  // The connected Gmail mailbox (0072) is used first; Resend only without one.
+  const mail = await readMailConfig().catch(() => null);
+  checks.email = mail?.refresh_token && mail.sender_email ? "gmail mailbox connected"
+    : process.env.RESEND_API_KEY ? "resend only (no mailbox connected on /master)"
+    : "missing (keys and confirmations won't send)";
   checks.payments = process.env.STRIPE_SECRET_KEY ? "set" : "missing (billing page will say so)";
   // Ask the database whether every migration actually landed. Cheap, and it
   // turns "the dashboard is blank" into "0022 didn't finish".
