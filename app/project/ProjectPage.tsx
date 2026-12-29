@@ -165,7 +165,7 @@ export default function ProjectPage() {
                 const v = Date.parse(x.updated_at);
                 return (
                   <a key={x.slug} href={`/project/designs?v=${v}#${x.slug.slice(7)}`}>
-                    <img src={`/api/project/file/${x.slug}?v=${v}`} alt="" loading="lazy" width={390} height={620} />
+                    <img src={`/api/project/file/${x.slug}?v=${v}`} alt="" loading="lazy" width={600} height={1298} />
                     <b>{x.title}</b>
                   </a>
                 );
