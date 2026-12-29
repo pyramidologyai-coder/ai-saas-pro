@@ -97,11 +97,12 @@ function can exist and still throw the moment it's used.
 | 0066 | the project page |
 | 0067 | team chat |
 | 0068 owner_alerts | alerts to the owner's phone |
-@@SIB@@| 0069 groups_agencies | what a group or agency may open; adding a client and a group's key repaired |
+| 0069 groups_agencies | what a group or agency may open; adding a client and a group's key repaired |
 | 0069 live_functions | nine functions that existed only on the live database |
-@@70@@| 0071 | files for the project page |
+| 0070 | unread messages in team chat |
+| 0071 | files for the project page |
 | 0072 | the platform's own mailbox |
-@@73@@
+
 Several numbers are used twice, because more than one piece of work was under way
 at once. Files that share a number do not depend on each other and run in the
 order of their names. 0073 (payroll) was applied to the live database on
