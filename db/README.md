@@ -107,6 +107,7 @@ function can exist and still throw the moment it's used.
 | 0072 | the platform's own mailbox |
 | 0073 | payroll: pay records, a monthly run with approval, payslips with a breakdown |
 | 0075 | finance: expenses, staff claims paid through payroll, the month's money; payroll approval recomputes first |
+| 0076 | finance: the same claim or expense twice within ten minutes is one |
 
 Several numbers are used twice, because more than one piece of work was under way
 at once. Files that share a number do not depend on each other and run in the

@@ -898,7 +898,9 @@ export async function POST(req: NextRequest) {
                        date: a.date ?? null, note: a.note ?? null },
         });
         const d = data as any;
-        reply = d?.ok
+        reply = d?.duplicate
+          ? `That one is already recorded: MYR ${fmt(d.amount)}, ${d.category}, ${d.date}.`
+          : d?.ok
           ? appendLine(reply, `Recorded: MYR ${fmt(d.amount)}, ${d.category}${d.supplier ? `, ${d.supplier}` : ""}, ${d.date}.`)
           : formatFinanceRefusal(d);
       }
@@ -943,7 +945,11 @@ export async function POST(req: NextRequest) {
           p_payload: { amount: money(a.amount), category: a.category ?? null, date: a.date ?? null, note: a.note ?? null },
         });
         const d = data as any;
-        reply = d?.ok
+        // A repeat of a claim already filed (0076) replaces the agent's
+        // sentence: appending would read as a second claim.
+        reply = d?.duplicate
+          ? `That claim is already sent: MYR ${fmt(d.amount)} for ${d.category}, spent ${d.date}. It is waiting on a decision.`
+          : d?.ok
           ? appendLine(reply, `Claim sent: MYR ${fmt(d.amount)} for ${d.category}, spent ${d.date}. ` +
               "Your manager has been told; once approved it is paid with your next payroll.")
           : formatFinanceRefusal(d);
@@ -1532,8 +1538,9 @@ function financeActions(opts: { self: boolean; manager: boolean }): string {
     "Write dates as YYYY-MM-DD and months as YYYY-MM, resolved from \"Today is ...\" above; leave " +
     "the date out for today. Amounts are plain numbers without RM or commas. Categories are one " +
     "or two words, such as supplies, rent, utilities, equipment, marketing, travel, meals. Get the " +
-    "amount and what it was for before you add a tag. Never claim an action was done unless you " +
-    "added its tag.";
+    "amount and what it was for before you add a tag. Add each tag once: if you have already " +
+    "filed or recorded something in this conversation, do not add its tag again when they reply. " +
+    "Never claim an action was done unless you added its tag.";
   const mgr = opts.manager ?
     "\n- Record money the business spent:\n" +
     "  [[EXPENSE amount=\"420.50\" category=\"supplies\" supplier=\"who was paid\" date=\"YYYY-MM-DD\" note=\"short note\"]]\n" +
