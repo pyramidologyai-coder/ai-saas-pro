@@ -33,6 +33,16 @@ artifact, "Automology — Where We Are".
   for somebody new, one for the CEO), and questions and feedback, which alert the
   owner's phone and wait for an answer on the page (`db/0074_project_questions.sql`,
   run live). Email alerts start by themselves once the mailbox is connected.
+  Later on 29 Dec: tasks and test accounts for the team, the monthly bill line by
+  line, design votes sent with one press, and updates by email. A reader leaves an
+  address, or the owner adds it, and "Email what changed" sends the newest day
+  (`db/0078_project_mail.sql`, run live). Until the mailbox is connected it opens
+  the owner's own mail app instead. Never sent for real yet.
+- ⚠️ **Payroll and finance assistants have no button in the app.** Both work on
+  preview (0073, 0075) but open only from `/demo/<slug>?agent=<agent>` while signed
+  in. The dashboard card says "Staff only" and the staff page reaches HR alone.
+- **`practice-clinic` and `practice-salon` are the team's test businesses.** Made
+  29 Dec. Their keys are on the project page, for the team only. Leave them be.
 - ✅ `main` created and `master` replaced with the real project. Old project
   kept at `legacy-master-archive`; `v1.0.0` tagged as a version to return to.
 - ✅ **Production works (27 Dec, `v1.1.0`).** The Supabase, Gemini, model and

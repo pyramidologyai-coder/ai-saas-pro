@@ -244,7 +244,9 @@ export function SendNews({ people, onSent }: {
       {said && <p role="status">{said}</p>}</div>
   );
   if (!at) return <div className="pj-alerts"><h3>Email what changed</h3><p>Loading</p></div>;
-  const words = (name: string) => `Hi ${name},\n\n${note.trim() ? note.trim() + "\n\n" : ""}${at.news?.lines.map(l => `- ${l}`).join("\n")}\n\nThe whole page: ${window.location.origin}/project\nIf it asks for a key, open the personal link you were sent.`;
+  // A mail link has a length some mail apps cut off, so only the first few go in.
+  const few = at.news?.lines.slice(0, 5) ?? [], rest = (at.news?.lines.length ?? 0) - few.length;
+  const words = (name: string) => `Hi ${name},\n\n${note.trim() ? note.trim() + "\n\n" : ""}${few.map(l => `- ${l}`).join("\n")}${rest > 0 ? `\n- And ${rest} more on the page.` : ""}\n\nThe whole page: ${window.location.origin}/project\nIf it asks for a key, open the personal link you were sent.`;
   return (
     <div className="pj-alerts">
       <h3>Email what changed</h3>
@@ -266,7 +268,7 @@ export function SendNews({ people, onSent }: {
             : to.map(p => <a key={p.id} className="pj-btn solid" href={`mailto:${encodeURIComponent(p.email!)}?subject=${encodeURIComponent(`Automology: what changed, ${at.news!.day}`)}&body=${encodeURIComponent(words(p.name))}`}>Write to {p.name}</a>)}
           <button className="pj-btn" onClick={() => setOpen(false)}>Close</button>
         </div>
-        {!at.connected && <p>These open in your own mail app, ready to send. Once a mailbox is connected on the Platform page, one button sends to everybody.</p>}
+        {!at.connected && <p>These open in your own mail app, ready to send{rest > 0 ? ", with the first few changes and a link to the rest" : ""}. Once a mailbox is connected on the Platform page, one button sends to everybody.</p>}
       </>}
       {said && <p role="status">{said}</p>}
     </div>
