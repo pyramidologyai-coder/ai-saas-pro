@@ -2,13 +2,17 @@
 
 /**
  * The staff member's own view: sign in with the access code the business gave
- * you, and talk to the HR agent as yourself. "Yourself" is the point — the
+ * you, and talk to the staff agents (HR, payroll, finance) as yourself. "Yourself" is the point — the
  * agent answers your own leave balance, files your requests and reads back your
  * payslip, because the session is bound to you (see /api/staff/login and the
  * gate in the chat route), not to the business as a whole.
  *
- * A manager signing in here gets the same agent, which additionally shows them
- * the team's requests and lets them approve one. Deliberately the same plain,
+ * Each agent the business runs gets a tab and its own conversation: the chat
+ * route files a conversation under the session, so one session shared between
+ * agents would mix HR's history into finance's.
+ *
+ * A manager signing in here gets the same agents, which additionally show them
+ * the team's requests, payroll and claims and let them decide. Deliberately the same plain,
  * phone-first shell as the customer portal — staff use this from their phones.
  */
 
@@ -16,13 +20,38 @@ import { Dots } from "@/components/Dots";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { TeamChat, useTeamUnread } from "@/components/TeamChat";
 
-type Agent = { slug: string; name: string };
+type Role = "hr" | "payroll" | "finance";
+type Agent = { slug: string; name: string; role?: Role };
 type Me = {
   ok: boolean;
   name?: string | null;
   role?: string | null;
   business?: string | null;
   agent?: Agent | null;
+  agents?: Agent[];
+};
+
+// What each agent is for, in the tab and on its empty chat. The chips are
+// messages the agent knows how to act on; manager chips only for managers.
+const ROLE: Record<Role, { tab: string; intro: string; chips: [string, string][]; team: [string, string][] }> = {
+  hr: {
+    tab: "Leave",
+    intro: "Ask me about your leave balance, book time off, or ask for a payslip.",
+    chips: [["My leave balance", "How many leave days do I have left?"], ["My payslip", "Show me my latest payslip."]],
+    team: [["Team requests", "Show me the leave requests waiting for me."]],
+  },
+  payroll: {
+    tab: "Pay",
+    intro: "Ask me for your payslip and what made it up, or about payday.",
+    chips: [["My payslip", "Show me my latest payslip."]],
+    team: [["This month's payroll", "Prepare this month's payroll."]],
+  },
+  finance: {
+    tab: "Claims",
+    intro: "Claim back money you spent for work, or see where your claims stand.",
+    chips: [["Make a claim", "I'd like to claim back money I spent for work."], ["My claims", "Where do my claims stand?"]],
+    team: [["Claims waiting", "Show me the claims waiting for me."], ["This month's money", "How is the money looking this month?"]],
+  },
 };
 type Msg = { who: "you" | "agent"; text: string };
 
@@ -33,18 +62,25 @@ export default function Staff({ params }: { params: { slug: string } }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  // One conversation per agent, keyed by its slug.
+  const [msgs, setMsgs] = useState<Record<string, Msg[]>>({});
   const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
-  // Two rooms: the private one with HR, and the one everybody is in.
-  const [view, setView] = useState<"hr" | "team">("hr");
-  // Without an HR agent the team chat is the whole page, so it is always open.
-  const unread = useTeamUnread(slug, view === "team" || !me?.agent, "staff", !!me?.ok);
+  const [sending, setSending] = useState<string | null>(null);
+  // A private room with each agent, and the one everybody is in. null means
+  // the first agent, whichever that turns out to be once signed in.
+  const [view, setView] = useState<string | null>(null);
+  // An older sign-in response has only `agent`; treat it as the HR one.
+  const agents: Agent[] = me?.agents ?? (me?.agent ? [{ ...me.agent, role: "hr" }] : []);
+  const current = view === "team" ? null : (agents.find(a => a.slug === view) ?? agents[0] ?? null);
+  // Without any agent the team chat is the whole page, so it is always open.
+  const unread = useTeamUnread(slug, view === "team" || agents.length === 0, "staff", !!me?.ok);
   const session = useRef<string>("");
   const scroller = useRef<HTMLDivElement>(null);
 
-  // A stable per-browser session, so the HR conversation continues across
-  // reloads the way the website chat does.
+  // A stable per-browser session, so each conversation continues across
+  // reloads the way the website chat does. HR keeps the bare session it has
+  // always had, so an existing conversation is not lost; the others add their
+  // slug to it.
   useEffect(() => {
     const key = `automology_staff_session_${slug}`;
     let s = typeof window !== "undefined" ? window.localStorage.getItem(key) : null;
@@ -62,7 +98,7 @@ export default function Staff({ params }: { params: { slug: string } }) {
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [msgs, sending]);
+  }, [msgs, sending, view]);
 
   if (!me) return <Shell><Dots /></Shell>;
 
@@ -93,9 +129,11 @@ export default function Staff({ params }: { params: { slug: string } }) {
     );
   }
 
-  // ── signed in: chat with the HR agent ──────────────────────────────────────
-  const agentName = me.agent?.name ?? "the team";
+  // ── signed in: chat with the staff agents ──────────────────────────────────
+  const agentName = current?.name ?? "the team";
   const isManager = me.role === "owner" || me.role === "manager";
+  const role = ROLE[current?.role ?? "hr"];
+  const log = current ? (msgs[current.slug] ?? []) : [];
 
   return (
     <Shell>
@@ -109,48 +147,51 @@ export default function Staff({ params }: { params: { slug: string } }) {
         </div>
         <button className="po-out" onClick={async () => {
           await fetch("/api/staff/login", { method: "DELETE" });
-          setMsgs([]); loadMe();
+          setMsgs({}); setView(null); loadMe();
         }}>Sign out</button>
       </header>
 
-      {me.agent && (
+      {agents.length > 0 && (
         <div className="st-views" role="group" aria-label="Chats">
-          <button aria-pressed={view === "hr"} onClick={() => setView("hr")}>{agentName}, in private</button>
+          {agents.map(a => (
+            <button key={a.slug} aria-pressed={current?.slug === a.slug} onClick={() => setView(a.slug)}>
+              {a.name}<span className="st-sub">{ROLE[a.role ?? "hr"].tab}</span>
+            </button>
+          ))}
           <button aria-pressed={view === "team"} onClick={() => setView("team")}>
             Team chat{unread > 0 && <em className="st-new" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</em>}
           </button>
         </div>
       )}
 
-      {!me.agent || view === "team" ? (
+      {!current ? (
         <TeamChat slug={slug} color="#0B0B0B" as="staff" />
       ) : (
         <div className="po-card st-chat">
           <div className="st-log" ref={scroller}>
-            {msgs.length === 0 && (
+            {log.length === 0 && (
               <div className="st-intro">
                 <div className="st-hi">Hi, I&apos;m {agentName}.</div>
-                <p>Ask me about your leave balance, book time off, or ask for a payslip.
-                   {isManager && " You can also review the team's leave requests."}</p>
+                <p>{role.intro}</p>
                 <div className="st-chips">
-                  <button onClick={() => quick("How many leave days do I have left?")}>My leave balance</button>
-                  <button onClick={() => quick("Show me my latest payslip.")}>My payslip</button>
-                  {isManager && <button onClick={() => quick("Show me the leave requests waiting for me.")}>Team requests</button>}
+                  {[...role.chips, ...(isManager ? role.team : [])].map(([label, text]) => (
+                    <button key={label} onClick={() => quick(text)}>{label}</button>
+                  ))}
                 </div>
               </div>
             )}
-            {msgs.map((m, i) => (
+            {log.map((m, i) => (
               <div key={i} className={`st-row ${m.who}`}>
                 <div className="st-bubble">{m.text}</div>
               </div>
             ))}
-            {sending && <div className="st-row agent"><div className="st-bubble st-typing"><span/><span/><span/></div></div>}
+            {sending === current.slug && <div className="st-row agent"><div className="st-bubble st-typing"><span/><span/><span/></div></div>}
           </div>
           <div className="st-compose">
             <input value={draft} placeholder={`Message ${agentName}…`}
                    onChange={e => setDraft(e.target.value)}
                    onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
-            <button className="po-btn st-send" disabled={sending || !draft.trim()} onClick={() => send()}>
+            <button className="po-btn st-send" disabled={!!sending || !draft.trim()} onClick={() => send()}>
               Send
             </button>
           </div>
@@ -181,23 +222,28 @@ export default function Staff({ params }: { params: { slug: string } }) {
 
   async function send(preset?: string) {
     const text = (preset ?? draft).trim();
-    if (!text || sending) return;
+    const to = current;
+    if (!text || sending || !to) return;
+    const add = (m: Msg) => setMsgs(all => ({ ...all, [to.slug]: [...(all[to.slug] ?? []), m] }));
     setDraft("");
-    setMsgs(m => [...m, { who: "you", text }]);
-    setSending(true);
+    add({ who: "you", text });
+    setSending(to.slug);
     try {
       const r = await fetch("/api/chat", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, session: session.current, agent: me?.agent?.slug, message: text }),
+        body: JSON.stringify({
+          slug, agent: to.slug, message: text,
+          session: to.role === "hr" || !to.role ? session.current : `${session.current}-${to.slug}`,
+        }),
       });
       const j = await r.json();
       if (j?.error === "staff_only") { setMe({ ok: false }); return; }
       const reply = typeof j?.reply === "string" && j.reply ? j.reply : "Sorry — could you say that once more?";
-      setMsgs(m => [...m, { who: "agent", text: reply }]);
+      add({ who: "agent", text: reply });
     } catch {
-      setMsgs(m => [...m, { who: "agent", text: "I couldn't reach the server — try again in a moment." }]);
+      add({ who: "agent", text: "I couldn't reach the server — try again in a moment." });
     } finally {
-      setSending(false);
+      setSending(null);
     }
   }
 }
@@ -250,8 +296,10 @@ const CSS = `
 .po-empty{background:#fff;border-radius:22px;padding:36px 24px;text-align:center;color:var(--mut);font-size:15px;
   box-shadow:0 0 0 1px rgba(0,0,0,.07)}
 
-.st-views{display:flex;gap:6px;margin-bottom:12px}
-.st-views button{flex:1;height:44px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);
+.st-views{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;scrollbar-width:none}
+.st-views::-webkit-scrollbar{display:none}
+.st-sub{margin-inline-start:6px;font-weight:500;opacity:.6}
+.st-views button{flex:1 0 auto;padding:0 16px;white-space:nowrap;height:44px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);
   font-size:15px;font-weight:600;font-family:inherit;cursor:pointer}
 .st-views button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .st-new{display:inline-block;min-width:22px;margin-inline-start:8px;padding:0 7px;border-radius:99px;background:#D93A2B;color:#fff;

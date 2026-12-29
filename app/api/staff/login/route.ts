@@ -7,10 +7,11 @@
  * staff_identify in the database; we never hold it, and the cookie carries only
  * the signed staff id, never the code.
  *
- * GET                     -> who is signed in (from the cookie), and which HR
- *                            agent they can talk to, so the page can restore the
+ * GET                     -> who is signed in (from the cookie), and which staff
+ *                            agents they can talk to, so the page can restore the
  *                            session on reload
- * POST   { slug, code }   -> sets the staff cookie, returns { ok, name, role, agent }
+ * POST   { slug, code }   -> sets the staff cookie, returns
+ *                            { ok, name, role, business, agent, agents }
  * DELETE                  -> clears it (sign out)
  */
 import { NextRequest, NextResponse } from "next/server";
@@ -20,24 +21,35 @@ import { loginAttempt } from "@/lib/login-limit";
 
 export const runtime = "nodejs";
 
-/** The internal HR agent a staff member of this business talks to, if any. */
+/**
+ * The internal agents a staff member of this business talks to: HR, payroll
+ * and finance, one of each (the primary if there are several), in that order.
+ * `agent` stays the HR one, so a page from before 0075 keeps working.
+ */
+const STAFF_SECTORS = ["hr", "payroll", "finance"] as const;
+type StaffAgent = { slug: string; name: string; role: (typeof STAFF_SECTORS)[number] };
+
 async function hrAgent(db: ReturnType<typeof supabaseAdmin>, slug: string) {
   const { data: t } = await db.from("tenants").select("id, name").eq("slug", slug).maybeSingle();
   const tenant = t as { id: string; name: string } | null;
-  if (!tenant) return { business: null as string | null, agent: null as null | { slug: string; name: string } };
-  const { data: a } = await db.from("ai_employees")
-    .select("slug, persona_name")
+  if (!tenant) return { business: null as string | null, agent: null as StaffAgent | null, agents: [] as StaffAgent[] };
+  const { data: rows } = await db.from("ai_employees")
+    .select("slug, persona_name, sector_id, is_primary")
     .eq("tenant_id", tenant.id)
     .eq("audience", "internal")
-    .eq("sector_id", "hr")
+    .in("sector_id", STAFF_SECTORS as unknown as string[])
     .eq("status", "active")
-    .order("is_primary", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const row = a as { slug: string; persona_name: string } | null;
+    .order("is_primary", { ascending: false });
+  const all = (rows ?? []) as { slug: string; persona_name: string; sector_id: string }[];
+  const agents: StaffAgent[] = [];
+  for (const role of STAFF_SECTORS) {
+    const a = all.find(r => r.sector_id === role);
+    if (a) agents.push({ slug: a.slug, name: a.persona_name, role });
+  }
   return {
     business: tenant.name,
-    agent: row ? { slug: row.slug, name: row.persona_name } : null,
+    agent: agents.find(a => a.role === "hr") ?? null,
+    agents,
   };
 }
 
@@ -47,10 +59,10 @@ export async function GET(req: NextRequest) {
   try {
     const db = supabaseAdmin();
     const { data: me } = await db.from("staff").select("name").eq("id", staff.staffId).maybeSingle();
-    const { business, agent } = await hrAgent(db, staff.slug);
+    const { business, agent, agents } = await hrAgent(db, staff.slug);
     return NextResponse.json({
       ok: true, slug: staff.slug, role: staff.role,
-      name: (me as any)?.name ?? null, business, agent,
+      name: (me as any)?.name ?? null, business, agent, agents,
     });
   } catch (e: any) {
     console.error("staff me failed:", e?.message ?? e);
@@ -77,8 +89,8 @@ export async function POST(req: NextRequest) {
     const r = data as { ok: boolean; staff_id?: string; name?: string; role?: string } | null;
     if (r?.ok && r.staff_id && r.role) {
       await attempt.succeeded();
-      const { business, agent } = await hrAgent(db, s);
-      const res = NextResponse.json({ ok: true, name: r.name, role: r.role, business, agent });
+      const { business, agent, agents } = await hrAgent(db, s);
+      const res = NextResponse.json({ ok: true, name: r.name, role: r.role, business, agent, agents });
       // The signature covers who it is and when they signed in, so the browser
       // holding the cookie cannot change either.
       res.cookies.set(STAFF_COOKIE,
