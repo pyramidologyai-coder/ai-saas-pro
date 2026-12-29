@@ -12,7 +12,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Dots } from "@/components/Dots";
 import { Logo } from "@/components/Logo";
-import { Ask, Inbox, Mine, useMessages } from "./Questions";
+import { Ask, Inbox, Mine, MyEmail, SendNews, useMessages } from "./Questions";
 
 type Section = { slug: string; title: string; body: string; audience: string; updated_at: string };
 type Plan = { code: string; label: string; amount: number; currency: string; features: string[] };
@@ -31,7 +31,10 @@ type Kind = {
   chats: number; replies: number; middle_ms: number | null; slow_ms: number | null; last_reply: string | null;
   list: { name: string; business: string; middle_ms: number | null; replies: number; notes: number }[] | null;
 };
-type Person = { id: string; name: string; level: string; created_at: string; last_seen_at: string | null };
+type Person = {
+  id: string; name: string; level: string; created_at: string; last_seen_at: string | null;
+  email: string | null; mailed_at: string | null;
+};
 type View = "all" | "left" | "done";
 
 const STATES = {
@@ -123,12 +126,20 @@ export default function ProjectPage() {
   return (
     <Shell reader={d.reader}>
       {guide && (
-        <article className="pj-guide" id={guide.slug}>
+        // A task in a guide can end in a link such as [Answer](#ask:The-domain),
+        // which opens the question box already about that.
+        <article className="pj-guide" id={guide.slug} onClick={e => {
+          const at = (e.target as HTMLElement).closest?.('a[href^="#ask:"]')?.getAttribute("href");
+          if (!at) return;
+          e.preventDefault();
+          setAsking({ section: at.slice(5).replace(/-/g, " ") });
+        }}>
           <h1>{guide.title}</h1>
           {parse(guide.body).map((b, i) => <Fragment key={i}>{draw(b)}</Fragment>)}
         </article>
       )}
       {!d.reader.master && <Mine list={msgs.list} />}
+      {!d.reader.master && <MyEmail />}
       {waiting && <Inbox {...msgs} />}
       <div className={guide ? "pj-hero second" : "pj-hero"}>
         <Title>{counts.live} things live. <span>{left} left.</span></Title>
@@ -185,7 +196,7 @@ export default function ProjectPage() {
           )}
           {s.slug === "design" && view !== "done" && d.designs?.length > 0 && (
             <div className="pj-designs">
-              <p>Tap one to see every page of it, in all three themes. Inside, vote or tap a picture to leave a note, then press Copy my answers and send them to Tarek.</p>
+              <p>Tap one to see every page of it, in all three themes. Inside, vote or tap a picture to leave a note, then open Your answers and press Send to Tarek.</p>
               {d.designs.map(x => {
                 const v = Date.parse(x.updated_at);
                 return (
@@ -243,6 +254,7 @@ function People({ guides }: { guides: Section[] }) {
   const [fresh, setFresh] = useState<{ name: string; link: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
+  const [mailing, setMailing] = useState<{ id: string; email: string } | null>(null);
   const [err, setErr] = useState("");
 
   const load = useCallback(() => fetch("/api/project/manage").then(r => r.json())
@@ -260,6 +272,16 @@ function People({ guides }: { guides: Section[] }) {
     setAsking(null);
     await load();
     return true;
+  }
+
+  async function saveEmail(id: string, email: string) {
+    setErr("");
+    const r = await fetch("/api/project/mail", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, email }),
+    }).then(x => x.json()).catch(() => ({ ok: false }));
+    if (!r.ok) { setErr(r.reason === "bad_address" ? "That does not look like an email address." : "That did not save. Try again."); return; }
+    setMailing(null);
+    await load();
   }
 
   return (
@@ -306,8 +328,16 @@ function People({ guides }: { guides: Section[] }) {
         <ul className="pj-list">
           {list.map(p => (
             <li key={p.id}>
-              <div><b>{p.name}</b><span>{p.last_seen_at ? `Last opened ${day(p.last_seen_at)}` : "Not opened yet"}</span></div>
-              {asking === p.id ? (
+              <div><b>{p.name}</b><span>{p.last_seen_at ? `Last opened ${day(p.last_seen_at)}` : "Not opened yet"}</span>
+                <span>{p.email ? `${p.email}${p.mailed_at ? `, last emailed ${day(p.mailed_at)}` : ""}` : "No email address"}</span></div>
+              {mailing?.id === p.id ? (
+                <form noValidate onSubmit={e => { e.preventDefault(); saveEmail(p.id, mailing.email); }}>
+                  <input type="email" inputMode="email" autoComplete="off" aria-label={`Email for ${p.name}`} placeholder="name@example.com"
+                         value={mailing.email} onChange={e => setMailing({ id: p.id, email: e.target.value })} />
+                  <button className="pj-btn solid">Save</button>
+                  <button type="button" className="pj-btn" onClick={() => setMailing(null)}>Cancel</button>
+                </form>
+              ) : asking === p.id ? (
                 <div className="pj-acts">
                   <span>Their link stops working.</span>
                   <button className="pj-btn danger" onClick={() => act({ action: "remove", id: p.id })}>Remove {p.name}</button>
@@ -319,6 +349,7 @@ function People({ guides }: { guides: Section[] }) {
                           onChange={e => act({ action: "level", id: p.id, level: e.target.value })}>
                     <option value="team">Team</option><option value="guest">Guest</option>
                   </select>
+                  <button className="pj-btn" onClick={() => setMailing({ id: p.id, email: p.email ?? "" })}>{p.email ? "Change email" : "Add email"}</button>
                   <button className="pj-btn" onClick={() => act({ action: "new_key", id: p.id }, p.name)}>New link</button>
                   <button className="pj-btn" onClick={() => setAsking(p.id)}>Remove</button>
                 </div>
@@ -327,6 +358,7 @@ function People({ guides }: { guides: Section[] }) {
           ))}
         </ul>
       )}
+      {list && list.length > 0 && <SendNews people={list} onSent={load} />}
     </section>
   );
 }
@@ -575,7 +607,7 @@ const CSS = `
 .pj-people .pj-msgs{list-style:none;margin:0;padding:0}.pj-msgs li{padding:18px 0;border-top:1px solid #DCDCDC}.pj-msgs li:first-child{border-top:0}.pj-msgs span{font-size:15.5px;color:var(--mut)}
 .pj-msgs p{margin:4px 0 10px;max-width:62ch;white-space:pre-wrap;overflow-wrap:anywhere}.pj-ans{background:#fff;border-radius:16px;padding:14px 16px;margin-bottom:12px}.pj-ans p{margin:2px 0 0}
 .pj-msgs form textarea{flex:1 1 100%;min-height:110px;padding:12px 14px}.pj-people details{margin-top:12px}.pj-people summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:550}
-.pj-alerts{margin-top:20px;padding-top:20px;border-top:1px solid #DCDCDC}.pj-alerts h3{margin:0 0 10px;font-size:20px;font-weight:600}.pj-alerts p{margin:10px 0 0;color:var(--mut);max-width:60ch}
+.pj-alerts{margin-top:20px;padding-top:20px;border-top:1px solid #DCDCDC}.pj-alerts h3{margin:0 0 10px;font-size:20px;font-weight:600}.pj-alerts textarea{display:block;width:100%;min-height:90px;padding:12px 14px;margin:0 0 12px}.pj-alerts>.pj-btn{margin-top:12px}.pj-alerts p{margin:10px 0 0;color:var(--mut);max-width:60ch}
 .pj-float{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:6;min-height:52px;padding:0 24px;border:2px solid #fff}
 .pj-ask{border:0;padding:0;border-radius:24px;width:min(520px,calc(100vw - 24px));color:var(--ink);background:#fff}.pj-ask::backdrop{background:rgba(0,0,0,.5)}
 .pj-ask-in{padding:26px 22px;display:grid;gap:16px}.pj-ask h2{margin:0;font-size:30px;font-weight:600;letter-spacing:-.035em}.pj-ask p{margin:0}.pj-ask textarea{width:100%;min-height:150px;padding:14px;line-height:1.45}.pj-ask-in>div:last-child{display:flex;gap:10px;flex-wrap:wrap}.pj-ask .pj-seg{justify-self:start}

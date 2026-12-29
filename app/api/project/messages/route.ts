@@ -9,6 +9,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { projectReader } from "@/lib/project";
 import { alertProjectOwner } from "@/lib/project-alerts";
+import { mailAnswer } from "@/lib/project-mail";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -62,14 +63,17 @@ export async function POST(req: NextRequest) {
       else return no("bad_request", 400);
       const { data, error } = await db.from("project_messages").update(change).eq("id", b.id).select("id");
       if (error) throw new Error(error.message);
-      return data?.length ? NextResponse.json({ ok: true }) : no("not_found", 404);
+      if (!data?.length) return no("not_found", 404);
+      const mailed = b.action === "answer" && await mailAnswer(b.id, req.nextUrl.origin);
+      return NextResponse.json({ ok: true, mailed });
     }
 
     if (!who.id) return no("owner_cannot_ask", 400);
     const body = typeof b.body === "string" ? b.body.trim() : "";
     const kind = b.kind === "feedback" ? "feedback" : "question";
     if (!body) return no("empty", 400);
-    if (body.length > 2000) return no("too_long", 400);
+    // Longer than the box on the page allows, for the answers from the designs.
+    if (body.length > 6000) return no("too_long", 400);
     const section = typeof b.section === "string" ? b.section.slice(0, 80) : null;
 
     const { count, error: counting } = await db.from("project_messages")

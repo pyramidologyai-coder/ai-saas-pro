@@ -106,6 +106,48 @@ export function Ask({ about, onClose, onSent }: {
   );
 }
 
+/** A reader's own address for updates. Theirs to give, change or take back. */
+export function MyEmail() {
+  const [saved, setSaved] = useState<string | null | undefined>(undefined);
+  const [email, setEmail] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    fetch("/api/project/mail", { cache: "no-store" }).then(r => r.json())
+      .then(r => { if (r.ok) { setSaved(r.email); setEmail(r.email ?? ""); } }).catch(() => {});
+  }, []);
+  async function save(to: string) {
+    setBusy(true); setErr("");
+    const r = await send("mail", "POST", { email: to });
+    setBusy(false);
+    if (!r.ok) { setErr(r.reason === "bad_address" ? "That does not look like an email address. Check it and try again." : "That did not save. Try again."); return; }
+    setSaved(r.email); setEmail(r.email ?? ""); setEditing(false);
+  }
+  // Not known yet, or it did not load: no form is better than one that says
+  // there is no address when there is.
+  if (saved === undefined) return null;
+  return (
+    <section className="pj-people" id="email">
+      <h2>Updates by email</h2>
+      {saved && !editing ? <>
+        <p>Updates and answers go to <b>{saved}</b>.</p>
+        <div className="pj-acts"><button className="pj-btn" onClick={() => setEditing(true)}>Change</button>
+          <button className="pj-btn" disabled={busy} onClick={() => save("")}>Stop emails</button></div>
+      </> : <>
+        <p>Leave your address and Tarek can send you what changed, and answers to what you ask. Only Tarek sees it.</p>
+        <form noValidate onSubmit={e => { e.preventDefault(); if (email.trim() && !busy) save(email.trim()); }}>
+          <input type="email" autoComplete="email" inputMode="email" aria-label="Your email" placeholder="you@example.com"
+                 value={email} onChange={e => setEmail(e.target.value)} />
+          <button className="pj-btn solid" disabled={busy || !email.trim()}>{busy ? "Saving" : "Save"}</button>
+          {editing && <button type="button" className="pj-btn" onClick={() => { setEditing(false); setEmail(saved ?? ""); setErr(""); }}>Cancel</button>}
+        </form>
+      </>}
+      {err && <p className="pj-err" role="alert">{err}</p>}
+    </section>
+  );
+}
+
 /** A reader's own questions, with the answers. */
 export function Mine({ list }: { list: Message[] | null }) {
   if (!list?.length) return null;
@@ -176,6 +218,58 @@ function Item({ m, load }: { m: Message; load: () => Promise<void> }) {
       )}
       {err && <p className="pj-err" role="alert">{err}</p>}
     </li>
+  );
+}
+
+/** The latest news to everybody with an address. Until a mailbox is connected
+ *  it opens the owner's own mail app with the same words, so nobody waits. */
+export function SendNews({ people, onSent }: {
+  people: { id: string; name: string; email: string | null }[]; onSent: () => Promise<void>;
+}) {
+  const [at, setAt] = useState<{ news: { day: string; lines: string[] } | null; connected: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState("");
+  const to = people.filter(p => p.email);
+  async function show() {
+    setSaid(""); setOpen(true);
+    const r = await fetch("/api/project/mail", { cache: "no-store" }).then(x => x.json()).catch(() => null);
+    if (r?.ok) setAt(r); else { setOpen(false); setSaid("That did not load. Try again."); }
+  }
+  if (!open) return (
+    <div className="pj-alerts"><h3>Email what changed</h3>
+      {to.length ? <><p>To {to.map(p => p.name).join(" and ")}.</p><button className="pj-btn solid" onClick={show}>Look before sending</button></>
+        : <p>Nobody has an address yet. Add one next to a name above, or ask them to write it on their own page.</p>}
+      {said && <p role="status">{said}</p>}</div>
+  );
+  if (!at) return <div className="pj-alerts"><h3>Email what changed</h3><p>Loading</p></div>;
+  const words = (name: string) => `Hi ${name},\n\n${note.trim() ? note.trim() + "\n\n" : ""}${at.news?.lines.map(l => `- ${l}`).join("\n")}\n\nThe whole page: ${window.location.origin}/project\nIf it asks for a key, open the personal link you were sent.`;
+  return (
+    <div className="pj-alerts">
+      <h3>Email what changed</h3>
+      {!at.news ? <p>There is nothing under What changed yet.</p> : <>
+        <p>This goes out, from {at.news.day}:</p>
+        <ul className="pj-ul">{at.news.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+        <textarea aria-label="Your own words, if you like" placeholder="Add your own words, if you like" maxLength={2000}
+                  value={note} onChange={e => setNote(e.target.value)} />
+        <div className="pj-acts">
+          {at.connected ? <button className="pj-btn solid" disabled={busy} onClick={async () => {
+            setBusy(true); setSaid("");
+            const r = await send("mail", "POST", { action: "send", note });
+            setBusy(false);
+            if (!r.ok) { setSaid("Nothing was sent. Try again."); return; }
+            setSaid([r.sent.length && `Sent to ${r.sent.join(" and ")}.`, r.failed.length && `Did not reach ${r.failed.join(" and ")}. Check the address.`].filter(Boolean).join(" "));
+            if (!r.failed.length) { setOpen(false); setNote(""); }
+            await onSent();
+          }}>{busy ? "Sending" : `Send to ${to.map(p => p.name).join(" and ")}`}</button>
+            : to.map(p => <a key={p.id} className="pj-btn solid" href={`mailto:${encodeURIComponent(p.email!)}?subject=${encodeURIComponent(`Automology: what changed, ${at.news!.day}`)}&body=${encodeURIComponent(words(p.name))}`}>Write to {p.name}</a>)}
+          <button className="pj-btn" onClick={() => setOpen(false)}>Close</button>
+        </div>
+        {!at.connected && <p>These open in your own mail app, ready to send. Once a mailbox is connected on the Platform page, one button sends to everybody.</p>}
+      </>}
+      {said && <p role="status">{said}</p>}
+    </div>
   );
 }
 

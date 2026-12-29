@@ -106,8 +106,10 @@ function can exist and still throw the moment it's used.
 | 0071 | files for the project page |
 | 0072 | the platform's own mailbox |
 | 0073 | payroll: pay records, a monthly run with approval, payslips with a breakdown |
+| 0074 | questions, feedback and guides on the project page |
 | 0075 | finance: expenses, staff claims paid through payroll, the month's money; payroll approval recomputes first |
 | 0076 | finance: the same claim or expense twice within ten minutes is one |
+| 0078 | project page: updates by email, and room for the design answers |
 
 Several numbers are used twice, because more than one piece of work was under way
 at once. Files that share a number do not depend on each other and run in the
