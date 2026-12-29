@@ -60,6 +60,7 @@ GitHub's web UI by hand.
 | `CRON_SECRET` | set | Confirmed live: `/api/health` reports `"cron":"set"` |
 | `STRIPE_SECRET_KEY` | not set | |
 | `STRIPE_WEBHOOK_SECRET` | not set | Webhook rejects everything without it |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | not set | Optional. Owner alerts derive their keys from the service role key without them; setting them later makes every device turn alerts on again |
 
 ---
 
@@ -108,6 +109,9 @@ the better signal, because it calls things.
   still fails to resolve. `0024_random_fallback.sql` removed the dependency;
   don't reintroduce it. (The note here used to say pgcrypto wasn't enabled at
   all. It is — the advice was right for the wrong reason.)
+- **Middleware guards every path that starts with `/dashboard`**, files
+  included: `/dashboard.webmanifest` was redirected to the login page. Public
+  files belong under another name (`/automology.webmanifest`).
 - **Vercel Hobby allows one cron run per day.** Asking for more fails the whole
   deployment. `vercel.json` is set to daily; `CRON.md` explains the free
   workaround with an external scheduler.
@@ -279,8 +283,19 @@ itself: reply saved, poll returns it, the agent stays silent while held and
 answers after the hand-back, a guessable `wa:` session is refused, the inbox
 API refuses a signed-out request. Not yet verified: the page in a signed-in
 browser, and Telegram/WhatsApp delivery (no business has a channel connected).
-Not built: notifying the owner that someone is waiting, assigning a
-conversation to one person, internal notes.
+Not built: assigning a conversation to one person, internal notes.
+
+**Owner alerts are built (0068).** Web Push to every device whose login may
+handle chats, when a conversation is escalated or a customer writes while a
+person holds it; one alert per conversation per two minutes. "Alert me on this
+device" is in the inbox header and the sidebar. Keys derive from the service
+role key unless `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` are set. Before this,
+every escalation email had failed (domain unverified), so owners heard nothing.
+Verified 29 Dec: offline, the VAPID token verifies and the payload decrypts;
+on the preview, an escalation sent the alert to Google's push service, which
+answered "gone" for the dummy device, and the device was removed. Not verified:
+a notification arriving on a real phone (headless Chromium has no push
+service). An iPhone must add the dashboard to the Home Screen first.
 
 **Blocked on a key, not code:** email that arrives, and payments. `CRON_SECRET`
 is now set and live. For email, DNS for `automology.com` is at Cloudflare and
