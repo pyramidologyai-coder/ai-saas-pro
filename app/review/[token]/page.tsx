@@ -5,14 +5,16 @@
  *
  * The order matters: score first, comment after. Asking for a comment up front
  * makes people close the tab, and a score with no comment is still useful. A
- * poor score changes the follow-up copy — it's an apology and a promise to
- * call, not a request to post it publicly.
+ * poor score changes the follow-up copy: an apology, not a request to post it
+ * publicly. It says the business has been told, which is what happens, and not
+ * that somebody will ring, which nobody here can promise for them.
  */
 
 import { BrandGround } from "@/components/BrandGround";
 import { Dots } from "@/components/Dots";
 import { brandVars } from "@/lib/colour";
 import { useEffect, useState } from "react";
+import { WORDS, dirOf, fill, localWhen, useCustomerLang, type LangCode } from "@/lib/customer-words";
 
 type Data = {
   ok: boolean; already?: number | null; reason?: string;
@@ -25,6 +27,7 @@ type Data = {
 
 export default function Review({ params }: { params: { token: string } }) {
   const token = params.token;
+  const lang = useCustomerLang();
   const [d, setD] = useState<Data | null>(null);
   const [score, setScore] = useState(0);
   const [hover, setHover] = useState(0);
@@ -35,10 +38,11 @@ export default function Review({ params }: { params: { token: string } }) {
 
   useEffect(() => {
     fetch(`/api/review?token=${encodeURIComponent(token)}`)
-      .then(r => r.json()).then(setD).catch(() => setD({ ok: false }));
+      .then(r => r.json()).then(setD).catch(() => setD({ ok: false, reason: "unavailable" }));
   }, [token]);
 
   async function submit(s: number) {
+    const w = WORDS[lang ?? "en"];
     setBusy(true); setErr("");
     try {
       const r = await fetch("/api/review", {
@@ -47,28 +51,31 @@ export default function Review({ params }: { params: { token: string } }) {
       });
       const j = await r.json();
       if (j.ok) setDone({ score: s, followUp: Boolean(j.follow_up) });
-      else setErr("That didn't save. Please try again.");
-    } catch { setErr("Couldn't reach the server."); }
+      else setErr(w.failed);
+    } catch { setErr(w.offline); }
     finally { setBusy(false); }
   }
 
-  if (!d) return <Shell><Dots /></Shell>;
-  // A visit that hasn't happened, or was cancelled, can't be rated (0048).
+  if (!d || !lang) return <Shell lang={lang}><Dots /></Shell>;
+  const t = WORDS[lang];
+  // A visit that hasn't happened, was missed or was cancelled can't be rated.
   // Said plainly, in the business's colours, rather than as a broken link.
-  if (!d.ok && d.business && (d.reason === "not_yet" || d.reason === "cancelled")) {
-    return <Shell color={d.business.color}><div className="rv-card">
-      <h1>{d.reason === "not_yet" ? "Not yet" : "This visit was cancelled"}</h1>
+  if (!d.ok && d.business && ["not_yet", "cancelled", "no_show"].includes(d.reason ?? "")) {
+    return <Shell color={d.business.color} lang={lang}><div className="rv-card">
+      <h1 className="rv-say">{d.reason === "not_yet" ? t.notYet : d.reason === "cancelled" ? t.visitCancelled : t.visitMissed}</h1>
       <p className="rv-lede">
         {d.reason === "not_yet"
-          ? `You can rate your visit to ${d.business.name} once it has happened.${d.when ? ` It is booked for ${d.when}.` : ""}`
-          : `There's nothing to rate for a cancelled visit to ${d.business.name}.`}
+          ? `${fill(t.notYetBody, { business: d.business.name })}${d.when ? ` ${fill(t.bookedFor, { when: localWhen(d.when, lang) })}` : ""}`
+          : t.nothingToRate}
       </p>
     </div></Shell>;
   }
   if (!d.ok || !d.business) {
-    return <Shell><div className="rv-card">
-      <h1>We couldn&apos;t find that visit</h1>
-      <p className="rv-lede">The link may be old. Nothing to worry about.</p>
+    // Our fault and a dead link are different: only one is worth trying again.
+    const down = d.reason === "unavailable";
+    return <Shell lang={lang}><div className="rv-card">
+      <h1 className="rv-say">{down ? t.down : t.noVisit}</h1>
+      <p className="rv-lede">{down ? t.downBody : t.noVisitBody}</p>
     </div></Shell>;
   }
 
@@ -78,16 +85,14 @@ export default function Review({ params }: { params: { token: string } }) {
   if (done || d.already) {
     const s = done?.score ?? d.already!;
     return (
-      <Shell color={C}>
-        <div className="rv-card rv-done">
+      <Shell color={C} lang={lang}>
+        <div className="rv-card rv-done" role="status">
           <div className="rv-tick" >✓</div>
-          <h1>{s >= 4 ? "Thank you" : "Thank you for telling us"}</h1>
+          <h1 className="rv-say">{s >= 4 ? t.thanks : t.thanksTell}</h1>
           <p className="rv-lede">
             {done?.followUp
-              ? `We're sorry it wasn't better. Someone from ${b.name} will call you — we'd rather fix it than leave it.`
-              : s >= 4
-                ? `We're glad it went well. See you next time.`
-                : `We've passed this on to ${b.name}.`}
+              ? fill(t.sorry, { business: b.name })
+              : s >= 4 ? t.glad : fill(t.passedOn, { business: b.name })}
           </p>
         </div>
       </Shell>
@@ -95,7 +100,7 @@ export default function Review({ params }: { params: { token: string } }) {
   }
 
   return (
-    <Shell color={C}>
+    <Shell color={C} lang={lang}>
       <div className="rv-card">
         <header className="rv-head">
           {b.logo_url
@@ -103,13 +108,13 @@ export default function Review({ params }: { params: { token: string } }) {
             : <span className="rv-mark" >{b.name.charAt(0)}</span>}
           <div>
             <div className="rv-biz">{b.name}</div>
-            {v && <div className="rv-sub">{v.service ?? "Your visit"} · {v.when}</div>}
+            {v && <div className="rv-sub"><bdi>{v.service ?? t.yourVisit}</bdi> · <bdi>{localWhen(v.when, lang)}</bdi></div>}
           </div>
         </header>
 
-        <h1>How was it?</h1>
+        <h1>{t.howWasIt}</h1>
         <p className="rv-lede">
-          {v?.with ? `You saw ${v.with}. ` : ""}One tap is enough.
+          {v?.with ? `${fill(t.youSaw, { name: v.with })} ` : ""}{t.oneTap}
         </p>
 
         <div className="rv-stars" onMouseLeave={() => setHover(0)}>
@@ -117,7 +122,7 @@ export default function Review({ params }: { params: { token: string } }) {
             <button key={n} disabled={busy}
               onMouseEnter={() => setHover(n)}
               onClick={() => { setScore(n); if (n >= 4) submit(n); }}
-              aria-label={`${n} out of 5`}
+              aria-label={fill(t.stars, { n })}
               className={(hover || score) >= n ? "on" : ""}>
               ★
             </button>
@@ -127,28 +132,26 @@ export default function Review({ params }: { params: { token: string } }) {
         {/* Only ask why when the answer is likely to be useful. */}
         {score > 0 && score <= 3 && (
           <div className="rv-more">
-            <p className="rv-lede">
-              Sorry to hear that. What went wrong? It goes straight to the owner.
-            </p>
+            <p className="rv-lede">{t.whatWrong}</p>
             <textarea rows={3} value={comment} autoFocus
                       onChange={e => setComment(e.target.value)}
-                      placeholder="Optional — but it helps" />
+                      aria-label={t.optional} placeholder={t.optional} />
             <button className="rv-btn"  disabled={busy}
                     onClick={() => submit(score)}>
-              {busy ? "Sending…" : "Send"}
+              {busy ? t.sending : t.send}
             </button>
           </div>
         )}
 
-        {err && <p className="rv-err">{err}</p>}
+        {err && <p className="rv-err" role="alert">{err}</p>}
       </div>
     </Shell>
   );
 }
 
-function Shell({ children, color }: { children: React.ReactNode; color?: string }) {
+function Shell({ children, color, lang }: { children: React.ReactNode; color?: string; lang: LangCode | null }) {
   return (
-    <div className={`rv ${color ? "own" : ""}`} style={brandVars(color, "#0B0B0B") as React.CSSProperties}>
+    <div className={`rv ${color ? "own" : ""}`} dir={dirOf(lang)} lang={lang ?? undefined} style={brandVars(color, "#0B0B0B") as React.CSSProperties}>
       {color && <BrandGround />}
       <main>{children}</main>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
@@ -172,6 +175,9 @@ const CSS = `
 .rv-biz{font-weight:700;font-size:16px;letter-spacing:-.02em}
 .rv-sub{font-size:13px;color:var(--mut);margin-top:2px}
 .rv h1{font-weight:650;font-size:clamp(48px,12vw,64px);letter-spacing:-.04em;line-height:.95;margin:0 0 12px}
+/* A sentence rather than three words, and longer still in Malay. */
+.rv h1.rv-say{font-size:clamp(34px,9vw,46px);line-height:1.02;text-wrap:balance}
+.rv[dir=rtl] :is(h1,h1.rv-say,.rv-biz){letter-spacing:0;line-height:1.35}
 .rv-lede{font-size:16px;color:var(--mut);line-height:1.5;margin:0 0 22px}
 .rv-stars{display:flex;justify-content:space-between;gap:6px;margin:6px 0 2px}
 .rv-stars button{color:#DEDEDE;background:none;border:0;font-size:clamp(42px,11vw,52px);line-height:1;cursor:pointer;padding:2px;
