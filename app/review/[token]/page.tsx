@@ -9,6 +9,9 @@
  * call, not a request to post it publicly.
  */
 
+import { BrandGround } from "@/components/BrandGround";
+import { Dots } from "@/components/Dots";
+import { brandVars } from "@/lib/colour";
 import { useEffect, useState } from "react";
 
 type Data = {
@@ -49,7 +52,7 @@ export default function Review({ params }: { params: { token: string } }) {
     finally { setBusy(false); }
   }
 
-  if (!d) return <Shell><p className="rv-quiet">…</p></Shell>;
+  if (!d) return <Shell><Dots /></Shell>;
   // A visit that hasn't happened, or was cancelled, can't be rated (0048).
   // Said plainly, in the business's colours, rather than as a broken link.
   if (!d.ok && d.business && (d.reason === "not_yet" || d.reason === "cancelled")) {
@@ -77,7 +80,7 @@ export default function Review({ params }: { params: { token: string } }) {
     return (
       <Shell color={C}>
         <div className="rv-card rv-done">
-          <div className="rv-tick" style={{ background: C }}>✓</div>
+          <div className="rv-tick" >✓</div>
           <h1>{s >= 4 ? "Thank you" : "Thank you for telling us"}</h1>
           <p className="rv-lede">
             {done?.followUp
@@ -97,7 +100,7 @@ export default function Review({ params }: { params: { token: string } }) {
         <header className="rv-head">
           {b.logo_url
             ? <img src={b.logo_url} alt="" className="rv-logo" />
-            : <span className="rv-mark" style={{ background: C }}>{b.name.charAt(0)}</span>}
+            : <span className="rv-mark" >{b.name.charAt(0)}</span>}
           <div>
             <div className="rv-biz">{b.name}</div>
             {v && <div className="rv-sub">{v.service ?? "Your visit"} · {v.when}</div>}
@@ -115,7 +118,7 @@ export default function Review({ params }: { params: { token: string } }) {
               onMouseEnter={() => setHover(n)}
               onClick={() => { setScore(n); if (n >= 4) submit(n); }}
               aria-label={`${n} out of 5`}
-              style={{ color: (hover || score) >= n ? C : "#E0E0EA" }}>
+              className={(hover || score) >= n ? "on" : ""}>
               ★
             </button>
           ))}
@@ -130,7 +133,7 @@ export default function Review({ params }: { params: { token: string } }) {
             <textarea rows={3} value={comment} autoFocus
                       onChange={e => setComment(e.target.value)}
                       placeholder="Optional — but it helps" />
-            <button className="rv-btn" style={{ background: C }} disabled={busy}
+            <button className="rv-btn"  disabled={busy}
                     onClick={() => submit(score)}>
               {busy ? "Sending…" : "Send"}
             </button>
@@ -145,7 +148,8 @@ export default function Review({ params }: { params: { token: string } }) {
 
 function Shell({ children, color }: { children: React.ReactNode; color?: string }) {
   return (
-    <div className="rv" style={{ "--c": color ?? "#3A2EFF" } as React.CSSProperties}>
+    <div className={`rv ${color ? "own" : ""}`} style={brandVars(color, "#0B0B0B") as React.CSSProperties}>
+      {color && <BrandGround />}
       <main>{children}</main>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>
@@ -153,37 +157,38 @@ function Shell({ children, color }: { children: React.ReactNode; color?: string 
 }
 
 const CSS = `
-.rv{--ink:#0B0B14;--mut:#55556A;--fade:#9C9CB0;--line:#E6E6EE;--wash:#F5F5F9;
+.rv{--ink:#0B0B0B;--mut:#575757;--fade:#767676;--line:#E8E8E8;--wash:#F5F5F5;
   --spring:cubic-bezier(.34,1.35,.64,1);--ease:cubic-bezier(.22,1,.36,1);
-  min-height:100vh;color:var(--ink);font-family:"Geist",system-ui,sans-serif;
-  background:radial-gradient(circle at 1px 1px,rgba(11,11,20,.12) 1px,transparent 1.5px) 0 0/20px 20px,var(--wash);
+  min-height:100vh;color:var(--ink);font-family:"Outfit",system-ui,sans-serif;
+  background:var(--wash);
   display:flex;align-items:center;justify-content:center;padding:24px 18px}
-.rv main{width:100%;max-width:440px}
+.rv main{position:relative;z-index:1;width:100%;max-width:440px}
 .rv-quiet{text-align:center;color:var(--fade)}
 .rv-card{background:#fff;border-radius:24px;padding:clamp(24px,5vw,34px);animation:rvIn .6s var(--ease) both;
-  box-shadow:0 0 0 1px rgba(11,11,20,.07),0 40px 70px -30px rgba(11,11,20,.35)}
+  box-shadow:0 30px 60px -30px rgba(0,0,0,.45)}
 .rv-head{display:flex;align-items:center;gap:12px;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:24px}
 .rv-logo{width:42px;height:42px;border-radius:12px;object-fit:cover}
-.rv-mark{width:42px;height:42px;border-radius:12px;color:#fff;display:grid;place-items:center;font-size:18px;font-weight:760}
+.rv-mark{background:var(--c);width:42px;height:42px;border-radius:12px;color:var(--on);display:grid;place-items:center;font-size:18px;font-weight:650}
 .rv-biz{font-weight:700;font-size:16px;letter-spacing:-.02em}
 .rv-sub{font-size:13px;color:var(--mut);margin-top:2px}
-.rv h1{font-weight:780;font-size:clamp(36px,8vw,48px);letter-spacing:-.05em;line-height:.95;margin:0 0 12px}
+.rv h1{font-weight:650;font-size:clamp(48px,12vw,64px);letter-spacing:-.04em;line-height:.95;margin:0 0 12px}
 .rv-lede{font-size:16px;color:var(--mut);line-height:1.5;margin:0 0 22px}
 .rv-stars{display:flex;justify-content:space-between;gap:6px;margin:6px 0 2px}
-.rv-stars button{background:none;border:0;font-size:clamp(42px,11vw,52px);line-height:1;cursor:pointer;padding:2px;
+.rv-stars button{color:#DEDEDE;background:none;border:0;font-size:clamp(42px,11vw,52px);line-height:1;cursor:pointer;padding:2px;
   transition:transform .45s var(--spring),color .15s}
+.rv-stars button.on{color:var(--c)}
 .rv-stars button:hover:not(:disabled){transform:translateY(-3px) scale(1.12)}
 .rv-stars button:active:not(:disabled){transform:scale(.9)}
 .rv-more{margin-top:22px;padding-top:22px;border-top:1px solid var(--line);animation:rvIn .5s var(--ease) both}
 .rv textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;font-family:inherit;
   background:#fff;resize:vertical;line-height:1.5;margin-bottom:12px;transition:border-color .2s,box-shadow .2s}
 .rv textarea:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 4px var(--wash)}
-.rv-btn{width:100%;height:50px;color:#fff;border:0;border-radius:12px;font-size:15.5px;font-weight:650;cursor:pointer;font-family:inherit;
+.rv-btn{width:100%;height:52px;background:var(--c);color:var(--on);border:0;border-radius:99px;font-size:15.5px;font-weight:650;cursor:pointer;font-family:inherit;
   transition:transform .45s var(--spring),filter .2s}
 .rv-btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08)}
 .rv-btn:disabled{opacity:.4;cursor:default}
 .rv-done{text-align:center}
-.rv-tick{width:64px;height:64px;border-radius:20px;color:#fff;display:grid;place-items:center;font-size:28px;margin:0 auto 22px;
+.rv-tick{width:64px;height:64px;border-radius:50%;background:var(--c);color:var(--on);display:grid;place-items:center;font-size:28px;margin:0 auto 22px;
   animation:rvPop .7s var(--spring) both}
 .rv-err{font-size:14px;color:#D93A2B;background:#FDECEA;padding:10px 14px;border-radius:12px;margin:14px 0 0}
 .rv button:focus-visible,.rv textarea:focus-visible{outline:2px solid var(--c);outline-offset:2px}

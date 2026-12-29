@@ -19,6 +19,11 @@ story (problem, solution, market, honest opinion) was published as a Claude
 artifact, "Automology — Where We Are".
 
 **Going live (27 Dec 2026) — investor demo 1 January 2027**
+- 🟢 **Project status page, 28 Dec: `/project`** (`db/0066_project_page.sql`, run live).
+  What is done, what is left, agents, pricing, design, system and security, with
+  live counts. The owner opens it from Platform, edits the text there and makes a
+  personal link for each person. The text is in `project_sections`, not in this
+  repository, because the repository is public. Update it when things change.
 - ✅ `main` created and `master` replaced with the real project. Old project
   kept at `legacy-master-archive`; `v1.0.0` tagged as a version to return to.
 - ✅ **Production works (27 Dec, `v1.1.0`).** The Supabase, Gemini, model and
@@ -37,6 +42,49 @@ artifact, "Automology — Where We Are".
   on for `damai-clinic` and `pyramidology-4`, and old alerts are waiting in the
   outbox. Clear those before switching cron back on.
 
+- 🟢 **Clean edges, no gradients, 28 Dec, preview.** The gradient was tried on
+  27 Dec and Tarek did not like the shading. The receptionist now stands in a
+  frame: a photograph untouched with the second colour as one line under it, or
+  the Simple figure in the first colour on the second. Do not bring back glows
+  or photographs that melt into the colour.
+- 🟢 **The page's opening screen on a phone is the same room, 27 Dec, preview.**
+  The receptionist fills the screen with the headline standing in it, so opening
+  the chat changes only the words. The footer has the Simple man cut into it.
+  - Fixed on the way: the page header never stuck to the top while scrolling;
+    dark greens and reds were treated as black and lost their second colour.
+  - Damai's saved colour is now deep forest `#0B3B2E` (was blue). Same database
+    as production, so the live page has the new colour with the old design.
+- 🟢 **The customer chat is a room, 27 Dec, on the preview only.** One component,
+  `components/ChatRoom.tsx`, on the business's page and in the website widget.
+  Their colour edge to edge; the Simple man greets large, then steps back into
+  the wall; a photograph melts into the colour like a video call.
+  - A saved booking arrives as a ticket (calendar file, change or cancel,
+    directions) and refused times come with free ones as buttons. Both are drawn
+    from the diary, not from the model's wording. Price list one tap away.
+  - Fixed on the way: tapping a service on a phone sent the message into a
+    closed chat; the widget's close button sat on top of Send on a computer;
+    leaving and coming back emptied the chat.
+  - Not yet checked: a real phone, and the calendar file in WhatsApp's or
+    Instagram's own browser.
+- 🟢 **Every page redesigned, 27 Dec, on the preview only.** No blue and no
+  Geist (Tarek turned both down). Automology itself is black, white and Outfit;
+  colour comes from the businesses, with the Simple man cut huge into it.
+  Landing, sign-in, signup, dashboard, chats, customer pages, bookings, portal,
+  reviews, staff, agency, group, master, 404 and error pages.
+  - Fixed on the way: fields drew at 13px because their font rule was invalid
+    (iPhones zoom on tap at that size); clients' shared links and tabs carried
+    Automology's name; phone modules rail, opening hours, finance figures and
+    the chats list broke on a phone; Copy buttons said nothing.
+  - Checked in a browser with sample data at 390 and 1440 wide. Not yet checked:
+    signed in with real data, on a real phone, or the email templates.
+  - Before this round: branch `draft-geist-blue`.
+- ✅ **Sign-in codes and money hidden by role (27 Dec).** Every role was sent
+  the owner's and the team's codes. Codes now go to the owner only, money to
+  owner and manager, cut on the server in `lib/role-view.ts`. Codes seen before
+  this still work, so a real clinic should start with fresh ones.
+- ✅ **WhatsApp and Telegram for paying businesses, and "mark paid" (27 Dec).**
+  Messages to a business off trial were refused by the website check. Tested end
+  to end with stand-ins for Meta and Telegram; not yet with a real number.
 - ✅ **"Mark handled" in Chats never worked; fixed 27 Dec (`0060`).**
   `resolve_escalation()` wrote a `resolved_by` column no migration had added,
   so it failed on every call and no escalation had ever been closed. Applied
@@ -349,7 +397,7 @@ part that actually matters.
 | Item | Doc says | Live truth today |
 |---|---|---|
 | **Bookings save** | Built, verified | ⛔ **Broken** — agent says "booked", 0 rows saved. Fix (token limit) pending a clean deploy. |
-| **Unified inbox** | Built | ⬜ No `/inbox` route deployed; only a `/chats` page. |
+| **Unified inbox** | Built | 🟡 `/dashboard/<slug>/inbox` since 0064 (28 Dec): read and reply, 30-minute hold, hand back. No notifications or assignment yet. |
 | **Signup business types** | Self-serve signup: Built | ⛔ Also offers **internal** roles (owner/finance/hr/payroll) as public business types. |
 | **Google on login** | — | ⛔ Button missing on the live page (backend works; old build deployed). |
 | **Reminders / automations** | Needs `CRON_SECRET` | 🔑 `CRON_SECRET` is now **set** — so reminders are unblocked on the key, still blocked on email delivery + Vercel's 1-run/day limit. |
@@ -406,7 +454,7 @@ and running the test set — *after* booking is fixed.
 
 - 🟢 **Built:** Home, Calendar/Bookings, Knowledge Base, AI Workforce, Business Settings, Team & Access, Analytics, Finance & Wallet, Integrations, Audit Log, Branches, Billing, Reviews, Automations, Marketing
 - 🟡 **Partial:** Channels, Customers/CRM (records but no screen), Social Media, HR (agent only)
-- ⛔/⬜ **Inbox:** doc says built, **no live route** — treat as not built
+- 🟡 **Inbox:** first slice live on the preview (0064); see CLAUDE.md for what is verified
 - ⬜ **Not built:** Support Tickets, Sales Pipeline, Loyalty, Operations, Voice & Calls
 
 ## Master admin — 16 sections
@@ -446,10 +494,23 @@ pages here, so it touches several of the pages above.
 
 ---
 
+## Team chat
+
+- 🟢 **One group for people and AI employees** (0067, 28 Dec) — dashboard, Team chat;
+  employees join at `/staff/<slug>` with their own code. Pick who answers or write
+  `@Name`; agents can call each other in, five replies at most. Owner insights,
+  payroll and finance are kept out, because every employee reads the room.
+  Tested against a stand-in model; real Gemini replies still want a look.
+- ⬜ No notification when somebody writes: the chat has to be open. **(M)**
+
+---
+
 ## Connections & infrastructure
 
 - ✅ **Payments (Stripe)** — connected and verified live end-to-end (19 Dec, test
   mode). See the detailed note higher up.
+  Starting a checkout needs the business's owner or manager, signed in (28 Dec);
+  before that the route checked nobody.
 - 🔑 **Email deliverability** — key set, sending domain unverified → spam.
   Diagnosed 19 Dec: Resend has **two subdomains, both "Failed"** —
   `support.automology.com` and `contact.automology.com` — because their DNS
@@ -489,7 +550,7 @@ pages here, so it touches several of the pages above.
 9. **Day 10** — Wire weekly/monthly report delivery + the daily "AI speaks first" summary (now email works).
 
 ### Week 3 — polish + stretch
-10. Build the unified inbox page (the module the doc already claims).
+10. ~~Build the unified inbox page~~ First slice done (0064). Next: tell the owner someone is waiting.
 11. Voice via the free browser API.
 12. Fold in the login/landing/customer-page redesign from the design chat (agree file ownership first).
 13. Error monitoring (so failures stop being silent) + a staging environment.

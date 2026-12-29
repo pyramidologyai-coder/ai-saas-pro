@@ -3,10 +3,11 @@
  *
  *   simple            Archivo, condensed and at its heaviest, so it can be set
  *                     huge without running off a phone
- *   portrait, photo   Geist, the same face as the text, set large and tight
+ *   portrait, photo   Outfit, the same face as the text, set large and tight
  *
- * No serif, no script and no Bricolage on these pages: Tarek has turned all
- * three down, the serif more than once. Text is Geist on every look.
+ * No serif, no script, no Bricolage and no Geist on these pages: Tarek has
+ * turned all four down, the serif more than once. Text is Outfit on every look,
+ * and the root layout already loads it.
  *
  * None of these covers Arabic or Chinese, so each has a partner of the same
  * weight and temper. Those are fetched only when the page is in that language;
@@ -16,9 +17,9 @@ import type { LookStyle } from "@/lib/looks";
 import type { LangCode } from "@/lib/i18n";
 
 const LATIN: Record<LookStyle, string> = {
-  simple: "family=Geist:wght@400..700&family=Archivo:wdth,wght@62..125,700..900",
-  portrait: "family=Geist:wght@400..700",
-  photo: "family=Geist:wght@400..700",
+  simple: "family=Archivo:wdth,wght@62..125,700..900",
+  portrait: "family=Outfit:wght@400..700",
+  photo: "family=Outfit:wght@400..700",
 };
 const ARABIC: Record<LookStyle, string> = {
   simple: "family=Alexandria:wght@800",
@@ -38,8 +39,8 @@ export function lookFontHref(style: LookStyle, lang: LangCode): string {
 
 export const LOOK_FACE: Record<LookStyle, string> = {
   simple: '"Archivo", "Alexandria", "Noto Sans SC", system-ui, sans-serif',
-  portrait: '"Geist", "IBM Plex Sans Arabic", "Noto Sans SC", system-ui, sans-serif',
-  photo: '"Geist", "IBM Plex Sans Arabic", "Noto Sans SC", system-ui, sans-serif',
+  portrait: '"Outfit", "IBM Plex Sans Arabic", "Noto Sans SC", system-ui, sans-serif',
+  photo: '"Outfit", "IBM Plex Sans Arabic", "Noto Sans SC", system-ui, sans-serif',
 };
 
 /** How heavy each look sets its display face. */

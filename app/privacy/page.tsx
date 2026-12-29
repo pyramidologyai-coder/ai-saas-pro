@@ -122,9 +122,9 @@ export default function Privacy() {
 
 const CSS = `
 .lg {
-  --ink: #0B0B14; --mut: #55556A; --fade: #9C9CB0; --line: #E6E6EE; --b: #3A2EFF;
+  --ink: #0B0B0B; --mut: #575757; --fade: #767676; --line: #E8E8E8; --b: #0B0B0B;
   min-height: 100vh; background: #fff; color: var(--ink);
-  font-family: "Geist", system-ui, sans-serif;
+  font-family: "Outfit", "Alexandria", system-ui, sans-serif;
 }
 .lg-head {
   position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
@@ -133,14 +133,14 @@ const CSS = `
   -webkit-backdrop-filter: blur(16px) saturate(170%);
 }
 .lg-logo { text-decoration: none; color: var(--ink); }
-.lg-cta { font-size: 14px; font-weight: 600; color: var(--b); text-decoration: none; }
+.lg-cta { font-size: 16px; font-weight: 600; color: var(--b); text-decoration: none; }
 .lg-cta:hover { text-decoration: underline; }
-.lg-body { max-width: 680px; margin: 0 auto; padding: clamp(40px, 7vw, 80px) clamp(20px, 5vw, 24px) 100px; }
-.lg-kick { display: block; font: 500 11px "Geist Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--b); margin-bottom: 12px; }
-.lg-body h1 { font-weight: 780; font-size: clamp(34px, 5vw, 48px); line-height: 1; letter-spacing: -.04em; margin: 0; }
-.lg-upd { font-size: 13.5px; color: var(--fade); margin: 12px 0 36px; }
-.lg-body h2 { font-weight: 700; font-size: 20px; letter-spacing: -.02em; margin: 36px 0 10px; }
-.lg-body p { font-size: 16px; line-height: 1.65; color: var(--mut); margin: 0 0 16px; }
+.lg-body { max-width: 720px; margin: 0 auto; padding: clamp(40px, 7vw, 80px) clamp(20px, 5vw, 24px) 100px; }
+.lg-kick { display: block; font-size: 17px; font-weight: 500; color: var(--mut); margin-bottom: 16px; }
+.lg-body h1 { font-weight: 600; font-size: clamp(56px, 9vw, 112px); line-height: 1; letter-spacing: -.04em; margin: 0; }
+.lg-body .lg-upd { font-size: 16px; color: var(--fade); margin: 34px 0 48px; }
+.lg-body h2 { font-weight: 600; font-size: 28px; letter-spacing: -.03em; line-height: 1.1; margin: 52px 0 14px; }
+.lg-body p { font-size: 18px; line-height: 1.6; color: var(--mut); margin: 0 0 16px; }
 .lg-body a { color: var(--ink); text-decoration: underline; }
 .lg-body a:hover { color: var(--b); }
 .lg-foot { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 14px; }

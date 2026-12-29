@@ -24,9 +24,9 @@ export function Logo({ dark = false, size = 28, markOnly = false }:
       {!markOnly && (
         <span style={{
           fontFamily: brand.font.display,
-          fontWeight: 760,
+          fontWeight: 650,
           fontSize: size,
-          letterSpacing: "-0.045em",
+          letterSpacing: "-0.04em",
           color: dark ? "#FFFFFF" : brand.color.ink,
         }}>
           Automology

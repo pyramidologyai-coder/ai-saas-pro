@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { Dots } from "@/components/Dots";
 import { Logo } from "@/components/Logo";
 
 type Health = {
@@ -83,7 +84,7 @@ export default function MasterPortal() {
     }
   }, [tab, s]);
 
-  if (!d) return <Shell><div className="ms-quiet">Loading</div></Shell>;
+  if (!d) return <Shell><Dots /></Shell>;
   if (!d.ok) return <Shell><div className="ms-quiet">
     Platform view needs the master password.
   </div></Shell>;
@@ -115,6 +116,7 @@ export default function MasterPortal() {
           <button className={tab === "email" ? "on" : ""} onClick={() => setTab("email")}>
             Email
           </button>
+          <a className="ms-tab" href="/project">Project status</a>
           <button className="ms-out" onClick={async () => {
             await fetch("/api/login", { method: "DELETE" });
             window.location.href = "/login";
@@ -202,8 +204,8 @@ export default function MasterPortal() {
                     <div><b>${Number(x.ai_cost).toFixed(3)}</b><span>cost</span></div>
                   </div>
                   <div className="ms-links">
-                    <a href={`/dashboard/${x.slug}`}>dashboard</a>
-                    <a href={`/demo/${x.slug}`} target="_blank" rel="noreferrer">page ↗</a>
+                    <a href={`/dashboard/${x.slug}`}>Dashboard</a>
+                    <a href={`/demo/${x.slug}`} target="_blank" rel="noreferrer">Page ↗</a>
                   </div>
                 </div>
               );
@@ -214,7 +216,7 @@ export default function MasterPortal() {
       )}
 
       {tab === "shareholder" && (
-        !s ? <div className="ms-quiet">Loading</div> : <Shareholder s={s} />
+        !s ? <Dots /> : <Shareholder s={s} />
       )}
 
       {tab === "email" && <MailPanel />}
@@ -281,10 +283,13 @@ function MailPanel() {
   if (!m) return <div className="ms-quiet">Loading</div>;
   if (!m.ok) return <div className="ms-quiet">Couldn&apos;t load the mailbox settings.</div>;
 
-  const field = { width: "100%", padding: "9px 11px", borderRadius: 8, border: "1px solid var(--line)",
-                  background: "#13131E", color: "inherit", marginTop: 6 } as const;
-  const button = { padding: "9px 16px", borderRadius: 8, border: "1px solid var(--line)",
-                   background: "#1B2740", color: "#fff", cursor: "pointer", marginTop: 10 } as const;
+  // The page's own palette after the redesign: black, white, #161616 cards,
+  // pill buttons like the tabs. No blue.
+  const field = { width: "100%", padding: "10px 14px", borderRadius: 14, border: "1px solid var(--line)",
+                  background: "#161616", color: "inherit", marginTop: 6 } as const;
+  const button = { padding: "8px 16px", borderRadius: 999, border: "1px solid #FFFFFF",
+                   background: "#FFFFFF", color: "#0B0B0B", fontWeight: 600, fontSize: 14, cursor: "pointer",
+                   marginTop: 10 } as const;
 
   return (
     <div style={{ maxWidth: 640 }}>
@@ -324,7 +329,8 @@ function MailPanel() {
         {m.connected ? "Reconnect Google" : "Connect Google"}
       </a>
       {m.connected && (
-        <button style={{ ...button, marginLeft: 8, background: "transparent" }} disabled={busy}
+        <button style={{ ...button, marginLeft: 8, background: "transparent", color: "#FFFFFF",
+                           border: "1px solid var(--line)" }} disabled={busy}
           onClick={() => post({ action: "disconnect" }, "Disconnected. Emails fall back to Resend.")}>Disconnect</button>
       )}
 
@@ -416,96 +422,100 @@ function Shell({ children }: { children: React.ReactNode }) {
 const CSS = `
 *{box-sizing:border-box}
 html,body{margin:0}
-.ms{--ink:#07070D;--mut:#7A7A92;--fade:#A0A0B8;--line:#24243A;--sig:#4ADE9B;
-  min-height:100vh;background:#0B0B14;color:#FFFFFF;
-  font-family:"Geist",system-ui,sans-serif}
+.ms{--ink:#070707;--mut:#B5B5B5;--fade:#A8A8A8;--line:#2B2B2B;--sig:#4ADE9B;
+  min-height:100vh;background:#0B0B0B;color:#FFFFFF;
+  font-family:"Outfit",system-ui,sans-serif}
 .ms-wrap{max-width:1180px;margin:0 auto;padding:clamp(22px,4vw,44px) clamp(16px,4vw,36px) 90px}
 .ms-quiet{padding:110px 0;text-align:center;color:var(--fade)}
 
 .ms-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;
   flex-wrap:wrap;margin-bottom:30px}
 .ms-logo{display:block;height:26px;width:auto}
-.ms-head p{font-size:12.5px;color:var(--fade);margin:4px 0 0}
+.ms-head p{font-size:15px;color:var(--fade);margin:4px 0 0}
 .ms-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .ms-tabs button{background:none;border:1px solid var(--line);color:var(--fade);
-  border-radius:999px;padding:8px 16px;font-size:13px;cursor:pointer;font-family:inherit}
-.ms-tabs button.on{background:#FFFFFF;color:#0B0B14;border-color:#FFFFFF;font-weight:600}
+  border-radius:999px;padding:8px 16px;font-size:15px;cursor:pointer;font-family:inherit}
+.ms-tab{border:1px solid var(--line);color:#FFFFFF;border-radius:999px;padding:8px 16px;font-size:15px;text-decoration:none}
+.ms-tab:hover{border-color:#FFFFFF}
+.ms-tabs button.on{background:#FFFFFF;color:#0B0B0B;border-color:#FFFFFF;font-weight:600}
 .ms-out{opacity:.6}
 
-.ms-alert{background:#2A1614;border:1px solid #5A2A22;border-radius:12px;
+.ms-alert{background:#2A1614;border:1px solid #5A2A22;border-radius:18px;
   padding:14px 17px;margin-bottom:22px;display:flex;flex-wrap:wrap;gap:6px 16px;
-  align-items:baseline;font-size:13px;color:#F2B8AC}
+  align-items:baseline;font-size:15px;color:#F2B8AC}
 .ms-alert b{color:#FF9C86}
 .ms-alert span{color:#D9A79C}
 
 .ms-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
-  gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;
+  gap:1px;background:var(--line);border:1px solid var(--line);border-radius:22px;
   overflow:hidden;margin-bottom:30px}
-.ms-fig{background:#13131E;padding:18px}
-.ms-fig.big{background:#191927}
-.ms-fig-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--fade);
+.ms-fig{background:#161616;padding:18px}
+.ms-fig.big{background:#1E1E1E}
+.ms-fig-l{font-size:15px;color:var(--fade);
   font-weight:600}
-.ms-fig-v{font-weight: 760;font-size:27px;
-  letter-spacing: -.045em;margin-top:6px}
-.ms-fig.big .ms-fig-v{font-size:33px;color:var(--sig)}
-.ms-fig-s{font-size:11.5px;color:var(--fade);margin-top:4px}
+@media (max-width:640px){.ms-figs>:last-child:nth-child(odd){grid-column:1/-1}.ms-figs .ms-fig-v{font-size:34px;white-space:nowrap}}
+.ms-fig-v{font-weight: 500;line-height:1;font-size:40px;
+  letter-spacing: -.04em;margin-top:6px}
+.ms-fig.big .ms-fig-v{font-size:52px;color:var(--sig)}
+.ms-fig-s{font-size:15px;color:var(--fade);margin-top:4px}
 
-.ms-h2{font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:var(--fade);
-  font-weight:600;margin:0 0 14px}
+.ms-h2{font-size:28px;letter-spacing:-.035em;line-height:1.05;color:#fff;
+  font-weight:600;margin:0 0 16px}
 .ms-chart{display:flex;gap:4px;align-items:flex-end;height:110px;
-  background:#13131E;border:1px solid var(--line);border-radius:12px;padding:14px;
+  background:#161616;border:1px solid var(--line);border-radius:18px;padding:14px;
   margin-bottom:28px}
 .ms-chart.tall{height:140px}
 .ms-bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;
   align-items:center;gap:4px;position:relative}
 .ms-bar>div{width:100%;background:var(--sig);border-radius:3px 3px 0 0;
   min-height:2px;transition:height .4s ease;opacity:.85}
-.ms-bar>span{font-size:10px;color:var(--fade);font-variant-numeric:tabular-nums}
-.ms-bar>em{font-size:9px;color:var(--fade);font-style:normal;position:absolute;bottom:-16px}
+.ms-bar>span{font-size:14px;color:var(--fade);font-variant-numeric:tabular-nums}
+.ms-bar>em{font-size:14px;color:var(--fade);font-style:normal;position:absolute;bottom:-16px}
 
 .ms-listhead{display:flex;justify-content:space-between;align-items:center;
   gap:14px;flex-wrap:wrap;margin-bottom:12px}
-.ms-listhead .ms-h2{margin:0}
+.ms-listhead .ms-h2{font-size:28px;letter-spacing:-.035em;line-height:1.05;color:#fff;
+  font-weight:600;margin:0 0 16px}
 .ms-sort{display:flex;gap:5px}
 .ms-sort button{background:none;border:1px solid var(--line);color:var(--fade);
-  border-radius:999px;padding:5px 12px;font-size:11.5px;cursor:pointer;font-family:inherit}
-.ms-sort button.on{background:#FFFFFF;color:#0B0B14;border-color:#FFFFFF}
+  border-radius:999px;padding:5px 12px;font-size:15px;cursor:pointer;font-family:inherit}
+.ms-sort button.on{background:#FFFFFF;color:#0B0B0B;border-color:#FFFFFF}
 
 .ms-list{display:flex;flex-direction:column;gap:6px}
-.ms-row{display:flex;align-items:center;gap:13px;background:#13131E;
-  border:1px solid var(--line);border-radius:12px;padding:14px 16px;flex-wrap:wrap}
+.ms-row{display:flex;align-items:center;gap:13px;background:#161616;
+  border:1px solid var(--line);border-radius:18px;padding:14px 16px;flex-wrap:wrap}
 .ms-dot{width:9px;height:9px;border-radius:50%;flex:none}
 .ms-main{flex:1;min-width:180px}
-.ms-name{font-size:14.5px;font-weight:600;display:flex;align-items:center;
+.ms-name{font-size:17px;font-weight:600;display:flex;align-items:center;
   gap:7px;flex-wrap:wrap}
-.ms-sub{font-size:11.5px;color:var(--fade);margin-top:3px}
-.ms-action{font-size:11.5px;color:#E8B4A4;margin-top:5px}
-.ms-tag{font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;
+.ms-sub{font-size:15px;color:var(--fade);margin-top:3px}
+.ms-action{font-size:15px;color:#E8B4A4;margin-top:5px}
+.ms-tag{font-size:15px;font-weight:600;
   padding:3px 8px;border-radius:999px}
 .ms-tag.good{background:#14332A;color:var(--sig)}
 .ms-tag.warn{background:#33290F;color:#E8C36A}
 .ms-tag.bad{background:#331714;color:#FF9C86}
-.ms-tag.pay{background:#1B2740;color:#8FB4F0}
-.ms-tag.org{background:#241F33;color:#B9A8ED}
+.ms-tag.pay{background:#fff;color:#0B0B0B}
+.ms-tag.org{background:#2B2B2B;color:#E8E8E8}
 .ms-nums{display:flex;gap:18px}
-.ms-nums b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
-.ms-nums span{font-size:9.5px;color:var(--fade);text-transform:uppercase;letter-spacing:.07em}
+.ms-nums b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.ms-nums span{font-size:15px;color:var(--fade);}
 .ms-links{display:flex;flex-direction:column;gap:3px}
-.ms-links a{font-size:11.5px;color:var(--sig);text-decoration:none}
+.ms-links a{font-size:15px;color:var(--sig);text-decoration:none}
 .ms-links a:hover{text-decoration:underline}
-.ms-empty{background:#13131E;border:1px solid var(--line);border-radius:12px;
-  padding:40px;text-align:center;color:var(--fade);font-size:13.5px}
+.ms-empty{background:#161616;border:1px solid var(--line);border-radius:18px;
+  padding:40px;text-align:center;color:var(--fade);font-size:15px}
 
 .ms-share-head{margin-bottom:26px}
-.ms-share-head h1{font-weight: 760;
-  font-size:clamp(26px,4vw,38px);letter-spacing: -.045em;margin:0}
-.ms-share-head p{font-size:13.5px;color:var(--fade);margin:8px 0 0}
-.ms-caveats{background:#13131E;border:1px solid var(--line);border-radius:12px;
+.ms-share-head h1{font-weight: 650;
+  font-size:clamp(46px,8vw,92px);line-height:.92;letter-spacing: -.04em;margin:0}
+.ms-share-head p{font-size:15px;color:var(--fade);margin:8px 0 0}
+.ms-caveats{background:#161616;border:1px solid var(--line);border-radius:18px;
   padding:16px 18px;margin-top:26px}
-.ms-caveats b{font-size:11px;text-transform:uppercase;letter-spacing:.11em;
+.ms-caveats b{font-size:15px;
   color:var(--fade);font-weight:600}
 .ms-caveats ul{margin:10px 0 0;padding-inline-start:18px}
-.ms-caveats li{font-size:12.5px;color:var(--mut);line-height:1.65}
+.ms-caveats li{font-size:15px;color:var(--mut);line-height:1.65}
 
 a:focus-visible,button:focus-visible{outline:2px solid var(--sig);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.ms-bar>div{transition:none}}

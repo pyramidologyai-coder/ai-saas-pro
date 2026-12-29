@@ -8,6 +8,9 @@
  * their own appointment is would lose most of them at the first step.
  */
 
+import { BrandGround } from "@/components/BrandGround";
+import { Dots } from "@/components/Dots";
+import { brandVars } from "@/lib/colour";
 import { useEffect, useState, useCallback } from "react";
 
 type Upcoming = {
@@ -43,6 +46,17 @@ export default function Portal({ params }: { params: { slug: string } }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // Signed out, the portal says nothing about anyone, the business included.
+  // Its name and colour are public on its own page, so they come from there:
+  // a customer asked for their phone number should see who is asking.
+  const [who, setWho] = useState<{ name: string; color: string; logo: string | null } | null>(null);
+  useEffect(() => {
+    fetch(`/api/widget-config?slug=${encodeURIComponent(slug)}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(j => j?.business_name && setWho({ name: j.business_name, color: j.color, logo: j.logo_url }))
+      .catch(() => {});
+  }, [slug]);
+
   async function send(action: string, body: Record<string, unknown>) {
     setBusy(true); setErr("");
     try {
@@ -60,13 +74,21 @@ export default function Portal({ params }: { params: { slug: string } }) {
     }
   }
 
-  if (!d) return <Shell><p className="po-quiet">…</p></Shell>;
+  if (!d) return <Shell><Dots /></Shell>;
 
   // ── signed out ───────────────────────────────────────────────────────────
   if (!d.ok || !d.you) {
     return (
-      <Shell>
+      <Shell color={who?.color}>
         <div className="po-card po-signin">
+          {who && (
+            <div className="po-who">
+              {who.logo
+                ? <img src={who.logo} alt="" className="po-logo" />
+                : <span className="po-mark">{who.name.charAt(0)}</span>}
+              <span>{who.name}</span>
+            </div>
+          )}
           <h1>Your appointments</h1>
           {step === "contact" ? (
             <>
@@ -122,7 +144,7 @@ export default function Portal({ params }: { params: { slug: string } }) {
         <div className="po-brand">
           {b.logo_url
             ? <img src={b.logo_url} alt="" className="po-logo" />
-            : <span className="po-mark" style={{ background: C }}>{b.name.charAt(0)}</span>}
+            : <span className="po-mark" >{b.name.charAt(0)}</span>}
           <div>
             <div className="po-biz">{b.name}</div>
             <div className="po-hi">
@@ -141,7 +163,7 @@ export default function Portal({ params }: { params: { slug: string } }) {
         {(d.upcoming ?? []).length === 0 ? (
           <div className="po-empty">
             Nothing booked.
-            <a href={`/demo/${slug}`} style={{ color: C }}> Book an appointment →</a>
+            <a href={`/demo/${slug}`} > Book an appointment →</a>
           </div>
         ) : (d.upcoming ?? []).map(u => (
           <div key={u.id} className="po-card po-appt">
@@ -154,7 +176,7 @@ export default function Portal({ params }: { params: { slug: string } }) {
               )}
               <div><span>Status</span><b>{u.status}</b></div>
             </div>
-            <a className="po-btn" style={{ background: C }} href={`/b/${u.manage_token}`}>
+            <a className="po-btn"  href={`/b/${u.manage_token}`}>
               Change or cancel
             </a>
           </div>
@@ -221,7 +243,8 @@ export default function Portal({ params }: { params: { slug: string } }) {
 
 function Shell({ children, color }: { children: React.ReactNode; color?: string }) {
   return (
-    <div className="po" style={{ "--c": color ?? "#3A2EFF" } as React.CSSProperties}>
+    <div className={`po ${color ? "own" : ""}`} style={brandVars(color, "#0B0B0B") as React.CSSProperties}>
+      {color && <BrandGround />}
       <main>{children}</main>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>
@@ -229,26 +252,28 @@ function Shell({ children, color }: { children: React.ReactNode; color?: string 
 }
 
 const CSS = `
-.po{--ink:#0B0B14;--mut:#55556A;--fade:#9C9CB0;--line:#E6E6EE;--wash:#F5F5F9;
+.po{--ink:#0B0B0B;--mut:#575757;--fade:#767676;--line:#E8E8E8;--wash:#F5F5F5;
   --spring:cubic-bezier(.34,1.35,.64,1);--ease:cubic-bezier(.22,1,.36,1);
-  min-height:100vh;color:var(--ink);font-family:"Geist",system-ui,sans-serif;
-  background:radial-gradient(circle at 1px 1px,rgba(11,11,20,.12) 1px,transparent 1.5px) 0 0/20px 20px,var(--wash);
+  min-height:100vh;color:var(--ink);font-family:"Outfit",system-ui,sans-serif;
+  background:var(--wash);
   display:flex;justify-content:center;padding:clamp(20px,5vw,56px) 16px 64px}
-.po main{width:100%;max-width:480px;animation:poIn .6s var(--ease) both}
+.po main{position:relative;z-index:1;width:100%;max-width:480px;animation:poIn .6s var(--ease) both}
 .po-quiet{text-align:center;color:var(--fade);padding:80px 0}
 
 .po-card{background:#fff;border-radius:22px;padding:clamp(20px,5vw,28px);margin-bottom:12px;
-  box-shadow:0 0 0 1px rgba(11,11,20,.07),0 24px 50px -30px rgba(11,11,20,.3)}
+  box-shadow:0 30px 60px -30px rgba(0,0,0,.45)}
 .po-signin{margin-top:6vh;padding:clamp(24px,6vw,36px)}
-.po h1{font-weight:780;font-size:clamp(36px,8vw,48px);letter-spacing:-.05em;line-height:.95;margin:0 0 12px}
-.po-lede{font-size:16px;color:var(--mut);line-height:1.5;margin:0 0 22px}
+.po h1{font-weight:650;font-size:clamp(36px,8vw,48px);letter-spacing:-.04em;line-height:.95;margin:0 0 12px}
+.po-who{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:600;letter-spacing:-.02em;margin-bottom:26px}
+.po .po-who .po-mark{background:var(--c);color:var(--on)}
+.po-lede{font-size:17px;color:var(--mut);line-height:1.5;margin:0 0 22px}
 .po input{width:100%;height:50px;border:1px solid var(--line);border-radius:12px;padding:0 15px;font-size:16px;font-family:inherit;
   background:#fff;color:var(--ink);margin-bottom:12px;transition:border-color .2s,box-shadow .2s}
 .po input:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 4px var(--wash)}
 .po-code{text-align:center;font:600 28px "Geist Mono",ui-monospace,monospace !important;letter-spacing:.4em;height:64px !important}
-.po-btn{display:flex;align-items:center;justify-content:center;width:100%;height:50px;background:var(--ink);color:#fff;border:0;
-  border-radius:12px;font-size:15.5px;font-weight:650;cursor:pointer;font-family:inherit;text-decoration:none;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 24px -12px rgba(11,11,20,.6);transition:transform .45s var(--spring),filter .2s,opacity .2s}
+.po-btn{display:flex;align-items:center;justify-content:center;width:100%;height:52px;background:var(--c);color:var(--on);border:0;
+  border-radius:99px;font-size:15.5px;font-weight:650;cursor:pointer;font-family:inherit;text-decoration:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 24px -12px rgba(0,0,0,.6);transition:transform .45s var(--spring),filter .2s,opacity .2s}
 .po-btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.1)}
 .po-btn:active:not(:disabled){transform:scale(.97);transition-duration:.1s}
 .po-btn:disabled{opacity:.3;cursor:default;box-shadow:none}
@@ -260,21 +285,29 @@ const CSS = `
 .po-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px;flex-wrap:wrap}
 .po-brand{display:flex;align-items:center;gap:12px}
 .po-logo{width:44px;height:44px;border-radius:12px;object-fit:cover}
-.po-mark{width:44px;height:44px;border-radius:12px;color:#fff;display:grid;place-items:center;font-size:19px;font-weight:760}
-.po-biz{font-weight:720;font-size:17px;letter-spacing:-.02em}
+.po-mark{background:var(--c);width:44px;height:44px;border-radius:12px;color:var(--on);display:grid;place-items:center;font-size:19px;font-weight:650}
+.po-biz{font-weight:650;font-size:17px;letter-spacing:-.02em}
 .po-hi{font-size:13.5px;color:var(--mut);margin-top:2px}
-.po-out{height:38px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:13.5px;font-weight:600;
+.po-out{height:38px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:0 14px;font-size:13.5px;font-weight:600;
   color:var(--ink);cursor:pointer;font-family:inherit;transition:border-color .2s}
 .po-out:hover{border-color:var(--ink)}
 
-.po section{margin-bottom:24px}
-.po-h2{font:500 11px "Geist Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:0 0 12px}
+.po section{margin-bottom:0}
+.po-call{margin-top:24px}
+.po-h2{font-size:26px;font-weight:600;letter-spacing:-.035em;line-height:1;margin:34px 0 14px}
+.po.own .po-head,.po.own .po-h2{color:var(--on)}
+.po.own .po-hi{color:inherit}
+.po.own .po-mark{background:var(--on);color:var(--c)}
+.po.own .po-out{border-color:transparent}
+.po.own .po-call{box-shadow:none}
+.po-empty a{color:var(--ct)}
 .po-appt{padding-bottom:22px}
-.po-when{font-weight:780;font-size:clamp(26px,6vw,32px);letter-spacing:-.045em;line-height:1;margin-bottom:18px}
+.po-when{font-weight:650;font-size:clamp(34px,9vw,44px);letter-spacing:-.04em;line-height:1;margin-bottom:18px}
 .po-rows{border-top:1px solid var(--line)}
 .po-rows div{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
 .po-rows span{color:var(--mut)}
-.po-rows b{font-weight:650;text-align:end;text-transform:capitalize}
+.po-rows b{font-weight:600;text-align:end}
+.po-rows div:last-child b{text-transform:capitalize}
 .po-appt .po-btn{margin-top:18px}
 
 .po-past{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
@@ -283,14 +316,14 @@ const CSS = `
 .po-past-s{font-size:15px;font-weight:650;letter-spacing:-.01em}
 .po-past-w{font-size:13px;color:var(--mut);margin-top:2px}
 .po-amt{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:10px}
-.po-tag{font:500 10px "Geist Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;padding:4px 9px;border-radius:99px;
+.po-tag{font-size:13.5px;font-weight:550;padding:4px 9px;border-radius:99px;
   background:var(--wash);color:var(--mut)}
 .po-tag.completed,.po-tag.paid{background:#E6F7EC;color:#137A3D}
 .po-tag.cancelled,.po-tag.no_show,.po-tag.unpaid{background:#FDECEA;color:#D93A2B}
 .po-empty{background:#fff;border-radius:22px;padding:36px 24px;text-align:center;color:var(--mut);font-size:15px;margin-bottom:12px;
-  box-shadow:0 0 0 1px rgba(11,11,20,.07)}
+  box-shadow:0 0 0 1px rgba(0,0,0,.07)}
 .po-empty a{text-decoration:none;font-weight:650}
-.po-call{display:flex;align-items:center;justify-content:center;height:50px;border-radius:14px;background:#fff;color:var(--ink);
+.po-call{display:flex;align-items:center;justify-content:center;height:52px;border-radius:99px;background:#fff;color:var(--ink);
   font-weight:650;font-size:15px;text-decoration:none;box-shadow:0 0 0 1px var(--line);transition:box-shadow .2s}
 .po-call:hover{box-shadow:0 0 0 1px var(--ink)}
 .po button:focus-visible,.po a:focus-visible,.po input:focus-visible{outline:2px solid var(--c);outline-offset:2px}

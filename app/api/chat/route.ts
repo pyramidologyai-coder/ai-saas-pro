@@ -110,6 +110,13 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (dupe) {
+      // A repeat of a message sent while a person held the conversation had no
+      // agent reply. Answering it with the last one would resend an old answer.
+      const { data: held } = await db.from("conversations").select("human_until")
+        .eq("id", dupe.conversation_id).maybeSingle();
+      if (held?.human_until && new Date(held.human_until) > new Date()) {
+        return NextResponse.json({ reply: "", held: true, conversation_id: dupe.conversation_id });
+      }
       const { data: prev } = await db
         .from("messages")
         .select("body")
@@ -133,14 +140,21 @@ export async function POST(req: NextRequest) {
 
     // Domain whitelist — before spending anything.
     // The browser sets Origin; it cannot be forged by page JavaScript.
-    const origin = req.headers.get("origin");
-    const { data: allowed } = await db.rpc("is_domain_allowed", {
-      p_slug: slug,
-      p_origin: origin,
-    });
-    if (allowed !== true) {
-      console.warn(`blocked origin "${origin}" for tenant "${slug}"`);
-      return NextResponse.json({ error: "origin_not_allowed" }, { status: 403 });
+    //
+    // Our own webhooks have no web page, so they send no Origin, and the
+    // database allows that for trial businesses only. Every WhatsApp and
+    // Telegram message to a paying business was refused here, and the customer
+    // got silence. They have already proved who they are, for this slug, above.
+    if (!viaChannel) {
+      const origin = req.headers.get("origin");
+      const { data: allowed } = await db.rpc("is_domain_allowed", {
+        p_slug: slug,
+        p_origin: origin,
+      });
+      if (allowed !== true) {
+        console.warn(`blocked origin "${origin}" for tenant "${slug}"`);
+        return NextResponse.json({ error: "origin_not_allowed" }, { status: 403 });
+      }
     }
 
     // Which agent. A business can run several: a public receptionist, an
@@ -200,7 +214,7 @@ export async function POST(req: NextRequest) {
 
     let { data: conversation } = await db
       .from("conversations")
-      .select("id, ai_cost_usd, status, ai_employee_id")
+      .select("id, ai_cost_usd, status, ai_employee_id, human_until")
       .eq("tenant_id", tenant.id)
       .eq("customer_id", customer.id)
       .in("status", ["open", "escalated"])
@@ -217,7 +231,7 @@ export async function POST(req: NextRequest) {
           customer_id: customer.id,
           channel,
         })
-        .select("id, ai_cost_usd, status, ai_employee_id")
+        .select("id, ai_cost_usd, status, ai_employee_id, human_until")
         .single();
       conversation = created!;
     }
@@ -257,6 +271,19 @@ export async function POST(req: NextRequest) {
         }, { status: 429 });
       }
     }
+    // A person has this conversation (they replied from the inbox within the
+    // last 30 minutes). Keep what the customer says for them and stay quiet:
+    // two voices answering at once is worse than either. The empty reply is
+    // what the Telegram and WhatsApp webhooks already treat as "send nothing";
+    // the web page reads held and waits for the person's answer.
+    if ((conversation as any).human_until && new Date((conversation as any).human_until) > new Date()) {
+      const { error: heldError } = await db.from("messages").insert({
+        tenant_id: tenant.id, conversation_id: conversation.id,
+        sender_type: "customer", body: message, idempotency_key: idempotencyKey,
+      });
+      if (heldError) console.error(`messages insert failed for ${conversation.id}:`, heldError.message);
+      return NextResponse.json({ reply: "", held: true, conversation_id: conversation.id });
+    }
     if (Number(tenant.wallet_balance_usd) <= 0) {
       return NextResponse.json({
         reply: "This assistant is paused right now. Someone will be with you shortly.",
@@ -264,7 +291,7 @@ export async function POST(req: NextRequest) {
       });
     }
     if (Number(conversation.ai_cost_usd) >= COST_CAP_USD) {
-      await openEscalation(db, tenant.id, conversation.id, "cost_cap_exceeded", "cost_governor", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#1D6A8C", origin: req.nextUrl.origin, message });
+      await openEscalation(db, tenant.id, conversation.id, "cost_cap_exceeded", "cost_governor", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#0E6B50", origin: req.nextUrl.origin, message });
       return NextResponse.json({
         reply: "Let me get a colleague to help you with this — they'll be in touch shortly.",
         conversation_id: conversation.id,
@@ -510,7 +537,7 @@ export async function POST(req: NextRequest) {
       if (escTag || (!acted && said) || words) {
         const why = escTag ? (escTag[1] ?? "").trim().slice(0, 120) || "agent_escalated"
           : said ? "agent_requested" : "customer_words";
-        await openEscalation(db, tenant.id, conversation.id, why, "agent", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#1D6A8C", origin: req.nextUrl.origin, message });
+        await openEscalation(db, tenant.id, conversation.id, why, "agent", { slug, business: tenant.name, color: (tenant as any).brand_color ?? "#0E6B50", origin: req.nextUrl.origin, message });
         if (!reply) {
           reply = "Let me get a colleague to help with this — someone will follow up with you shortly.";
         }
@@ -535,6 +562,13 @@ export async function POST(req: NextRequest) {
     // Told to the page so it can react to the booking itself (the Simple
     // figure celebrates), rather than guessing from the wording of the reply.
     let booked = false;
+    // What the page draws from: the saved booking as a card, and the free times
+    // as buttons. Both come from the database, never from the model's wording,
+    // so the card cannot show a time that was not booked. WhatsApp and Telegram
+    // ignore them and send the reply alone.
+    let card: { service: string; at: string; minutes: number | null; with: string | null; token: string | null } | null = null;
+    let offered: { label: string; time: string }[] = [];
+    let changed = false;
     if (booking) {
       reply = reply.replace(BOOK_TAG, "").trim();
 
@@ -552,26 +586,30 @@ export async function POST(req: NextRequest) {
       const r = result as any;
       if (r?.ok) {
         booked = true;
+        // The link that lets them move or cancel without phoning. The page's
+        // card needs it as much as the email does.
+        let manageUrl: string | null = null;
+        try {
+          const { data: u } = await db.rpc("booking_manage_url", {
+            p_booking_id: r.booking_id, p_origin: req.nextUrl.origin,
+          });
+          manageUrl = (u as string) ?? null;
+        } catch { /* the booking stands without it */ }
+        card = {
+          service: r.service, at: r.scheduled_at, minutes: r.duration_minutes ?? null,
+          with: r.with ?? null, token: manageUrl?.split("/b/")[1] ?? null,
+        };
         // Confirm by email if we know where to send it. Never blocks the reply.
         // The agent asked for this directly, so it beats scraping the text.
         const email = booking.email || extractEmail(message) || extractEmail(reply);
         if (email) {
-          // the link that lets them cancel without phoning
-          let manageUrl: string | null = null;
-          try {
-            const { data: u } = await db.rpc("booking_manage_url", {
-              p_booking_id: r.booking_id, p_origin: req.nextUrl.origin,
-            });
-            manageUrl = (u as string) ?? null;
-          } catch { /* the email is still worth sending without it */ }
-
           const mail = bookingEmail({
             business: tenant.name,
             manageUrl,
             service: r.service,
             when: formatWhen(r.scheduled_at, tenant.timezone),
             name: booking.name || "there",
-            color: (tenant as any).brand_color ?? "#1D6A8C",
+            color: (tenant as any).brand_color ?? "#0E6B50",
             phone: (tenant as any).phone ?? null,
           });
           // Awaited: an unawaited send does not survive the function being
@@ -596,6 +634,7 @@ export async function POST(req: NextRequest) {
         const times = TIME_REFUSALS.has(r?.reason)
           ? await nearestTimes(db, slug, booking.service, booking.when)
           : [];
+        offered = times;
         reply = times.length > 0
           ? `${TIME_REFUSALS.get(r.reason)} The nearest free times are ${joinTimes(times)}. Would one of those suit you?`
           : bookingFailureMessage(r?.reason);
@@ -618,6 +657,7 @@ export async function POST(req: NextRequest) {
       });
       const r = rr as any;
       if (r?.ok) {
+        changed = true;
         const line = `Done — I've moved it to ${r.when}.`;
         reply = reply ? `${reply}\n\n${line}` : line;
       } else {
@@ -638,6 +678,7 @@ export async function POST(req: NextRequest) {
       });
       const r = cr as any;
       if (r?.ok) {
+        changed = true;
         const line = `That's cancelled for you, and the slot is free again. Hope to see you another time.`;
         reply = reply ? `${reply}\n\n${line}` : line;
       } else {
@@ -802,7 +843,7 @@ export async function POST(req: NextRequest) {
     // debit_wallet is defined in db/0003_functions.sql
 
     // ── 9 · Reply ───────────────────────────────────────────────────────────
-    return NextResponse.json({ reply, conversation_id: conversation.id, booked });
+    return NextResponse.json({ reply, conversation_id: conversation.id, booked, booking: card, times: offered, changed });
 
   } catch (err) {
     console.error("chat route failed:", err);

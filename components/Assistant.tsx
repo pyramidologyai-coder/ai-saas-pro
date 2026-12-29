@@ -137,7 +137,7 @@ export function Assistant({ slug, color, agents }:
   }
 
   const placeholder = isOwner
-    ? "Confirm 2 · move 1 to 4pm · how was this week?"
+    ? "Ask, or say “confirm 2”"
     : `Ask ${name} anything`;
 
   return (
@@ -147,7 +147,7 @@ export function Assistant({ slug, color, agents }:
                 onClick={() => setOpen(true)}>
           <span className="as-pulse" />
           Ask {roster.length > 1 ? "your team" : name}
-          <kbd>⌘K</kbd>
+          <kbd>{/Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd>
         </button>
       )}
 
@@ -227,81 +227,79 @@ export function Assistant({ slug, color, agents }:
 const CSS = `
 .as-open{position:fixed;bottom:22px;inset-inline-end:22px;z-index:70;
   display:flex;align-items:center;gap:9px;color:#fff;border:0;border-radius:999px;
-  padding:13px 20px;font-size:14px;font-weight:600;cursor:pointer;
-  font-family:"Geist",system-ui,sans-serif;
-  box-shadow:0 10px 32px rgba(18,16,14,.24);
+  padding:15px 22px;font-size:16px;font-weight:600;cursor:pointer;
+  font-family:"Outfit",system-ui,sans-serif;
+  box-shadow:0 10px 32px rgba(0,0,0,.24);
   transition:transform .16s ease,box-shadow .16s ease}
-.as-open:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(18,16,14,.3)}
+.as-open:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(0,0,0,.3)}
 .as-open kbd{background:rgba(255,255,255,.2);border-radius:5px;padding:2px 6px;
-  font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
+  font-size:12px;font-family:ui-monospace,Menlo,monospace}
 .as-pulse{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.9;
   animation:as-ping 2.4s ease-out infinite}
 @keyframes as-ping{0%{transform:scale(.7);opacity:.9}70%{transform:scale(1.5);opacity:0}
   100%{opacity:0}}
 
 .as-panel{position:fixed;bottom:22px;inset-inline-end:22px;z-index:75;
-  width:min(400px,calc(100vw - 32px));height:min(560px,calc(100vh - 44px));
-  background:#FFFFFF;border-radius:18px;overflow:hidden;display:flex;
-  flex-direction:column;font-family:"Geist",system-ui,sans-serif;
-  box-shadow:0 0 0 1px #E6E6EE,0 26px 70px rgba(18,16,14,.26);
+  width:min(430px,calc(100vw - 32px));height:min(640px,calc(100vh - 44px));
+  background:#FFFFFF;border-radius:28px;overflow:hidden;display:flex;
+  flex-direction:column;font-family:"Outfit",system-ui,sans-serif;
+  box-shadow:0 0 0 1px #E8E8E8,0 26px 70px rgba(0,0,0,.26);
   animation:as-in .26s cubic-bezier(.2,.9,.3,1.05) both}
 @keyframes as-in{from{opacity:0;transform:translateY(14px) scale(.97)}}
 @media(max-width:520px){
   .as-panel{inset:0;width:100%;height:100%;border-radius:0}
   .as-open kbd{display:none}
   .as-tabs{padding:11px 12px}
-  .as-tab{padding:9px 15px;font-size:13px}
-  .as-in input{font-size:16px}
 }
 
-.as-head{color:#fff;padding:14px 16px;display:flex;justify-content:space-between;
+.as-head{color:#fff;padding:18px;display:flex;justify-content:space-between;
   align-items:center;gap:10px;flex:none}
 .as-who{display:flex;align-items:center;gap:10px}
-.as-mark{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.22);
+.as-mark{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.22);
   display:grid;place-items:center;font-weight:600;font-size:15px}
-.as-name{font-weight:600;font-size:14.5px}
-.as-sub{font-size:11px;opacity:.85;margin-top:1px}
-.as-head button{background:none;border:0;color:#fff;font-size:23px;line-height:1;
-  cursor:pointer;opacity:.85;padding:0 2px}
+.as-name{font-weight:600;font-size:19px;letter-spacing:-.02em}
+.as-sub{font-size:14.5px;opacity:.85;margin-top:1px}
+.as-head button{background:rgba(255,255,255,.14);border:0;border-radius:50%;width:40px;height:40px;color:#fff;font-size:23px;line-height:1;
+  cursor:pointer}
 
 /* The agent switcher. A quiet rail of tabs, scrollable if a business runs
    several internal agents, so it never pushes the conversation off-screen. */
-.as-tabs{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid #E6E6EE;
-  overflow-x:auto;flex:none;background:#FBFBFD;
+.as-tabs{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid #E8E8E8;
+  overflow-x:auto;flex:none;background:#FAFAFA;
   -webkit-overflow-scrolling:touch;scrollbar-width:none}
 .as-tabs::-webkit-scrollbar{display:none}
-.as-tab{white-space:nowrap;background:#fff;border:1px solid #E6E6EE;
-  border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;
-  cursor:pointer;font-family:inherit;color:#56566A}
+.as-tab{white-space:nowrap;background:#fff;border:1px solid #E8E8E8;
+  border-radius:999px;padding:9px 15px;font-size:15px;font-weight:550;
+  cursor:pointer;font-family:inherit;color:#575757}
 .as-tab.on{border-width:1.5px}
 
 .as-log{flex:1;overflow-y:auto;padding:16px}
 .as-row{display:flex;margin-bottom:10px}
 .as-row.user{justify-content:flex-end}
-.as-bub{max-width:85%;padding:10px 13px;font-size:13.5px;line-height:1.55;
+.as-bub{max-width:85%;padding:11px 15px;font-size:16px;line-height:1.45;
   white-space:pre-wrap;animation:as-bub .2s ease both}
 @keyframes as-bub{from{opacity:0;transform:translateY(4px)}}
-.as-bub.user{background:#0B0B14;color:#fff;border-radius:14px 14px 3px 14px}
-.as-bub.assistant{background:#fff;border:1px solid #E6E6EE;
-  border-radius:14px 14px 14px 3px}
+.as-bub.user{background:#0B0B0B;color:#fff;border-radius:20px 20px 6px 20px}
+.as-bub.assistant{background:#F5F5F5;
+  border-radius:20px 20px 20px 6px}
 .as-dots{display:flex;gap:4px;align-items:center;padding:13px 15px}
-.as-dots i{width:5px;height:5px;border-radius:50%;background:#9C9CB0;
+.as-dots i{width:5px;height:5px;border-radius:50%;background:#767676;
   animation:as-blink 1.2s infinite}
 .as-dots i:nth-child(2){animation-delay:.15s}
 .as-dots i:nth-child(3){animation-delay:.3s}
 @keyframes as-blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
 .as-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .as-chips button{background:#fff;border:1px solid;border-radius:999px;
-  padding:7px 13px;font-size:12px;cursor:pointer;font-family:inherit}
-.as-empty{color:#56566A;font-size:13px;line-height:1.6;padding:8px 2px}
+  padding:10px 16px;font-size:15px;cursor:pointer;font-family:inherit}
+.as-empty{color:#575757;font-size:16px;line-height:1.6;padding:8px 2px}
 
-.as-in{display:flex;gap:8px;padding:11px;border-top:1px solid #E6E6EE;
+.as-in{display:flex;gap:8px;padding:11px;border-top:1px solid #E8E8E8;
   background:#fff;flex:none}
-.as-in input{flex:1;min-width:0;border:1px solid #E6E6EE;border-radius:10px;
-  padding:10px 13px;font-size:14px;font-family:inherit;background:#FFFFFF;color:#0B0B14}
-.as-in input:focus{outline:2px solid #0B0B14;outline-offset:-1px;border-color:transparent}
-.as-in button{color:#fff;border:0;border-radius:10px;width:42px;flex:none;
-  font-size:17px;cursor:pointer;font-family:inherit}
+.as-in input{flex:1;min-width:0;border:1px solid #E8E8E8;border-radius:99px;
+  height:48px;padding:0 18px;font-size:16px;font-family:inherit;background:#FFFFFF;color:#0B0B0B}
+.as-in input:focus{outline:2px solid #0B0B0B;outline-offset:-1px;border-color:transparent}
+.as-in button{color:#fff;border:0;border-radius:50%;width:48px;height:48px;flex:none;
+  font-size:19px;cursor:pointer;font-family:inherit}
 .as-in button:disabled{opacity:.35;cursor:default}
 
 @media(prefers-reduced-motion:reduce){

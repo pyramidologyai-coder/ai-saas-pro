@@ -1,20 +1,23 @@
 /**
  * Automology's brand.
  *
- * DIRECTION (December 2026 redesign)
- * Black on white, one Ultramarine accent, heavy tight type. The earlier warm
- * paper, deep green and Fraunces read as one more calm AI product; the brief
- * asked for something that feels alive and does not look generated. So the
- * colour is loud but used once per screen, the type does the work, and
- * sections are divided by thin rules rather than floating rounded cards.
+ * DIRECTION (27 December 2026)
+ * Black and white, on purpose. Every business picks its own colour, so ours
+ * must not compete with it: the colour on any screen comes from a business or
+ * from a photograph. An Ultramarine accent stood here before; Tarek turned it
+ * down. On the landing page the colour changes with the business being shown.
  *
- * Ultramarine means "act here" (the primary action, the current step, a new
- * booking). Green survives only as the small "live" dot, because a dot that
- * says "answering now" has to be green to be read at a glance.
+ * Black means "act here" (the primary action, the current step). Green survives
+ * only as the small "live" dot, because a dot that says "answering now" has to
+ * be green to be read at a glance.
  *
- * Geist for everything: large and tight for headlines, normal weights for text.
- * It replaced Bricolage Grotesque, which Tarek turned down more than once, so do
- * not bring that back. Geist Mono only for small labels and codes.
+ * Outfit for everything. Its round letters are drawn like the Simple man's
+ * head, one circle and a few lines. Alexandria follows it for Arabic. It
+ * replaced Geist and, before that, Bricolage Grotesque: Tarek turned both down,
+ * so do not bring them back. Geist Mono only for codes and keys. Labels are
+ * plain words, never small capitals.
+ *
+ * Buttons are round-ended everywhere, fields have a 14px corner.
  *
  * TENANT BRANDING IS SEPARATE AND ALWAYS WINS
  * These tokens are for Automology's own surfaces: the landing page, signup,
@@ -28,24 +31,24 @@ export const brand = {
 
   color: {
     /** Text and dark surfaces. */
-    ink: "#0B0B14",
-    inkSoft: "#1C1C2A",
+    ink: "#0B0B0B",
+    inkSoft: "#1C1C1C",
 
     /** Backgrounds, lightest to darkest. */
     paper: "#FFFFFF",
-    paperShade: "#F5F5F9",
+    paperShade: "#F5F5F5",
     surface: "#FFFFFF",
 
     /** Text that isn't the point. */
-    muted: "#55556A",
-    faint: "#9C9CB0",
+    muted: "#575757",
+    faint: "#767676",
 
     /** Hairlines and dividers. */
-    line: "#E6E6EE",
+    line: "#E8E8E8",
 
-    /** The one accent. Primary action, current step, something new. */
-    accent: "#3A2EFF",
-    accentTint: "#ECEBFF",
+    /** "Act here" is black. Colour on the screen belongs to the business. */
+    accent: "#0B0B0B",
+    accentTint: "#EFEFEF",
 
     /** "Live", "answering now". Only ever the small dot. */
     signal: "#1DB45A",
@@ -56,15 +59,26 @@ export const brand = {
     alertSoft: "#FDECEA",
 
     /** A business's colour before they choose their own. */
-    tenantDefault: "#3A2EFF",
+    tenantDefault: "#0E6B50",
   },
 
+  /**
+   * The colours a business is offered. Each one carries white text at 4.5:1 or
+   * better, because it becomes a header, a button and a chat bubble. The first
+   * is the starting choice at signup. Anything else can be typed or picked.
+   */
+  swatches: [
+    ["#0E6B50", "Forest"], ["#0B7285", "Teal"], ["#0F5FA8", "Blue"], ["#1F3A5F", "Navy"],
+    ["#6D28D9", "Violet"], ["#7A1F5C", "Plum"], ["#BE185D", "Pink"], ["#8B1E3F", "Wine"],
+    ["#C4320A", "Tomato"], ["#92600A", "Honey"], ["#6B4226", "Coffee"], ["#0B0B0B", "Black"],
+  ] as [string, string][],
+
   font: {
-    display: '"Geist", system-ui, -apple-system, "Segoe UI", sans-serif',
-    body: '"Geist", system-ui, -apple-system, "Segoe UI", sans-serif',
+    display: '"Outfit", "Alexandria", system-ui, -apple-system, "Segoe UI", sans-serif',
+    body: '"Outfit", "Alexandria", system-ui, -apple-system, "Segoe UI", sans-serif',
     mono: '"Geist Mono", ui-monospace, Menlo, monospace',
-    /** One link tag, both families. Geist is variable in weight. */
-    href: "https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400;500&display=swap",
+    /** One link tag. Alexandria is only fetched when Arabic is on the page. */
+    href: "https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&family=Alexandria:wght@400..700&family=Geist+Mono:wght@400;500&display=swap",
   },
 
   radius: { sm: "8px", md: "12px", lg: "20px", pill: "999px" },
@@ -122,10 +136,10 @@ button, input, select, textarea { font-family: inherit; }
   height: 46px; padding: 0 20px; border-radius: 12px; font: 600 15px var(--a-f); letter-spacing: -.01em;
   border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
   gap: 10px; white-space: nowrap; text-decoration: none; background: var(--a-ink); color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px -12px rgba(11,11,20,.7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px -12px rgba(0,0,0,.7);
   transition: transform .45s var(--a-spring), background .3s, box-shadow .3s, opacity .2s;
 }
-.a-btn:hover:not(:disabled) { transform: translateY(-2px); background: var(--a-b); }
+.a-btn:hover:not(:disabled) { transform: translateY(-2px); background: #2A2A2A; }
 .a-btn:active:not(:disabled) { transform: scale(.97); transition-duration: .1s; }
 .a-btn:disabled { opacity: .35; cursor: default; box-shadow: none; }
 .a-btn.sec { background: #fff; color: var(--a-ink); border-color: var(--a-line); box-shadow: none; }
@@ -137,9 +151,20 @@ button, input, select, textarea { font-family: inherit; }
   font: 400 16px var(--a-f); color: var(--a-ink); background: #fff;
   transition: border-color .2s, box-shadow .2s;
 }
-.a-input:hover { border-color: #CFCFDB; }
+.a-input:hover { border-color: #CCCCCC; }
 .a-input:focus { outline: none; border-color: var(--a-b); box-shadow: 0 0 0 4px var(--a-tint); }
-.a-label { font: 500 11px var(--a-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--a-ink-3); }
+.a-dots { display: flex; justify-content: center; gap: 7px; padding: 96px 0; }
+.a-dots i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; opacity: .3; animation: aDot 1.1s infinite; }
+.a-dots i:nth-child(2) { animation-delay: .15s; } .a-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes aDot { 0%, 60%, 100% { transform: none; opacity: .3; } 30% { transform: translateY(-5px); opacity: 1; } }
+.a-lost { position: relative; overflow: hidden; min-height: 100vh; min-height: 100svh; display: grid; align-items: end; padding: clamp(24px, 5vw, 64px); background: var(--field); color: var(--on); }
+.a-lost-man { position: absolute; height: 165vh; width: auto; top: -6vh; right: -8vw; color: var(--deep); }
+.a-lost > div { position: relative; max-width: 900px; }
+.a-lost h1 { margin: 0 0 0 -.03em; font-size: clamp(60px, 11vw, 168px); font-weight: 600; letter-spacing: -.045em; line-height: .88; }
+.a-lost p { margin: 28px 0 28px; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.4; }
+.a-lost a, .a-lost button { display: inline-flex; align-items: center; height: 54px; padding: 0 26px; border: 0; border-radius: 99px; background: var(--on); color: var(--field); font: inherit; font-size: 17px; font-weight: 600; text-decoration: none; cursor: pointer; }
+::selection { background: #0B0B0B; color: #fff; }
+.a-label { font: 550 13.5px var(--a-f); color: var(--a-ink-2); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

@@ -162,44 +162,46 @@ const CSS = `
 .lp-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .lp-tab {
   display: grid; justify-items: center; gap: 4px; padding: 14px 10px 12px; border-radius: 16px; cursor: pointer;
-  background: #fff; border: 1px solid #E6E6EE; font-family: inherit; color: #0B0B14; text-align: center;
+  background: #fff; border: 1px solid #E8E8E8; font-family: inherit; color: #0B0B0B; text-align: center;
   transition: border-color .2s, box-shadow .2s, transform .45s cubic-bezier(.34,1.35,.64,1);
 }
-.lp-tab:hover { border-color: #0B0B14; transform: translateY(-2px); }
-.lp-tab.on { border-color: #3A2EFF; box-shadow: 0 0 0 1px #3A2EFF, 0 12px 24px -16px rgba(58,46,255,.6); }
-.lp-tab b { font-size: 14.5px; font-weight: 700; letter-spacing: -.015em; margin-top: 6px; }
-.lp-tab small { font-size: 12px; color: #55556A; line-height: 1.3; }
-.lp-up { width: 64px; height: 64px; border-radius: 18px; border: 1.5px dashed #CFCFDB; display: grid; place-items: center; color: #55556A; }
+.lp-tab:hover { border-color: #0B0B0B; transform: translateY(-2px); }
+.lp-tab.on { border-color: #0B0B0B; box-shadow: 0 0 0 1px #0B0B0B, 0 12px 24px -16px rgba(0,0,0,.6); }
+.lp-tab b { font-size: 17px; font-weight: 600; letter-spacing: -.015em; margin-top: 6px; }
+.lp-tab small { font-size: 14.5px; color: #575757; line-height: 1.3; }
+.lp-up { width: 64px; height: 64px; border-radius: 18px; border: 1.5px dashed #CCCCCC; display: grid; place-items: center; color: #575757; }
 .lp-up svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .lp-who { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .lp-who button {
   display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 14px; cursor: pointer;
-  background: #fff; border: 1px solid #E6E6EE; font-family: inherit; font-size: 14px; font-weight: 650; color: #0B0B14;
+  background: #fff; border: 1px solid #E8E8E8; font-family: inherit; font-size: 16px; font-weight: 550; color: #0B0B0B; text-align: start; line-height: 1.2;
   transition: border-color .2s, box-shadow .2s;
 }
-.lp-who button:hover { border-color: #0B0B14; }
-.lp-who button.on { border-color: #3A2EFF; box-shadow: 0 0 0 1px #3A2EFF; }
+.lp-who button:hover { border-color: #0B0B0B; }
+.lp-who button.on { border-color: #0B0B0B; box-shadow: 0 0 0 1px #0B0B0B; }
 .lp-cast { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .lp-cast button {
-  position: relative; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer; aspect-ratio: 4/5; background: #F5F5F9;
-  box-shadow: 0 0 0 1px #E6E6EE; transition: box-shadow .2s, transform .45s cubic-bezier(.34,1.35,.64,1);
+  position: relative; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer; aspect-ratio: 4/5; background: #F5F5F5;
+  box-shadow: 0 0 0 1px #E8E8E8; transition: box-shadow .2s, transform .45s cubic-bezier(.34,1.35,.64,1);
 }
 .lp-cast button:hover { transform: translateY(-2px); }
-.lp-cast button.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #3A2EFF; }
+.lp-cast button.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0B0B0B; }
 .lp-cast img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; display: block; }
-.lp-cast span { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 3px 6px; border-radius: 8px; background: rgba(255,255,255,.9); font-size: 11px; font-weight: 600; color: #0B0B14; }
-.lp-change { justify-self: start; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #E6E6EE; background: #fff; font: 600 13.5px inherit; font-family: inherit; cursor: pointer; }
-.lp-change:hover { border-color: #0B0B14; }
-.lp-move { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #E6E6EE; border-radius: 14px; cursor: pointer; }
-.lp-move input { position: absolute; opacity: 0; pointer-events: none; }
-.lp-sw { width: 38px; height: 22px; border-radius: 99px; background: #CFCFDB; position: relative; flex: none; transition: background .2s; }
-.lp-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .3s cubic-bezier(.34,1.35,.64,1); }
-.lp-move input:checked + .lp-sw { background: #3A2EFF; }
-.lp-move input:checked + .lp-sw::after { transform: translateX(16px); }
-.lp-move input:focus-visible + .lp-sw { outline: 2px solid #3A2EFF; outline-offset: 2px; }
-.lp-move b { display: block; font-size: 14px; font-weight: 650; }
-.lp-move small { display: block; font-size: 12.5px; color: #55556A; margin-top: 1px; }
+.lp-cast span { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 3px 6px; border-radius: 8px; background: rgba(255,255,255,.9); font-size: 14.5px; font-weight: 600; color: #0B0B0B; }
+.lp-change { justify-self: start; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #E8E8E8; background: #fff; font-weight: 600; font-size: 13.5px; font-family: inherit; cursor: pointer; }
+.lp-change:hover { border-color: #0B0B0B; }
+/* Named through .lp twice over: the forms this sits in style their own labels,
+   spans and inputs, and had squashed the switch to nothing. */
+.lp label.lp-move { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 0; border: 1px solid #E8E8E8; border-radius: 16px; cursor: pointer; }
+.lp label.lp-move input { position: absolute; opacity: 0; pointer-events: none; }
+.lp label.lp-move .lp-sw { display: block; margin: 0; width: 44px; height: 26px; border-radius: 99px; background: #CCCCCC; position: relative; flex: none; transition: background .2s; }
+.lp label.lp-move .lp-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .3s cubic-bezier(.34,1.35,.64,1); }
+.lp label.lp-move input:checked + .lp-sw { background: #0B0B0B; }
+.lp label.lp-move input:checked + .lp-sw::after { transform: translateX(18px); }
+.lp label.lp-move input:focus-visible + .lp-sw { outline: 2px solid #0B0B0B; outline-offset: 2px; }
+.lp-move b { display: block; font-size: 16px; font-weight: 600; color: #0B0B0B; }
+.lp-move small { display: block; font-size: 15px; font-weight: 400; line-height: 1.4; color: #575757; margin-top: 1px; }
 .lp-err { margin: 0; font-size: 14px; color: #D93A2B; }
-.lp-note { margin: 0; font-size: 13px; color: #55556A; line-height: 1.45; }
+.lp-note { margin: 0; font-size: 14.5px; color: #575757; line-height: 1.45; }
 @media (max-width: 520px) { .lp-tabs { grid-template-columns: 1fr; } .lp-tab { grid-template-columns: auto 1fr; justify-items: start; text-align: start; column-gap: 12px; } .lp-tab > :first-child { grid-row: span 2; } .lp-tab small { grid-column: 2; } .lp-cast { grid-template-columns: repeat(2, 1fr); } }
 `;

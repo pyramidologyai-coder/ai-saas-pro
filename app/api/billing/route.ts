@@ -3,22 +3,39 @@
  *
  * Needs STRIPE_SECRET_KEY. Without it this returns `not_configured` and the UI
  * says so plainly rather than pretending a payment page exists.
+ *
+ * Not behind middleware, so the session is checked here. Until 28 Dec 2026 it was
+ * not: anybody could name a business and a plan and be given a Stripe checkout in
+ * that business's name. The webhook next door is the opposite case, called by
+ * Stripe with no session and proved by its signature.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { mayTouch, verifiedScope } from "@/lib/auth";
+import { seesMoney } from "@/lib/role-view";
 
 export async function POST(req: NextRequest) {
   const key = process.env.STRIPE_SECRET_KEY;
-  const { slug, plan } = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => null);
+  const slug = body?.slug, plan = body?.plan;
 
-  if (!slug || !plan) {
+  if (typeof slug !== "string" || typeof plan !== "string" || !slug || !plan) {
     return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
-  }
-  if (!key) {
-    return NextResponse.json({ ok: false, reason: "not_configured" }, { status: 503 });
   }
 
   try {
+    const scope = await verifiedScope(req);
+    if (!mayTouch(scope, slug)) {
+      return NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 401 });
+    }
+    // The same people who are shown the Billing page.
+    if (!seesMoney(scope.role)) {
+      return NextResponse.json({ ok: false, reason: "not_allowed" }, { status: 403 });
+    }
+    if (!key) {
+      return NextResponse.json({ ok: false, reason: "not_configured" }, { status: 503 });
+    }
+
     const db = supabaseAdmin();
     const { data: state } = await db.rpc("billing_state", { p_slug: slug });
     const plans = (state as any)?.plans ?? [];

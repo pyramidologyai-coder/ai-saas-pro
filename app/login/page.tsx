@@ -225,48 +225,48 @@ export default function LoginPage() {
 
 const CSS = `
 .lg {
-  --ink: #0B0B14; --mut: #55556A; --fade: #85859B; --line: #E6E6EE; --wash: #F5F5F9; --b: #3A2EFF; --tint: #ECEBFF;
+  --ink: #0B0B0B; --mut: #575757; --fade: #8A8A8A; --line: #E8E8E8; --wash: #F5F5F5; --b: #0B0B0B; --tint: #EFEFEF;
   --ease: cubic-bezier(.22,1,.36,1); --spring: cubic-bezier(.34,1.35,.64,1);
   min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; background: #fff; color: var(--ink);
-  font-family: "Geist", system-ui, sans-serif;
+  font-family: "Outfit", "Alexandria", system-ui, sans-serif;
 }
 .lg-panel { display: flex; flex-direction: column; padding: 28px clamp(20px, 5vw, 56px); min-height: 100vh; }
 .lg-logo { color: var(--ink); text-decoration: none; align-self: flex-start; }
 .lg-form { margin: auto 0; width: 100%; max-width: 440px; align-self: center; padding: 48px 0; animation: lgIn .6s var(--ease) both; }
 .lg-kick { display: block; font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: var(--b); margin-bottom: 18px; }
-.lg-h1 { margin: 0 0 0 -.04em; font-size: clamp(76px, 8vw, 118px); font-weight: 640; letter-spacing: -.065em; line-height: .86; }
+.lg-h1 { margin: 0 0 0 -.04em; font-size: clamp(76px, 8vw, 118px); font-weight: 620; letter-spacing: -.04em; line-height: .86; }
 .lg-h1 span { color: var(--fade); }
 .lg-body { font-size: 19px; letter-spacing: -.01em; color: var(--mut); line-height: 1.45; margin: 24px 0 30px; }
 .lg-body code { font: 13px "Geist Mono", ui-monospace, monospace; background: var(--wash); padding: 2px 6px; border-radius: 6px; color: var(--ink); }
 .lg-google {
   width: 100%; height: 58px; display: flex; align-items: center; justify-content: center; gap: 12px;
-  background: var(--ink); color: #fff; border: 0; border-radius: 15px; font-size: 16.5px; font-weight: 600; font-family: inherit; cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px -12px rgba(11,11,20,.7);
+  background: var(--ink); color: #fff; border: 0; border-radius: 99px; font-size: 16.5px; font-weight: 600; font-family: inherit; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px -12px rgba(0,0,0,.7);
   transition: transform .45s var(--spring), background .3s;
 }
 .lg-google svg { background: #fff; border-radius: 50%; padding: 3px; width: 24px; height: 24px; }
-.lg-google:hover { transform: translateY(-2px); background: var(--b); }
+.lg-google:hover { transform: translateY(-2px); background: #2A2A2A; }
 .lg-google:active { transform: scale(.97); transition-duration: .1s; }
 .lg-or { display: flex; align-items: center; gap: 12px; margin: 26px 0 18px; color: var(--mut); font-size: 14.5px; }
 .lg-or::before, .lg-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .lg-row { display: flex; gap: 8px; }
 .lg-input {
-  flex: 1; min-width: 0; height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px;
-  font: 400 16px inherit; font-family: inherit; color: var(--ink); background: #fff; transition: border-color .2s, box-shadow .2s;
+  flex: 1; min-width: 0; height: 54px; border: 1px solid var(--line); border-radius: 14px; padding: 0 16px;
+  font-weight: 400; font-size: 16px; font-family: inherit; color: var(--ink); background: #fff; transition: border-color .2s, box-shadow .2s;
 }
-.lg-input:hover { border-color: #CFCFDB; }
+.lg-input:hover { border-color: #CCCCCC; }
 .lg-input:focus { outline: none; border-color: var(--b); box-shadow: 0 0 0 4px var(--tint); }
 .lg-input.bad { border-color: #D93A2B; animation: lgShake .4s; }
 .lg-btn {
-  height: 48px; padding: 0 20px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink);
-  font: 600 15px inherit; font-family: inherit; cursor: pointer; transition: border-color .2s, transform .45s var(--spring);
+  height: 54px; padding: 0 20px; border-radius: 99px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+  font-weight: 600; font-size: 15px; font-family: inherit; cursor: pointer; transition: border-color .2s, transform .45s var(--spring);
 }
 .lg-btn:hover:not(:disabled) { border-color: var(--ink); transform: translateY(-1px); }
 .lg-btn:disabled { opacity: .4; cursor: default; }
 .lg-err { font-size: 14px; color: #D93A2B; background: #FDECEA; padding: 10px 14px; border-radius: 12px; margin: 12px 0 0; }
 .lg-link {
   background: none; border: 0; padding: 0; margin: 16px 0 0; cursor: pointer;
-  font: 550 14px inherit; font-family: inherit; color: var(--mut);
+  font-weight: 550; font-size: 14px; font-family: inherit; color: var(--mut);
   text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line);
   transition: color .2s, text-decoration-color .2s;
 }
@@ -287,9 +287,9 @@ const CSS = `
 }
 .lg-card {
   max-width: 520px; padding: 24px 24px 22px; border-radius: 24px;
-  background: var(--b); animation: lgIn .8s var(--ease) .15s both;
+  background: #0E6B50; animation: lgIn .8s var(--ease) .15s both;
 }
-.lg-card b { display: block; font-size: clamp(28px, 2.7vw, 40px); font-weight: 630; letter-spacing: -.05em; line-height: .98; text-wrap: balance; }
+.lg-card b { display: block; font-size: clamp(28px, 2.7vw, 40px); font-weight: 620; letter-spacing: -.04em; line-height: .98; text-wrap: balance; }
 .lg-card span { display: block; font-size: 15px; color: rgba(255,255,255,.8); margin-top: 12px; }
 .lg-feed { display: grid; gap: 8px; max-width: 520px; }
 .lg-feed div {
@@ -297,11 +297,15 @@ const CSS = `
   font-size: 15px; animation: lgPop .6s var(--spring) both;
 }
 .lg-feed div:nth-child(1) { animation-delay: .4s; } .lg-feed div:nth-child(2) { animation-delay: .55s; } .lg-feed div:nth-child(3) { animation-delay: .7s; }
-.lg-feed i { width: 8px; height: 8px; border-radius: 50%; background: var(--b); flex: none; }
+.lg-feed i { width: 9px; height: 9px; border-radius: 50%; background: #0E6B50; flex: none; }
 .lg-feed em { margin-left: auto; font-style: normal; font-weight: 650; font-variant-numeric: tabular-nums; }
 
 @keyframes lgIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes lgPop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes lgShake { 0%, 100% { transform: none; } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-@media (max-width: 860px) { .lg { grid-template-columns: 1fr; } .lg-side { display: none; } }
+@media (max-width: 860px) { .lg { grid-template-columns: 1fr; } 
+  /* On a phone she comes first, as a strip across the top. */
+  .lg-side { order: -1; min-height: 34vh; background-position: center 18%; }
+  .lg-card, .lg-feed { display: none; } .lg-panel { min-height: 0; padding-block: 22px 28px; } .lg-form { padding: 32px 0 40px; }
+}
 `;

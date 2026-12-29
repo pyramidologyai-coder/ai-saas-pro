@@ -45,6 +45,14 @@ export type Copy = {
   soundOn: string;           // "Read replies aloud"
   soundOff: string;
   micBlocked: string;        // when the browser refuses the microphone
+  booked: string;            // the card a saved booking is shown on
+  cancelled: string;
+  withWho: string;           // "with {name}"
+  fromTeam: string;          // above a reply a person wrote in the inbox
+  inPerson: string;          // under the name while that person has the conversation
+  addToCalendar: string;
+  changeBooking: string;
+  directions: string;
 };
 
 export const COPY: Record<LangCode, Copy> = {
@@ -75,6 +83,14 @@ export const COPY: Record<LangCode, Copy> = {
     soundOn: "Read replies aloud",
     soundOff: "Sound off",
     micBlocked: "Microphone not allowed. Type instead.",
+    booked: "Booked",
+    cancelled: "Cancelled",
+    withWho: "with {name}",
+    fromTeam: "From the {business} team",
+    inPerson: "Someone from {business} is replying",
+    addToCalendar: "Add to calendar",
+    changeBooking: "Change or cancel",
+    directions: "Directions",
   },
   ms: {
     askUs: "Tanya kami apa sahaja",
@@ -103,6 +119,14 @@ export const COPY: Record<LangCode, Copy> = {
     soundOn: "Bacakan jawapan",
     soundOff: "Bunyi dimatikan",
     micBlocked: "Mikrofon tidak dibenarkan. Sila taip.",
+    booked: "Telah ditempah",
+    cancelled: "Dibatalkan",
+    withWho: "bersama {name}",
+    fromTeam: "Daripada pasukan {business}",
+    inPerson: "Seseorang dari {business} sedang membalas",
+    addToCalendar: "Tambah ke kalendar",
+    changeBooking: "Ubah atau batal",
+    directions: "Arah ke sini",
   },
   ar: {
     askUs: "اسألنا عن أي شيء",
@@ -131,6 +155,14 @@ export const COPY: Record<LangCode, Copy> = {
     soundOn: "قراءة الردود بصوت",
     soundOff: "الصوت متوقف",
     micBlocked: "الميكروفون غير مسموح. اكتب رسالتك.",
+    booked: "تم الحجز",
+    cancelled: "تم الإلغاء",
+    withWho: "مع {name}",
+    fromTeam: "من فريق {business}",
+    inPerson: "أحد أفراد {business} يرد عليك",
+    addToCalendar: "أضف إلى التقويم",
+    changeBooking: "تعديل أو إلغاء",
+    directions: "الاتجاهات",
   },
   zh: {
     // The joiner keeps 问题 on one line when the heading wraps.
@@ -160,6 +192,14 @@ export const COPY: Record<LangCode, Copy> = {
     soundOn: "朗读回复",
     soundOff: "声音已关闭",
     micBlocked: "麦克风未获允许，请输入文字。",
+    booked: "预约成功",
+    cancelled: "已取消",
+    withWho: "由 {name} 接待",
+    fromTeam: "来自 {business} 团队",
+    inPerson: "{business} 的工作人员正在回复",
+    addToCalendar: "添加到日历",
+    changeBooking: "更改或取消",
+    directions: "路线",
   },
 };
 
