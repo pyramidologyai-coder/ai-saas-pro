@@ -3,6 +3,7 @@
  * GET  /api/dashboard?businesses=1      → every business (index page, master only)
  * GET  /api/dashboard?thread=<uuid>     → one conversation, in full
  * GET  /api/dashboard?inbox=1&slug=xxx  → the conversations, newest first (the inbox)
+ * GET  /api/dashboard?me=1&slug=xxx     → which row of the Team page is the person asking
  * POST /api/dashboard                   → an action (see below)
  *
  * middleware.ts only proves that somebody is signed in. It lets a tenant session
@@ -13,14 +14,14 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { verifiedScope, mayTouch } from "@/lib/auth";
+import { TENANT_COOKIE, verifiedScope, verifiedTenant, mayTouch } from "@/lib/auth";
 import { deskFor, threadFor } from "@/lib/role-view";
 import { deliverStaffReply } from "@/lib/deliver";
 
 /** The business a row belongs to, read from the row and never from the request. */
 async function ownerSlug(
   db: ReturnType<typeof supabaseAdmin>,
-  table: "conversations" | "items" | "escalations" | "bookings", id: string,
+  table: "conversations" | "items" | "escalations" | "bookings" | "staff", id: string,
 ): Promise<string | null> {
   const { data: row, error } = await db.from(table).select("tenant_id").eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
@@ -29,6 +30,32 @@ async function ownerSlug(
     .eq("id", (row as any).tenant_id).maybeSingle();
   if (tErr) throw new Error(tErr.message);
   return (t as { slug: string } | null)?.slug ?? null;
+}
+
+/**
+ * The staff rows that are the person asking. Empty for the business's own key
+ * and for the platform, which are nobody in the list.
+ *
+ * Somebody signed in with Google is matched by email, the way set_staff()
+ * matches them when it takes their access away.
+ */
+async function ownStaffIds(
+  db: ReturnType<typeof supabaseAdmin>, req: NextRequest, slug: string,
+): Promise<string[]> {
+  const who = (await verifiedTenant(req.cookies.get(TENANT_COOKIE)?.value))?.who ?? "";
+  if (who.startsWith("s.")) return [who.slice(2)];
+  if (!who.startsWith("u.")) return [];
+  const { data: u, error: uErr } = await db.auth.admin.getUserById(who.slice(2));
+  if (uErr) throw new Error(uErr.message);
+  const email = u?.user?.email?.trim().toLowerCase();
+  if (!email) return [];
+  const { data: t, error: tErr } = await db.from("tenants").select("id").eq("slug", slug).maybeSingle();
+  if (tErr) throw new Error(tErr.message);
+  if (!t) return [];
+  const { data: rows, error } = await db.from("staff").select("id, email").eq("tenant_id", (t as { id: string }).id);
+  if (error) throw new Error(error.message);
+  return ((rows ?? []) as { id: string; email: string | null }[])
+    .filter(r => r.email?.trim().toLowerCase() === email).map(r => r.id);
 }
 
 const unauthorised = () =>
@@ -78,6 +105,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ...(data as object), role: scope.role });
     }
 
+    if (q.get("me")) {
+      return NextResponse.json({ ok: true, you: scope.master ? [] : await ownStaffIds(db, req, slug) });
+    }
+
     const { data, error } = await db.rpc("dashboard_data", { p_slug: slug });
     if (error) throw new Error(error.message);
     return NextResponse.json(deskFor(scope.role, data as any));
@@ -97,8 +128,8 @@ export async function POST(req: NextRequest) {
     if (body.slug && !mayTouch(scope, body.slug)) return unauthorised();
     const db = supabaseAdmin();
 
-    let action: "price" | "resolve_escalation" | "booking_status" | "owner_reply" | "hand_back";
-    let table: "items" | "escalations" | "bookings" | "conversations";
+    let action: "price" | "resolve_escalation" | "booking_status" | "owner_reply" | "hand_back" | "set_staff";
+    let table: "items" | "escalations" | "bookings" | "conversations" | "staff";
     let payload: Record<string, unknown>;
 
     // price change → rebuilds the agent's prompt
@@ -123,6 +154,15 @@ export async function POST(req: NextRequest) {
     } else if (body.action === "hand_back") {
       action = "hand_back"; table = "conversations";
       payload = { id: body.id };
+    } else if (body.action === "set_staff") {
+      const { role, status } = body;
+      if ((role === undefined && status === undefined)
+          || (role !== undefined && !["owner", "manager", "staff", "viewer"].includes(role))
+          || (status !== undefined && !["active", "suspended"].includes(status))) {
+        return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
+      }
+      action = "set_staff"; table = "staff";
+      payload = { id: body.id, ...(role !== undefined && { role }), ...(status !== undefined && { status }) };
     } else {
       return NextResponse.json({ ok: false, reason: "unknown_action" }, { status: 400 });
     }
@@ -130,6 +170,15 @@ export async function POST(req: NextRequest) {
 
     const slug = await ownerSlug(db, table, String(payload.id));
     if (!slug || !mayTouch(scope, slug)) return notFound();
+
+    // Nobody changes their own access, and that is what keeps a business from
+    // losing its last owner by accident: whoever makes a change is an owner,
+    // and still one afterwards. A rule that counted owners instead would stop
+    // the holder of the business key from removing a partner who has left.
+    if (action === "set_staff" && !scope.master
+        && (await ownStaffIds(db, req, slug)).includes(String(payload.id))) {
+      return NextResponse.json({ ok: false, reason: "own_access" }, { status: 409 });
+    }
 
     // Through guarded_action, like /api/platform, rather than the bare function:
     // that is where the role is checked and the change goes in the audit log.

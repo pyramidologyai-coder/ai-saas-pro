@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 // can be sent anywhere. The page around it frames it, nobody else may.
 const SHUT_IN = [
   "sandbox allow-scripts", "default-src 'none'", "script-src 'unsafe-inline'",
-  "style-src 'unsafe-inline'", "img-src data:", "font-src data:", "frame-ancestors 'self'",
+  "style-src 'unsafe-inline'", "img-src data: blob:", "font-src data:", "frame-ancestors 'self'",
 ].join("; ");
 
 // With no origin there is no localStorage either, and the design page keeps the

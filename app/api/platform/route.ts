@@ -63,7 +63,9 @@ export async function POST(req: NextRequest) {
 
     // Who is doing this. Platform access is labelled as such, so it shows up
     // in the business's Activity list rather than looking like their own staff.
-    const payload = { ...(b.payload ?? {}), actor: scope.master ? "platform" : scope.role };
+    // A group or an agency acting in one of its businesses is labelled too.
+    const actor = scope.master ? "platform" : (scope.home?.kind ?? scope.role);
+    const payload = { ...(b.payload ?? {}), actor };
 
     const { data, error } = await db.rpc("guarded_action", {
       p_slug: b.slug,

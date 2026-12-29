@@ -21,6 +21,7 @@ import {
   LANGUAGES, COPY, isRtl, fill, detectLang, type LangCode,
 } from "@/lib/i18n";
 import { BrushMan } from "@/components/BrushMan";
+import { ACCOUNT_LINK } from "@/lib/customer-words";
 import { AgentFace } from "@/components/AgentFace";
 import { LiveFigure, GUIDE_CSS, type Mood } from "@/components/Guide";
 import { LIVE_FACE_CSS } from "@/components/LiveFace";
@@ -462,6 +463,9 @@ export default function PublicPage({ params }: { params: { slug: string } }) {
         <footer className="rx-bye" style={{ "--n": Math.max(6, cfg.business_name.length) } as React.CSSProperties}>
           <BrushMan />
           <span>{cfg.business_name}</span>
+          {/* The only way in to a customer's own bookings, for anyone who has
+              lost the link to theirs. */}
+          <a className="rx-mine" href={`/my/${slug}?lang=${lang}`}>{ACCOUNT_LINK[lang]}</a>
         </footer>
       </div>
 
@@ -745,6 +749,7 @@ const CSS = `
 /* He stands behind the name, cut off by both edges, one shade off the wall. */
 .rx-bye svg { position: absolute; z-index: -1; color: var(--wall); height: 150%; width: auto; top: 6%; left: 50%; transform: translateX(-50%); }
 .rx-bye span { display: block; white-space: nowrap; text-align: center; font-size: min(calc(205cqw / var(--n)), 30cqw); letter-spacing: var(--tight); padding: max(.6em, 15cqw) 0 .04em; margin-bottom: -.08em; }
+.rx-mine { display: block; width: fit-content; margin: 26px auto 0; padding: 12px 8px; color: inherit; font: 500 15px/1.4 "Outfit", system-ui, sans-serif; letter-spacing: 0; text-underline-offset: 4px; }
 .rx[data-look="face"] .rx-bye span { font-size: min(calc(165cqw / var(--n)), 24cqw); padding-bottom: .12em; margin-bottom: 0; }
 
 @media (max-width: 900px) {

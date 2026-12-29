@@ -3,15 +3,21 @@
 /**
  * The customer's own view: their appointments, their history, their invoices.
  *
- * Signing in is a code sent to the phone or email already on their record —
- * no account, no password. Asking someone to register in order to see when
- * their own appointment is would lose most of them at the first step.
+ * Signing in is a code sent to the email already on their record — no account,
+ * no password. Asking someone to register in order to see when their own
+ * appointment is would lose most of them at the first step.
+ *
+ * The page never says a code was sent. It cannot know: saying so only when it is
+ * true would tell anybody who is a customer here, and saying so always would be
+ * a lie to whoever typed the wrong address. When codes can't be sent at all, it
+ * says that instead of offering the form.
  */
 
 import { BrandGround } from "@/components/BrandGround";
 import { Dots } from "@/components/Dots";
 import { brandVars } from "@/lib/colour";
 import { useEffect, useState, useCallback } from "react";
+import { WORDS, WithPhone, dirOf, fill, localWhen, useCustomerLang, type CustomerWords, type LangCode } from "@/lib/customer-words";
 
 type Upcoming = {
   id: string; manage_token: string; status: string; when: string;
@@ -23,6 +29,8 @@ type Invoice = { number: string; amount: number; currency: string;
                  status: string; issued_on: string };
 type Data = {
   ok: boolean; reason?: string;
+  /** Signed out only: false when no code can be sent to anybody just now. */
+  codes?: boolean;
   business?: { name: string; slug: string; color: string; phone: string | null;
                address: string | null; logo_url: string | null };
   you?: { name: string | null; phone: string | null; email: string | null;
@@ -32,6 +40,7 @@ type Data = {
 
 export default function Portal({ params }: { params: { slug: string } }) {
   const slug = params.slug;
+  const lang = useCustomerLang();
   const [d, setD] = useState<Data | null>(null);
   const [step, setStep] = useState<"contact" | "code">("contact");
   const [contact, setContact] = useState("");
@@ -41,19 +50,19 @@ export default function Portal({ params }: { params: { slug: string } }) {
 
   const load = useCallback(() => {
     fetch(`/api/portal?slug=${encodeURIComponent(slug)}`)
-      .then(r => r.json()).then(setD).catch(() => setD({ ok: false }));
+      .then(r => r.json()).then(setD).catch(() => setD({ ok: false, reason: "unavailable" }));
   }, [slug]);
 
   useEffect(() => { load(); }, [load]);
 
   // Signed out, the portal says nothing about anyone, the business included.
   // Its name and colour are public on its own page, so they come from there:
-  // a customer asked for their phone number should see who is asking.
-  const [who, setWho] = useState<{ name: string; color: string; logo: string | null } | null>(null);
+  // a customer asked for their email address should see who is asking.
+  const [who, setWho] = useState<{ name: string; color: string; logo: string | null; phone: string | null } | null>(null);
   useEffect(() => {
     fetch(`/api/widget-config?slug=${encodeURIComponent(slug)}`)
       .then(r => r.ok ? r.json() : null)
-      .then(j => j?.business_name && setWho({ name: j.business_name, color: j.color, logo: j.logo_url }))
+      .then(j => j?.business_name && setWho({ name: j.business_name, color: j.color, logo: j.logo_url, phone: j.phone ?? null }))
       .catch(() => {});
   }, [slug]);
 
@@ -69,17 +78,18 @@ export default function Portal({ params }: { params: { slug: string } }) {
       return j;
     } catch {
       setBusy(false);
-      setErr("Couldn't reach the server.");
-      return null;
+      return { ok: false, reason: "offline" };
     }
   }
 
-  if (!d) return <Shell><Dots /></Shell>;
+  if (!d || !lang) return <Shell lang={lang}><Dots /></Shell>;
+  const t = WORDS[lang];
 
   // ── signed out ───────────────────────────────────────────────────────────
   if (!d.ok || !d.you) {
+    const down = d.reason === "unavailable";
     return (
-      <Shell color={who?.color}>
+      <Shell color={who?.color} lang={lang}>
         <div className="po-card po-signin">
           {who && (
             <div className="po-who">
@@ -89,46 +99,51 @@ export default function Portal({ params }: { params: { slug: string } }) {
               <span>{who.name}</span>
             </div>
           )}
-          <h1>Your appointments</h1>
-          {step === "contact" ? (
+          <h1>{down ? t.down : t.title}</h1>
+          {down ? (
+            <p className="po-lede">{t.downBody}</p>
+          ) : d.codes === false ? (
+            <div role="status">
+              <p className="po-lede"><b>{t.cannotSend}</b> {t.cannotSendBody}</p>
+              {who?.phone && <p className="po-lede"><WithPhone text={t.cannotSendCall} phone={who.phone} /></p>}
+              <p className="po-lede">{t.cannotSendLink}</p>
+            </div>
+          ) : step === "contact" ? (
             <>
-              <p className="po-lede">
-                Enter the phone number or email you booked with. We&apos;ll send
-                you a code.
-              </p>
-              <input value={contact} autoFocus
+              <p className="po-lede">{t.askEmail}</p>
+              <input value={contact} autoFocus type="email" inputMode="email" autoComplete="email" dir="ltr"
+                     aria-label={t.emailBox}
                      onChange={e => { setContact(e.target.value); setErr(""); }}
                      onKeyDown={e => { if (e.key === "Enter") request(); }}
-                     placeholder="012-345 6789 or you@email.com" />
+                     placeholder={t.emailBox} />
               <button className="po-btn" disabled={busy || contact.trim().length < 5}
                       onClick={request}>
-                {busy ? "Sending…" : "Send me a code"}
+                {busy ? t.sending : t.sendCode}
               </button>
             </>
           ) : (
             <>
-              <p className="po-lede">
-                We&apos;ve sent a six-digit code to {contact}. It works for the next
-                fifteen minutes.
-              </p>
-              <input value={code} autoFocus inputMode="numeric" maxLength={6}
+              <p className="po-lede">{fill(t.codeLede, { contact: contact.trim() })}</p>
+              <input value={code} autoFocus inputMode="numeric" maxLength={6} dir="ltr"
+                     autoComplete="one-time-code" aria-label={t.signIn}
                      onChange={e => { setCode(e.target.value.replace(/\D/g, "")); setErr(""); }}
                      onKeyDown={e => { if (e.key === "Enter") verify(); }}
                      placeholder="000000" className="po-code" />
               <button className="po-btn" disabled={busy || code.length !== 6}
                       onClick={verify}>
-                {busy ? "Checking…" : "Sign in"}
+                {busy ? t.signingIn : t.signIn}
               </button>
-              <button className="po-link" onClick={() => { setStep("contact"); setCode(""); }}>
-                Use a different number
+              <button className="po-link" onClick={() => { setStep("contact"); setCode(""); setErr(""); }}>
+                {t.otherEmail}
               </button>
+              <p className="po-help">
+                {t.codeNothing}{" "}
+                {who?.phone && <WithPhone text={t.codeCall} phone={who.phone} />}
+              </p>
             </>
           )}
-          {err && <p className="po-err">{err}</p>}
-          <p className="po-foot">
-            No account needed. We only ever show appointments booked with the
-            contact you enter.
-          </p>
+          {err && <p className="po-err" role="alert">{err}</p>}
+          {!down && d.codes !== false && <p className="po-foot">{t.noAccount}</p>}
         </div>
       </Shell>
     );
@@ -139,7 +154,7 @@ export default function Portal({ params }: { params: { slug: string } }) {
   const C = b.color;
 
   return (
-    <Shell color={C}>
+    <Shell color={C} lang={lang}>
       <header className="po-head">
         <div className="po-brand">
           {b.logo_url
@@ -148,52 +163,50 @@ export default function Portal({ params }: { params: { slug: string } }) {
           <div>
             <div className="po-biz">{b.name}</div>
             <div className="po-hi">
-              {you.name ? `Hello ${you.name}` : "Hello"}
-              {you.visits > 0 && ` · ${you.visits} visit${you.visits === 1 ? "" : "s"}`}
+              {you.name ? fill(t.helloName, { name: you.name }) : t.hello}
+              {you.visits > 0 && ` · ${you.visits === 1 ? t.visitOne : fill(t.visitMany, { n: you.visits })}`}
             </div>
           </div>
         </div>
         <button className="po-out" onClick={async () => {
           await send("signout", {}); load();
-        }}>Sign out</button>
+        }}>{t.signOut}</button>
       </header>
 
       <section>
-        <h2 className="po-h2">Coming up</h2>
+        <h2 className="po-h2">{t.comingUp}</h2>
         {(d.upcoming ?? []).length === 0 ? (
           <div className="po-empty">
-            Nothing booked.
-            <a href={`/demo/${slug}`} > Book an appointment →</a>
+            {t.nothingBooked}{" "}
+            <a href={`/demo/${slug}`}>{t.bookOne}</a>
           </div>
         ) : (d.upcoming ?? []).map(u => (
           <div key={u.id} className="po-card po-appt">
-            <div className="po-when">{u.when}</div>
+            <div className="po-when">{localWhen(u.when, lang)}</div>
             <div className="po-rows">
-              {u.service && <div><span>Service</span><b>{u.service}</b></div>}
-              {u.with && <div><span>With</span><b>{u.with}</b></div>}
+              {u.service && <div><span>{t.service}</span><b><bdi>{u.service}</bdi></b></div>}
+              {u.with && <div><span>{t.withWho}</span><b><bdi>{u.with}</bdi></b></div>}
               {u.price != null && (
-                <div><span>Price</span><b>{u.currency} {Number(u.price).toFixed(2)}</b></div>
+                <div><span>{t.price}</span><b dir="ltr">{u.currency} {Number(u.price).toFixed(2)}</b></div>
               )}
-              <div><span>Status</span><b>{u.status}</b></div>
+              <div><span>{t.status}</span><b>{statusWord(u.status, t)}</b></div>
             </div>
-            <a className="po-btn"  href={`/b/${u.manage_token}`}>
-              Change or cancel
-            </a>
+            <a className="po-btn" href={`/b/${u.manage_token}?lang=${lang}`}>{t.change}</a>
           </div>
         ))}
       </section>
 
       {(d.past ?? []).length > 0 && (
         <section>
-          <h2 className="po-h2">Before</h2>
+          <h2 className="po-h2">{t.before}</h2>
           <div className="po-card">
             {(d.past ?? []).map((p, i) => (
               <div key={i} className="po-past">
                 <div>
-                  <div className="po-past-s">{p.service ?? "Visit"}</div>
-                  <div className="po-past-w">{p.when}</div>
+                  <div className="po-past-s"><bdi>{p.service ?? t.visit}</bdi></div>
+                  <div className="po-past-w">{localWhen(p.when, lang)}</div>
                 </div>
-                <span className={`po-tag ${p.status}`}>{p.status}</span>
+                <span className={`po-tag ${p.status}`}>{statusWord(p.status, t)}</span>
               </div>
             ))}
           </div>
@@ -202,17 +215,17 @@ export default function Portal({ params }: { params: { slug: string } }) {
 
       {(d.invoices ?? []).length > 0 && (
         <section>
-          <h2 className="po-h2">Invoices</h2>
+          <h2 className="po-h2">{t.invoices}</h2>
           <div className="po-card">
             {(d.invoices ?? []).map(inv => (
               <div key={inv.number} className="po-past">
                 <div>
-                  <div className="po-past-s">{inv.number}</div>
-                  <div className="po-past-w">{inv.issued_on}</div>
+                  <div className="po-past-s"><bdi dir="ltr">{inv.number}</bdi></div>
+                  <div className="po-past-w">{localWhen(inv.issued_on, lang)}</div>
                 </div>
                 <div className="po-amt">
-                  {inv.currency} {Number(inv.amount).toFixed(2)}
-                  <span className={`po-tag ${inv.status}`}>{inv.status}</span>
+                  <bdi dir="ltr">{inv.currency} {Number(inv.amount).toFixed(2)}</bdi>
+                  <span className={`po-tag ${inv.status}`}>{statusWord(inv.status, t)}</span>
                 </div>
               </div>
             ))}
@@ -222,7 +235,7 @@ export default function Portal({ params }: { params: { slug: string } }) {
 
       {b.phone && (
         <a className="po-call" href={`tel:${b.phone.replace(/\s/g, "")}`}>
-          Call {b.name} · {b.phone}
+          <span>{fill(t.call, { business: b.name })} · <bdi dir="ltr">{b.phone}</bdi></span>
         </a>
       )}
     </Shell>
@@ -230,20 +243,43 @@ export default function Portal({ params }: { params: { slug: string } }) {
 
   async function request() {
     const j = await send("request", { contact });
-    if (j?.ok) { setStep("code"); }
-    else setErr(j?.hint ?? "Please check that and try again.");
+    if (j?.ok) setStep("code");
+    // It stopped working while the page was open: show the honest page.
+    else if (j?.reason === "cannot_send") setD({ ok: false, reason: "signed_out", codes: false });
+    else setErr(whyNot(j?.reason));
   }
 
   async function verify() {
     const j = await send("verify", { contact, code });
     if (j?.ok) { setCode(""); load(); }
-    else setErr(j?.hint ?? "That code didn't match.");
+    else setErr(whyNot(j?.reason));
+  }
+
+  function whyNot(reason?: string) {
+    const w = WORDS[lang ?? "en"];
+    switch (reason) {
+      case "email_only": case "bad_contact": return w.emailOnly;
+      case "bad_code":   return w.badCode;
+      case "expired":    return w.codeExpired;
+      case "too_many_attempts": return w.codeTries;
+      case "offline":    return w.offline;
+      default:           return w.failed;
+    }
   }
 }
 
-function Shell({ children, color }: { children: React.ReactNode; color?: string }) {
+/** The database's own word for a status, in the reader's. */
+function statusWord(status: string, t: CustomerWords) {
+  const known: Record<string, string> = {
+    pending: t.booked, confirmed: t.confirmed, completed: t.completed, cancelled: t.cancelled,
+    no_show: t.no_show, paid: t.paid, unpaid: t.unpaid, void: t.void, refunded: t.refunded,
+  };
+  return known[status] ?? status;
+}
+
+function Shell({ children, color, lang }: { children: React.ReactNode; color?: string; lang: LangCode | null }) {
   return (
-    <div className={`po ${color ? "own" : ""}`} style={brandVars(color, "#0B0B0B") as React.CSSProperties}>
+    <div className={`po ${color ? "own" : ""}`} dir={dirOf(lang)} lang={lang ?? undefined} style={brandVars(color, "#0B0B0B") as React.CSSProperties}>
       {color && <BrandGround />}
       <main>{children}</main>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
@@ -265,7 +301,7 @@ const CSS = `
 .po-signin{margin-top:6vh;padding:clamp(24px,6vw,36px)}
 .po h1{font-weight:650;font-size:clamp(36px,8vw,48px);letter-spacing:-.04em;line-height:.95;margin:0 0 12px}
 .po-who{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:600;letter-spacing:-.02em;margin-bottom:26px}
-.po .po-who .po-mark{background:var(--c);color:var(--on)}
+.po .po-signin .po-who .po-mark{background:var(--c);color:var(--on)}
 .po-lede{font-size:17px;color:var(--mut);line-height:1.5;margin:0 0 22px}
 .po input{width:100%;height:50px;border:1px solid var(--line);border-radius:12px;padding:0 15px;font-size:16px;font-family:inherit;
   background:#fff;color:var(--ink);margin-bottom:12px;transition:border-color .2s,box-shadow .2s}
@@ -280,6 +316,9 @@ const CSS = `
 .po-link{display:block;width:100%;background:none;border:0;color:var(--mut);font-size:14px;margin-top:14px;cursor:pointer;
   font-family:inherit;text-decoration:underline;text-underline-offset:3px}
 .po-err{font-size:14px;color:#D93A2B;background:#FDECEA;padding:10px 14px;border-radius:12px;margin:12px 0 0}
+.po-lede b{font-weight:600;color:var(--ink)}
+.po-lede a,.po-help a{color:var(--ink);font-weight:650;white-space:nowrap;text-underline-offset:3px}
+.po-help{font-size:14px;color:var(--mut);line-height:1.55;margin:18px 0 0}
 .po-foot{font-size:13px;color:var(--fade);margin:22px 0 0;line-height:1.5;padding-top:18px;border-top:1px solid var(--line)}
 
 .po-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px;flex-wrap:wrap}
@@ -307,7 +346,6 @@ const CSS = `
 .po-rows div{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
 .po-rows span{color:var(--mut)}
 .po-rows b{font-weight:600;text-align:end}
-.po-rows div:last-child b{text-transform:capitalize}
 .po-appt .po-btn{margin-top:18px}
 
 .po-past{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
@@ -327,5 +365,7 @@ const CSS = `
   font-weight:650;font-size:15px;text-decoration:none;box-shadow:0 0 0 1px var(--line);transition:box-shadow .2s}
 .po-call:hover{box-shadow:0 0 0 1px var(--ink)}
 .po button:focus-visible,.po a:focus-visible,.po input:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+/* Arabic letters join, so they can't be tightened, and need more height. */
+.po[dir=rtl] :is(h1,.po-h2,.po-when,.po-biz,.po-who,.po-past-s){letter-spacing:0;line-height:1.35}
 @keyframes poIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 `;

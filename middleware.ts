@@ -9,7 +9,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import {
-  AUTH_COOKIE, TENANT_COOKIE, verifiedMaster, verifiedTenant,
+  AUTH_COOKIE, TENANT_COOKIE, homePath, mayTouch, verifiedMaster, verifiedScope, verifiedTenant,
 } from "@/lib/auth";
 
 /** Hosts that are ours, not a customer's. */
@@ -81,36 +81,43 @@ export async function middleware(req: NextRequest) {
       : NextResponse.redirect(to);
   }
 
-  const tenantCookie = req.cookies.get(TENANT_COOKIE)?.value;
-  // Verify the signature, not just the shape. An unsigned or tampered cookie
-  // resolves to no slug, so it falls through to the login redirect below.
-  const ownSlug = (await verifiedTenant(tenantCookie))?.slug ?? null;
-  if (ownSlug) {
-    const wanted =
-      path.startsWith("/dashboard/") ? path.split("/")[2] :
-      path.startsWith("/group/") ? path.split("/")[2] :
-      path.startsWith("/agency/") ? path.split("/")[2] :
-      req.nextUrl.searchParams.get("slug") ?? req.nextUrl.searchParams.get("org")
-      ?? req.nextUrl.searchParams.get("agency");
+  // Verify the signature, not just the shape. An unsigned or tampered cookie is
+  // nobody, so it falls through to the login redirect below.
+  const own = await verifiedTenant(req.cookies.get(TENANT_COOKIE)?.value);
+  if (own) {
+    // A group, an agency and a business may share a name, so the page has to
+    // match the kind of session as well as the name in it.
+    const [, area, name] = path.split("/");
+    const home = NextResponse.redirect(new URL(homePath(own), req.url));
 
-    if (path === "/dashboard") {
-      return NextResponse.redirect(new URL(`/dashboard/${ownSlug}`, req.url));
+    if (area === "group" || area === "agency") {
+      return own.kind === area && name === own.slug ? NextResponse.next() : home;
     }
-    if (wanted === ownSlug) return NextResponse.next();
-    // A POST carries its slug in the body, which middleware cannot read — the
-    // body is a stream, and consuming it here would break the route handler.
-    // Rejecting for "no slug in the URL" therefore blocked every write from a
-    // tenant session, while silently working for the master password.
-    //
-    // API requests without a slug in the URL now pass through, and the route
-    // handler compares the body against the session. That is the only place
-    // that can see both, so it is where the check belongs.
-    if (path.startsWith("/api/") && !wanted) {
-      return NextResponse.next();
+
+    if (area === "dashboard") {
+      if (!name) return home;
+      if (own.kind === "business") return name === own.slug ? NextResponse.next() : home;
+      // A group opens its branches and an agency its clients. Only the database
+      // knows which those are, and only these sessions pay for asking. If it
+      // cannot answer, the page may load: every route behind it asks again and
+      // refuses, and a blip should not look like being signed out.
+      try {
+        return mayTouch(await verifiedScope(req), name) ? NextResponse.next() : home;
+      } catch { return NextResponse.next(); }
     }
-    if (wanted && wanted !== ownSlug) {
-      return NextResponse.redirect(new URL(`/dashboard/${ownSlug}`, req.url));
+
+    // What is left is the API, and there the route handler decides. A POST
+    // carries its slug in the body, which middleware cannot read: the body is a
+    // stream, and consuming it here would break the handler. Rejecting for "no
+    // slug in the URL" once blocked every write from a tenant session, while
+    // silently working for the master password. So a request that names nothing
+    // passes, one that plainly names another business stops here, and every
+    // handler compares what it was given against the session itself.
+    const asked = req.nextUrl.searchParams.get("slug");
+    if (own.kind === "business" && asked && asked !== own.slug) {
+      return NextResponse.json({ ok: false, reason: "unauthorised" }, { status: 403 });
     }
+    return NextResponse.next();
   }
 
   if (path.startsWith("/api/")) {

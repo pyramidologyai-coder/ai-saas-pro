@@ -17,7 +17,8 @@ import { useEffect, useState } from "react";
 type Branch = {
   name: string; slug: string; label: string; color: string;
   address: string | null; phone: string | null; agent: string | null;
-  conversations: number; bookings: number; needs_you: number; revenue: number;
+  conversations: number; bookings: number; needs_you: number;
+  revenue?: number;   // left out for a role that may not see money
 };
 type Data = {
   ok: boolean;
@@ -38,7 +39,9 @@ export default function Group({ params }: { params: { org: string } }) {
 
   if (!d) return <Shell><Dots /></Shell>;
   if (!d.ok || !d.organisation) {
-    return <Shell><div className="gp-quiet">No group found.</div></Shell>;
+    return <Shell><div className="gp-quiet">
+      {d.ok ? "No group found." : "This didn't load. Try again in a moment."}
+    </div></Shell>;
   }
 
   const t = d.totals!;
@@ -96,7 +99,8 @@ export default function Group({ params }: { params: { org: string } }) {
               <div className="gp-card-figs">
                 <div><b>{b.conversations}</b><span>chats</span></div>
                 <div><b>{b.bookings}</b><span>booked</span></div>
-                <div><b>RM {Number(b.revenue).toFixed(0)}</b><span>collected</span></div>
+                {b.revenue !== undefined &&
+                  <div><b>RM {Number(b.revenue).toFixed(0)}</b><span>collected</span></div>}
               </div>
             </div>
           </a>

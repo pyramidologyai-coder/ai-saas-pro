@@ -59,14 +59,29 @@ export function sessionScope(req: { cookies: { get(name: string): { value: strin
   };
 }
 
-/** True if this session may act on that slug. Master may act on any. */
+/**
+ * True if this session may act on that business. Master may act on any. A group
+ * may act on its own branches and an agency on its own clients, which is what
+ * `reach` lists. For the group or agency itself, use mayOpenHome.
+ */
 export function mayTouch(
-  scope: { master: boolean; slug: string | null }, wanted: string | null | undefined,
+  scope: { master: boolean; slug: string | null; reach?: string[]; home?: Home | null },
+  wanted: string | null | undefined,
 ): boolean {
   if (scope.master) return true;
   if (!scope.slug) return false;
   if (!wanted) return false;
+  // A group or agency is not a business itself, so only the list counts.
+  if (scope.home) return scope.reach?.includes(wanted) ?? false;
   return scope.slug === wanted;
+}
+
+/** True if this session is that very group, or that very agency. */
+export function mayOpenHome(
+  scope: { master: boolean; home?: Home | null }, kind: Home["kind"], wanted: string | null | undefined,
+): boolean {
+  if (scope.master) return true;
+  return !!wanted && scope.home?.kind === kind && scope.home.slug === wanted;
 }
 
 /* ── verified sessions ──────────────────────────────────────────────────────
@@ -104,6 +119,31 @@ async function hmacHex(secret: string, message: string): Promise<string> {
  * verifiedScope and verifiedStaff replace it with today's.
  */
 export const SESSION_SECONDS = 60 * 60 * 24 * 14;
+
+/* ── a business, a group or an agency ────────────────────────────────────────
+ * One cookie serves all three, and each kind picks its names without looking at
+ * the others, so a clinic, a group and an agency can all be called "damai". The
+ * name alone does not say which one signed in. `who` does, and it is inside the
+ * signature, so the kind is read from there and every check asks for a kind as
+ * well as a name.
+ */
+export type Kind = "business" | "group" | "agency";
+export type Home = { kind: "group" | "agency"; slug: string; role: string };
+
+function kindOf(who: string): Kind | null {
+  switch (who.split(".")[0]) {
+    case "t": case "s": case "u": return "business";
+    case "o": return "group";
+    case "a": case "g": return "agency";
+    default: return null;
+  }
+}
+
+/** Where each kind of session lives. */
+export function homePath(t: { kind: Kind; slug: string }): string {
+  const page = t.kind === "business" ? "dashboard" : t.kind;
+  return `/${page}/${encodeURIComponent(t.slug)}`;
+}
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
@@ -159,30 +199,38 @@ async function signedParts(cookie: string | undefined, purpose: string): Promise
  */
 export async function verifiedTenant(
   cookie: string | undefined,
-): Promise<{ slug: string; role: string; who: string } | null> {
+): Promise<{ slug: string; role: string; who: string; kind: Kind } | null> {
   const p = await signedParts(cookie, "sess:v2");
-  return p ? { slug: p[0], role: p[1], who: p[2] } : null;
+  const kind = p ? kindOf(p[2]) : null;
+  return p && kind ? { slug: p[0], role: p[1], who: p[2], kind } : null;
 }
 
 /**
- * The role this login has today, or null if it no longer stands. Plain fetch
- * rather than supabaseAdmin because middleware imports this file, and the
- * client library does not belong in the Edge bundle.
+ * Asks the database about a login. Plain fetch rather than supabaseAdmin because
+ * middleware imports this file, and the client library does not belong in the
+ * Edge bundle.
  *
  * Throws when the database cannot answer. Returning null would sign people out
  * on a blip, and returning the cookie's role would let a removed person in.
  */
-async function roleToday(slug: string, who: string): Promise<string | null> {
+async function askSession(fn: "session_role" | "session_reach", slug: string, who: string): Promise<unknown> {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/session_role`, {
+  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/${fn}`, {
     method: "POST",
     headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({ p_slug: slug, p_sub: who }),
     cache: "no-store",
     signal: AbortSignal.timeout(8_000),
   });
-  if (!res.ok) throw new Error(`session check failed (${res.status}), has 0063 been run?`);
-  const role = await res.json();
+  if (!res.ok) {
+    throw new Error(`session check failed (${res.status}), has ${fn === "session_role" ? "0063" : "0069"} been run?`);
+  }
+  return res.json();
+}
+
+/** The role this login has today, or null if it no longer stands. */
+async function roleToday(slug: string, who: string): Promise<string | null> {
+  const role = await askSession("session_role", slug, who);
   return typeof role === "string" && role ? role : null;
 }
 
@@ -196,20 +244,53 @@ export async function verifiedStaff(
   return role ? { slug: p[0], staffId: p[1], role } : null;
 }
 
+export type Scope = {
+  master: boolean;
+  slug: string | null;
+  role: string | null;
+  /** The branches or clients a group or agency session may open. */
+  reach?: string[];
+  /** The group or agency itself, with the role held there. */
+  home?: Home | null;
+};
+
+const NOBODY: Scope = { master: false, slug: null, role: null };
+
 /**
  * Who this request is, verified. Master is the checked master cookie; a tenant
  * is a cookie whose signature holds and whose person is still there. Anyone else
  * is nobody — slug and role come back null and every guard fails closed. This is
  * the only trustworthy reading of a session; it replaces sessionScope, which
  * trusted the cookie unchecked.
+ *
+ * `slug` and `role` are about a business. For a group or agency, slug carries
+ * its kind and a colon, which no business slug can contain: the session counts as
+ * signed in, and a route that compares slug itself still cannot mistake it for a
+ * business of the same name. role is then what it may do inside its branches or
+ * clients, and home holds what it is in its own right.
  */
 export async function verifiedScope(
   req: { cookies: { get(name: string): { value: string } | undefined } },
-): Promise<{ master: boolean; slug: string | null; role: string | null }> {
+): Promise<Scope> {
   if (await verifiedMaster(req.cookies.get(AUTH_COOKIE)?.value)) {
     return { master: true, slug: null, role: "owner" };
   }
   const t = await verifiedTenant(req.cookies.get(TENANT_COOKIE)?.value);
-  const role = t ? await roleToday(t.slug, t.who) : null;
-  return t && role ? { master: false, slug: t.slug, role } : { master: false, slug: null, role: null };
+  if (!t) return NOBODY;
+
+  if (t.kind === "business") {
+    const role = await roleToday(t.slug, t.who);
+    return role ? { master: false, slug: t.slug, role } : NOBODY;
+  }
+
+  const r = await askSession("session_reach", t.slug, t.who) as
+    { role?: unknown; business_role?: unknown; slugs?: unknown } | null;
+  if (typeof r?.role !== "string" || typeof r.business_role !== "string") return NOBODY;
+  return {
+    master: false,
+    slug: `${t.kind}:${t.slug}`,
+    role: r.business_role,
+    reach: Array.isArray(r.slugs) ? r.slugs.filter((x): x is string => typeof x === "string") : [],
+    home: { kind: t.kind, slug: t.slug, role: r.role },
+  };
 }

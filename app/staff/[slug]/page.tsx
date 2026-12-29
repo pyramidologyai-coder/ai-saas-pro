@@ -14,7 +14,7 @@
 
 import { Dots } from "@/components/Dots";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { TeamChat } from "@/components/TeamChat";
+import { TeamChat, useTeamUnread } from "@/components/TeamChat";
 
 type Agent = { slug: string; name: string };
 type Me = {
@@ -38,6 +38,8 @@ export default function Staff({ params }: { params: { slug: string } }) {
   const [sending, setSending] = useState(false);
   // Two rooms: the private one with HR, and the one everybody is in.
   const [view, setView] = useState<"hr" | "team">("hr");
+  // Without an HR agent the team chat is the whole page, so it is always open.
+  const unread = useTeamUnread(slug, view === "team" || !me?.agent, "staff", !!me?.ok);
   const session = useRef<string>("");
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -114,7 +116,9 @@ export default function Staff({ params }: { params: { slug: string } }) {
       {me.agent && (
         <div className="st-views" role="group" aria-label="Chats">
           <button aria-pressed={view === "hr"} onClick={() => setView("hr")}>{agentName}, in private</button>
-          <button aria-pressed={view === "team"} onClick={() => setView("team")}>Team chat</button>
+          <button aria-pressed={view === "team"} onClick={() => setView("team")}>
+            Team chat{unread > 0 && <em className="st-new" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</em>}
+          </button>
         </div>
       )}
 
@@ -250,6 +254,8 @@ const CSS = `
 .st-views button{flex:1;height:44px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);
   font-size:15px;font-weight:600;font-family:inherit;cursor:pointer}
 .st-views button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.st-new{display:inline-block;min-width:22px;margin-inline-start:8px;padding:0 7px;border-radius:99px;background:#D93A2B;color:#fff;
+  font-size:13.5px;font-weight:600;font-style:normal;line-height:22px;text-align:center}
 .st-chat{padding:0;overflow:hidden;display:flex;flex-direction:column;height:min(70vh,620px)}
 .st-log{flex:1;overflow-y:auto;padding:clamp(16px,4vw,22px);display:flex;flex-direction:column;gap:10px}
 .st-intro{color:var(--mut);font-size:15px;line-height:1.55}
