@@ -57,7 +57,11 @@ export function Ask({ about, onClose, onSent }: {
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    if (about && !box.current?.open) { setSent(false); setErr(""); box.current?.showModal(); }
+    if (about && !box.current?.open) {
+      setSent(false); setErr(""); box.current?.showModal();
+      // autoFocus does nothing here: the box is on the page before it is shown.
+      box.current?.querySelector("textarea")?.focus();
+    }
     if (!about) box.current?.close();
   }, [about]);
 
@@ -90,7 +94,7 @@ export function Ask({ about, onClose, onSent }: {
                 {k === "question" ? "Question" : "Feedback"}</button>
             ))}
           </div>
-          <textarea aria-label={kind === "question" ? "Your question" : "Your feedback"} maxLength={2000} autoFocus
+          <textarea aria-label={kind === "question" ? "Your question" : "Your feedback"} maxLength={2000}
                     placeholder={kind === "question" ? "What would you like to know?" : "What should we change or keep?"}
                     value={body} onChange={e => setBody(e.target.value)} />
           {err && <p className="pj-err" role="alert">{err}</p>}
