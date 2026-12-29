@@ -39,7 +39,7 @@ export async function GET() {
     ? "set (anthropic)"
     : "MISSING";
   checks.env_llm_key = llm;
-  // The connected Gmail mailbox (0064) is used first; Resend only without one.
+  // The connected Gmail mailbox (0072) is used first; Resend only without one.
   const mail = await readMailConfig().catch(() => null);
   checks.email = mail?.refresh_token && mail.sender_email ? "gmail mailbox connected"
     : process.env.RESEND_API_KEY ? "resend only (no mailbox connected on /master)"

@@ -1,6 +1,6 @@
 /**
  * Email: through the platform's own Gmail mailbox when one is connected on
- * /master (lib/gmail.ts, 0064), otherwise through Resend.
+ * /master (lib/gmail.ts, 0072), otherwise through Resend.
  *
  * Every send is logged, so "did they get their key?" has an answer. A failure
  * never breaks the thing that triggered it — a booking that saved but whose

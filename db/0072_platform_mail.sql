@@ -1,10 +1,10 @@
--- 0064 — The platform mailbox: Automology's own email, sent through Gmail.
+-- 0072 — The platform mailbox: Automology's own email, sent through Gmail.
 --
 -- Until now every email went through Resend, from a domain whose records were
--- never created, so all seventeen sends on record failed (email_log, checked
--- 27 Dec 2026). automology.ai already has Google Workspace mail with SPF and
--- DKIM in place, so sending as a real mailbox there through the Gmail API
--- lands in inboxes with no DNS work at all.
+-- never created, so every send on record failed: 37 of 37 in email_log,
+-- none sent, checked 29 Dec 2026. automology.ai already has Google Workspace
+-- mail with SPF and DKIM in place, so sending as a real mailbox there through
+-- the Gmail API lands in inboxes with no DNS work at all.
 --
 -- One row, because this is the platform's sender, not a tenant's. It holds the
 -- Google OAuth client (entered on /master, since nobody can set variables in

@@ -3,7 +3,7 @@
  *
  * The master connects the mailbox once on /master (Google sign-in, scope
  * gmail.send plus the address). Google returns a refresh token, stored in
- * platform_mail (0064, server-only). Each send swaps it for a short-lived
+ * platform_mail (0072, server-only). Each send swaps it for a short-lived
  * access token and posts one message. The token can send and nothing else:
  * it cannot read, search or delete the mailbox.
  *
