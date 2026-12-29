@@ -39,7 +39,9 @@ export default function Group({ params }: { params: { org: string } }) {
 
   if (!d) return <Shell><Dots /></Shell>;
   if (!d.ok || !d.organisation) {
-    return <Shell><div className="gp-quiet">No group found.</div></Shell>;
+    return <Shell><div className="gp-quiet">
+      {d.ok ? "No group found." : "This didn't load. Try again in a moment."}
+    </div></Shell>;
   }
 
   const t = d.totals!;

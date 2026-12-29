@@ -23,7 +23,7 @@ type Client = {
   conversations: number; bookings: number; needs_you: number; health: Health;
 };
 type Data = {
-  ok: boolean; role?: string;
+  ok: boolean; role?: string; reason?: string;
   agency?: { name: string; slug: string; brand_name: string | null; color: string;
              logo_url: string | null; support_email: string | null; domain: string | null;
              plan: string; client_limit: number; wholesale_pct?: number; access_code?: string };
@@ -56,7 +56,7 @@ export default function Agency({ params }: { params: { slug: string } }) {
   const [brand, setBrand] = useState({ brand_name: "", color: "", support_email: "", logo_url: "" });
   const [staffName, setStaffName] = useState("");
   const [staffRole, setStaffRole] = useState("agent");
-  const [created, setCreated] = useState<{ slug: string; code: string } | null>(null);
+  const [created, setCreated] = useState<{ name: string; slug: string; code: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -96,7 +96,11 @@ export default function Agency({ params }: { params: { slug: string } }) {
   }
 
   if (!d) return <Shell><Dots /></Shell>;
-  if (!d.ok || !d.agency) return <Shell><p className="ag-quiet">No agency found.</p></Shell>;
+  if (!d.ok || !d.agency) return (
+    <Shell><p className="ag-quiet">
+      {d.reason === "unknown_agency" ? "No agency found." : "This didn't load. Try again in a moment."}
+    </p></Shell>
+  );
 
   const a = d.agency, t = d.totals!;
   // Sent to a principal only, and so are the keys. The page leaves out what it
@@ -193,12 +197,12 @@ export default function Agency({ params }: { params: { slug: string } }) {
           ) : created ? (
             <>
               <div className="ag-tick">✓</div>
-              <h2>{created.slug} is live</h2>
+              <h2>{created.name} is live</h2>
               <p className="ag-lede">
                 Their page is answering already. Send them the link and their key.
               </p>
               <div className="ag-keys">
-                <div><span>Their page</span><code>/demo/{created.slug}</code></div>
+                <div><span>Their page</span><code>{window.location.origin}/demo/{created.slug}</code></div>
                 <div><span>Their key</span><code>{created.code}</code></div>
               </div>
               <div className="ag-acts">
@@ -244,7 +248,7 @@ export default function Agency({ params }: { params: { slug: string } }) {
                 disabled={busy || nc.name.trim().length < 2}
                 onClick={async () => {
                   const r = await act({ action: "add_client", payload: nc }, "Client added.");
-                  if (r?.ok) setCreated({ slug: r.slug, code: r.access_code });
+                  if (r?.ok) setCreated({ name: nc.name.trim(), slug: r.slug, code: r.access_code });
                 }}>
                 {busy ? "Setting up…" : "Create their receptionist"}
               </button>

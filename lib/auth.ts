@@ -65,12 +65,15 @@ export function sessionScope(req: { cookies: { get(name: string): { value: strin
  * `reach` lists. For the group or agency itself, use mayOpenHome.
  */
 export function mayTouch(
-  scope: { master: boolean; slug: string | null; reach?: string[] }, wanted: string | null | undefined,
+  scope: { master: boolean; slug: string | null; reach?: string[]; home?: Home | null },
+  wanted: string | null | undefined,
 ): boolean {
   if (scope.master) return true;
   if (!scope.slug) return false;
   if (!wanted) return false;
-  return scope.slug === wanted || (scope.reach?.includes(wanted) ?? false);
+  // A group or agency is not a business itself, so only the list counts.
+  if (scope.home) return scope.reach?.includes(wanted) ?? false;
+  return scope.slug === wanted;
 }
 
 /** True if this session is that very group, or that very agency. */
