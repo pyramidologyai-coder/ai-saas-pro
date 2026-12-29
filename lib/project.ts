@@ -17,7 +17,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 export const PROJECT_COOKIE = "automology_project";
 export const PROJECT_SECONDS = 60 * 60 * 24 * 30;
 
-export type Reader = { master: boolean; level: "team" | "guest"; id: string | null; name: string };
+export type Reader = { master: boolean; level: "team" | "guest"; id: string | null; name: string; guide: string | null };
 
 // No 0, O, 1, I or L: keys get read aloud and typed on phones.
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -52,7 +52,7 @@ export async function isMaster(req: NextRequest): Promise<boolean> {
 
 /** Who is reading, or null. Throws if the database cannot answer. */
 export async function projectReader(req: NextRequest): Promise<Reader | null> {
-  if (await isMaster(req)) return { master: true, level: "team", id: null, name: "You" };
+  if (await isMaster(req)) return { master: true, level: "team", id: null, name: "You", guide: null };
 
   const parts = (req.cookies.get(PROJECT_COOKIE)?.value ?? "").split(":");
   if (parts.length !== 3 || !process.env.DASHBOARD_PASSWORD) return null;
@@ -62,8 +62,8 @@ export async function projectReader(req: NextRequest): Promise<Reader | null> {
   if (age < -60 || age >= PROJECT_SECONDS) return null;
 
   const { data, error } = await supabaseAdmin().from("project_people")
-    .select("id,name,level,key_hash").eq("id", id).is("removed_at", null).maybeSingle();
+    .select("id,name,level,key_hash,guide").eq("id", id).is("removed_at", null).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data || !safeEqual(sig, sign(id, issued, data.key_hash))) return null;
-  return { master: false, level: data.level === "team" ? "team" : "guest", id, name: data.name };
+  return { master: false, level: data.level === "team" ? "team" : "guest", id, name: data.name, guide: data.guide };
 }

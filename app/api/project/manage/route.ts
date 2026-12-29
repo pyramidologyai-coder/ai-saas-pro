@@ -2,7 +2,7 @@
  * /api/project/manage — people and words. Master password only.
  *
  *   GET                                       everyone with a key
- *   POST { action: "add", name, level }       returns the key, once
+ *   POST { action: "add", name, level, guide }  returns the key, once
  *   POST { action: "new_key", id }            replaces it, ends the old one
  *   POST { action: "level", id, level }
  *   POST { action: "remove", id }
@@ -19,7 +19,7 @@ const no = (reason: string, status: number) => NextResponse.json({ ok: false, re
 export async function GET(req: NextRequest) {
   if (!(await isMaster(req))) return no("unauthorised", 403);
   const { data, error } = await supabaseAdmin().from("project_people")
-    .select("id,name,level,created_at,last_seen_at").is("removed_at", null).order("created_at");
+    .select("id,name,level,guide,created_at,last_seen_at").is("removed_at", null).order("created_at");
   if (error) return no("unavailable", 500);
   return NextResponse.json({ ok: true, people: data ?? [] });
 }
@@ -42,9 +42,10 @@ export async function POST(req: NextRequest) {
   if (b.action === "add") {
     const name = typeof b.name === "string" ? b.name.trim().slice(0, 80) : "";
     if (!name) return no("name_needed", 400);
+    const guide = typeof b.guide === "string" && /^[a-z0-9-]{1,40}$/.test(b.guide) ? b.guide : null;
     const key = newKey();
     return done(await db.from("project_people")
-      .insert({ name, level, key_hash: hashKey(key) }).select("id"), { key });
+      .insert({ name, level, guide, key_hash: hashKey(key) }).select("id"), { key });
   }
   if (b.action === "save") {
     if (typeof b.slug !== "string" || typeof b.body !== "string" || b.body.length > 40_000) {
