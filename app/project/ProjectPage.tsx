@@ -598,7 +598,7 @@ const CSS = `
 .pj-fresh code{padding:10px 12px;font-size:15px}.pj-fresh div{display:flex;gap:10px;flex-wrap:wrap}.pj-fresh p{margin:0;font-size:15.5px;color:var(--mut)}
 .pj-list{list-style:none;margin:20px 0 0;padding:0}
 .pj-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;border-top:1px solid #DCDCDC}
-.pj-list b{display:block;font-weight:600;overflow-wrap:anywhere}.pj-list span{font-size:15.5px;color:var(--mut)}
+.pj-list b{display:block;font-weight:600;overflow-wrap:anywhere}.pj-list span{display:block;font-size:15.5px;color:var(--mut)}
 .pj-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pj-acts select{min-height:44px;font-size:16px}
 
 .pj-guide{padding:clamp(40px,7vw,80px) 0 20px}.pj-guide h1{margin:0 0 20px;font-size:clamp(42px,7vw,68px);font-weight:600;letter-spacing:-.045em;line-height:1;text-wrap:balance}
