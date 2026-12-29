@@ -50,7 +50,11 @@ export async function GET(req: NextRequest) {
     let q = db.from("project_sections").select("slug,title,body,audience,updated_at").order("position");
     // Left out of the response, not hidden by the page: anything sent can be read.
     if (who.level !== "team") q = q.eq("audience", "everyone");
-    const [{ data: sections, error }, live] = await Promise.all([q, liveNumbers()]);
+    const [{ data: sections, error }, live, pictures, agents] = await Promise.all([
+      q, liveNumbers(),
+      db.from("project_files").select("slug,title,updated_at").like("slug", "design-%").order("position"),
+      db.rpc("project_agents"),
+    ]);
     if (error) throw new Error(error.message);
 
     if (who.id) {
@@ -59,6 +63,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       ok: true, reader: { master: who.master, level: who.level, name: who.name },
       sections: sections ?? [], live,
+      // The rest of the page is worth having without the pictures.
+      designs: pictures.data ?? [],
+      // Which business has which agent is for the team. Once there are real
+      // customers, a guest should not be able to read off who they are.
+      agents: ((agents.data ?? []) as { list: unknown }[])
+        .map(a => who.level === "team" ? a : { ...a, list: null }),
     });
   } catch (e: any) {
     console.error("project page failed:", e?.message ?? e);
