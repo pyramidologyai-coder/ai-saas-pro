@@ -70,7 +70,7 @@ function LoginForm() {
       });
       const r = await res.json();
       if (r.ok) {
-        const dest = next && next.startsWith("/dashboard") ? next : (r.next ?? "/dashboard");
+        const dest = next && (next.startsWith("/dashboard") || next === "/project") ? next : (r.next ?? "/dashboard");
         // A hard navigation, not router.push. The login response has just set
         // the session cookie, but the App Router may have prefetched this
         // destination *before* the cookie existed — and a client-side push can

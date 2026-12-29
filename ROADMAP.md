@@ -29,6 +29,10 @@ artifact, "Automology — Where We Are".
   its answer time counted from `ai_decision_log` (`db/0071_project_files.sql`, run
   live). The design page and its pictures are in `project_files`. HR's and business
   insights' answers are not timed until the cost logging for them is released.
+  Also 29 Dec: a full cost section, a dated list of changes, a guide per reader (one
+  for somebody new, one for the CEO), and questions and feedback, which alert the
+  owner's phone and wait for an answer on the page (`db/0074_project_questions.sql`,
+  run live). Email alerts start by themselves once the mailbox is connected.
 - ✅ `main` created and `master` replaced with the real project. Old project
   kept at `legacy-master-archive`; `v1.0.0` tagged as a version to return to.
 - ✅ **Production works (27 Dec, `v1.1.0`).** The Supabase, Gemini, model and

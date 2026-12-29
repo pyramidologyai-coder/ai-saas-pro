@@ -49,7 +49,11 @@ export async function GET(req: NextRequest) {
     const db = supabaseAdmin();
     let q = db.from("project_sections").select("slug,title,body,audience,updated_at").order("position");
     // Left out of the response, not hidden by the page: anything sent can be read.
-    if (who.level !== "team") q = q.eq("audience", "everyone");
+    // A guide is written for one reader, so only that reader gets it.
+    if (!who.master) {
+      const open = who.level === "team" ? "audience.in.(everyone,team)" : "audience.eq.everyone";
+      q = who.guide ? q.or(`${open},and(audience.eq.guide,slug.eq.${who.guide})`) : q.or(open);
+    }
     const [{ data: sections, error }, live, pictures, agents] = await Promise.all([
       q, liveNumbers(),
       db.from("project_files").select("slug,title,updated_at").like("slug", "design-%").order("position"),
@@ -61,7 +65,7 @@ export async function GET(req: NextRequest) {
       await db.from("project_people").update({ last_seen_at: new Date().toISOString() }).eq("id", who.id);
     }
     return NextResponse.json({
-      ok: true, reader: { master: who.master, level: who.level, name: who.name },
+      ok: true, reader: { master: who.master, level: who.level, name: who.name, guide: who.guide },
       sections: sections ?? [], live,
       // The rest of the page is worth having without the pictures.
       designs: pictures.data ?? [],
